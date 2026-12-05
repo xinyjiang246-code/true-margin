@@ -8,8 +8,6 @@ activity_threshold.evaluate 的输出或订单表里找到出处。
 from datetime import date, datetime, timedelta
 from statistics import median
 
-from .activity_threshold import evaluate
-
 
 def _hours(minutes):
     minutes = float(minutes or 0)
@@ -67,36 +65,49 @@ def build(result, params, store, session_date=None):
 
     adding = bool(result.get("applicable", True)) and (result.get("recommendation") == "go"
                                                        and result.get("capacity_ok") and result.get("stock_ok"))
-    # 不加时长时，打包和售后要按"这一场实际播多久"算，不能拿加时那版的单量吓人。
-    active = result
-    if not adding and minutes_before is not None:
-        active = evaluate({**params, "minutes_after": minutes_before})
-    demand = float(active.get("total_demand") or 0)
-    capacity = float(active.get("capacity") or 0)
+    share = min(1.0, max(0.0, float(params.get("sku_order_share") or 1.0)))
+    hours_before = float(minutes_before or 0) / 60
+
+    # 加时那一版的缺口：只用来提示"要加时还差几个打包位"，不当成今晚的单量。
+    hyp_demand = float(result.get("total_demand") or 0)
+    hyp_capacity = float(result.get("capacity") or 0)
+    hyp_gap = max(0.0, hyp_demand - hyp_capacity)
+    hyp_packers = int(-(-hyp_gap // pack_per_hour)) if hyp_gap else 0
+
+    if adding:
+        demand, capacity, late = hyp_demand, hyp_capacity, result.get("after_sales") or {}
+    else:
+        # 不加时，打包和售后按这一场实际播多久算：单量按参照场折算，产能按打包位 × 每小时单量，
+        # 都和 activity_threshold 里用的是同一组参数。
+        demand = float(params.get("reference_orders") or 0) * \
+            (hours_before / (float(params.get("reference_minutes") or 120) / 60)) * share
+        capacity = packers * pack_per_hour * hours_before
+        count = demand * float(params.get("late_rate") or 0)
+        late = {"late_rate": float(params.get("late_rate") or 0), "late_orders": round(count, 1),
+                "extra_minutes": round(count * float(params.get("minutes_per_late_case") or 12))}
     gap = max(0.0, demand - capacity)
     extra_packers = int(-(-gap // pack_per_hour)) if gap else 0
     contribution = result.get("unit_contribution_after")
-    late = active.get("after_sales") or {}
     stock = result.get("stock") or {}
     blockers = result.get("blockers") or []
     recommendation = result.get("recommendation")
 
     items = []
 
-    # 1. 场次：能加就加，卡产能就先按原场播。
+    # 1. 场次：能加就加；卡产能时把"还差几个打包位"直接写在理由里。
     if adding:
         items.append({"label": "场次", "value": f"加到 {_hours(minutes_after)}",
-                      "note": f"追加时段每小时卖到 {result.get('threshold_per_hour')} 单就回本，"
-                              f"参照场 {result.get('reference_per_hour')} 单，够得到",
+                      "note": f"每小时做到 {result.get('threshold_per_hour')} 单就回本",
                       "jump": "#trace"})
     else:
         threshold = result.get("threshold_per_hour")
         if threshold is None:
             note = "折后每件已经是负贡献，加时长只会放大亏损；先动价格"
+        elif hyp_packers:
+            note = (f"加时要 {hyp_demand:.0f} 单，今晚只接得住 {hyp_capacity:.0f} 单；"
+                    f"先补 {hyp_packers} 个位")
         else:
-            reason = "产能接不住" if ("产能" in blockers or not result.get("capacity_ok")) else "门槛够不到"
-            note = (f"加时门槛是每小时 {threshold} 单、参照场 {result.get('reference_per_hour')} 单；"
-                    f"{reason}，先别把时长压上去")
+            note = f"加时门槛每小时 {threshold} 单，参照场 {result.get('reference_per_hour')} 单，够不到"
         items.append({"label": "场次", "value": f"按 {_hours(minutes_before)}播",
                       "note": note, "jump": "#trace"})
 
@@ -107,15 +118,19 @@ def build(result, params, store, session_date=None):
                       "jump": None})
     else:
         items.append({"label": "折扣", "value": f"保持 {discount_after:.0%}",
-                      "note": f"折后每单净贡献 {contribution:.2f}；再让折扣，少赚的就是这部分" if
+                      "note": f"折后每单赚 {contribution:.2f}" if
                               isinstance(contribution, (int, float)) else "折扣没改",
                       "jump": None})
 
     # 3. 打包：按今晚的预计单量倒推需要几个人。
     if gap and extra_packers:
         items.append({"label": "打包", "value": f"再加 {extra_packers} 个打包位",
-                      "note": f"预计 {demand:.0f} 单，{packers} 个人一小时只打 {capacity:.0f} 单，"
-                              f"差 {gap:.0f} 单；一个位按每小时 {pack_per_hour:g} 单折算",
+                      "note": f"预计 {demand:.0f} 单，{packers} 个人只打 {capacity:.0f} 单，差 {gap:.0f} 单",
+                      "jump": "#trace"})
+    elif not adding and hyp_packers:
+        items.append({"label": "打包", "value": f"{packers} 个人够",
+                      "note": f"今晚预计 {demand:.0f} 单，{packers} 个人能打 {capacity:.0f} 单；"
+                              f"加到 {_hours(minutes_after)}要 {hyp_demand:.0f} 单，还差 {hyp_packers} 个位",
                       "jump": "#trace"})
     else:
         items.append({"label": "打包", "value": f"{packers} 个人够",
@@ -125,14 +140,14 @@ def build(result, params, store, session_date=None):
     # 4. 售后：这场卖出去之后要跟几单，占多少时间。
     if late.get("late_orders") is not None:
         items.append({"label": "售后", "value": f"约 {round(late.get('late_orders') or 0)} 单要跟",
-                      "note": f"按样本晚到率 {((late.get('late_rate') or 0) * 100):.1f}% 推，"
-                              f"额外 {late.get('extra_minutes') or 0} 分钟跟单；这是你的时间",
+                      "note": f"晚到率 {((late.get('late_rate') or 0) * 100):.1f}%，"
+                              f"多花 {late.get('extra_minutes') or 0} 分钟跟单",
                       "jump": "#triage"})
 
-    if gap and extra_packers and recommendation == "go":
-        headline = f"今晚先补 {extra_packers} 个打包位，再接加时"
-    elif gap and extra_packers:
-        headline = f"今晚按原场播；加时前先补 {extra_packers} 个打包位"
+    if adding:
+        headline = f"今晚可以加到 {_hours(minutes_after)}"
+    elif hyp_packers:
+        headline = f"今晚 {_hours(minutes_before)}；先补 {hyp_packers} 个打包位再谈加时"
     elif recommendation == "go":
         headline = f"今晚可以加到 {_hours(minutes_after)}"
     else:

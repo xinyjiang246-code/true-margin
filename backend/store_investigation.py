@@ -70,7 +70,7 @@ ANSWER_LIMITS = {
     "worst": "排序按订单金额，最坏情况是全退；客户价值和赔付条款不在这份数据里。",
     "where": "轨迹能说明哪一步没有记录，不能说明是谁的责任。",
     "claim": "订单表里没有合同、赔付条款和运费账单，索赔金额无法计算。",
-    "general": "样本是公开历史订单，不含访客、广告和客服记录。",
+    "general": "本店是模拟数据，只覆盖订单和物流，不含访客、广告和客服记录。",
 }
 
 
@@ -140,13 +140,10 @@ def _answer(result, lens, question):
         lead = f"{len(late)} 笔晚到的凭证都收齐了，接下来核对原件就能逐单结案。"
     elif lens == "who":
         if top:
-            lead = f"{len(late)} 笔晚到，今天先做 {len(top)} 件：" + "、".join(brief(row) for row in top) + "。"
+            lead = f"{len(late)} 笔晚到：{len(worth)} 笔值得追，{len(cheap)} 笔不到 $50。"
             if cheap:
-                lead += f"其余 {len(cheap)} 笔不到 $50，退款比追凭证省事，先别动。"
-            elif len(lines) > len(top):
-                lead += f"其余 {len(lines) - len(top)} 笔排在后面。"
-            if every_contact:
-                lead += f"凭证找{'、'.join(every_contact)}要。"
+                lead += "小的那些退款比追凭证省事，先别动。"
+            lead += f"先做下面 {len(top)} 件。"
         else:
             lead = (f"{len(late)} 笔晚到的金额都不到 $50，追凭证比退款贵。"
                     "要凭证只为和承运商对账，不值得逐单去要。")
@@ -171,13 +168,11 @@ def _answer(result, lens, question):
                 f"能确认的是 {len(late)} 笔晚到、共缺 {total_missing} 份凭证，"
                 "这是你和承运商谈的依据。")
     else:
-        lead = f"{summary['late']} 笔晚到。"
+        lead = f"{summary['late']} 笔晚到"
         if top:
-            lead += f"今天先做 {len(top)} 件：" + "、".join(brief(row) for row in top) + "。"
-            if cheap:
-                lead += f"另外 {len(cheap)} 笔不到 $50，直接退款更快。"
+            lead += f"：{len(worth)} 笔值得追，{len(cheap)} 笔不到 $50。先做下面 {len(top)} 件。"
         elif lines:
-            lead += f"这些单都不到 $50，逐单追凭证不划算，直接退款或补券。"
+            lead += f"，都不到 $50。逐单追凭证不划算，直接退款或补券。"
         if summary['missing_delivery_dates']:
             lead += f"还有 {summary['missing_delivery_dates']} 笔缺送达日期，既不算晚到也不算准时。"
 

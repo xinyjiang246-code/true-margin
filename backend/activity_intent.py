@@ -361,14 +361,15 @@ def _cards(result, params, focus, unit, ranking=None):
     delta = max(0.0, before - after)
     stock = result["stock"]
     sku_orders = params["reference_orders"] * params.get("sku_order_share", 1.0)
+    hours = (params.get("minutes_after") or 0) / 60
+    short = max(0.0, demand - cap)
     base = [
-        {"label": "追加时段要卖到", "value": f"{thr:.0f} 单/小时",
-         "note": f"整场口径；含这款原有 {sku_orders:.0f} 单少赚 {unit}{result['baseline_loss']:.0f}"
-         if result["baseline_loss"] > 0 else "整场口径，只算追加成本", "key": "threshold"},
-        {"label": "参照场每小时", "value": f"{ref:.0f} 单", "note": "不保证下一小时能到", "key": "reference"},
-        {"label": "这段时间能打包", "value": f"{cap:.0f} 单",
-         "note": f"整场 {demand:.0f} 单，大号约 {demand * params.get('sku_order_share', 1.0):.0f} 单",
-         "key": "capacity"},
+        {"label": "每小时要卖到", "value": f"{thr:.0f} 单",
+         "note": f"回本线，比参照场{'低' if ref > thr else '高'} {abs(round(ref) - round(thr)):.0f} 单", "key": "threshold"},
+        {"label": "参照场每小时", "value": f"{ref:.0f} 单", "note": "上一场 11-22", "key": "reference"},
+        {"label": f"这 {hours:g} 小时能打", "value": f"{cap:.0f} 单",
+         "note": f"要卖 {demand:.0f} 单，差 {short:.0f} 单" if short else f"要卖 {demand:.0f} 单，够",
+         "key": "capacity", "hot": short > 0},
     ]
     if focus == "discount":
         flat = result.get("flat_threshold_per_hour")
@@ -519,7 +520,7 @@ def answer(result, params, intent, ranking=None, currency="USD"):
                     f"这场之后约 {round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。")
 
     if focus in ("duration", "discount", "all") and late["extra_minutes"]:
-        notes.append(f"卖出去之后约 {round(late['late_orders'])} 单会晚到，要花 {late['extra_minutes']} 分钟跟单。")
+        pass  # 下面「这场之后要跟的单」已经用同一组数说清，这里不再重复
 
     verdict = "先别做" if blockers else "可以延"
     if focus == "sku" and ranking and ranking["rows"]:

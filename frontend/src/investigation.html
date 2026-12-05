@@ -236,10 +236,10 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 /* ---- 指标带 ---- */
 .metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;margin:0 0 20px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .metrics > div{background:var(--paper);padding:11px 14px 12px;min-width:0}
-.metrics .k{font-size:10.5px;letter-spacing:.05em;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.metrics .v{margin:3px 0 0;font-size:21px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink)}
+.metrics .k{font-size:12px;letter-spacing:.05em;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metrics .v{margin:3px 0 0;font-size:22px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink)}
 .metrics .v i{font-style:normal;font-size:11.5px;font-weight:400;color:var(--sub);margin-left:2px}
-.metrics .s{margin:3px 0 0;font-size:11px;line-height:1.5;color:var(--sub)}
+.metrics .s{margin:3px 0 0;font-size:12px;line-height:1.55;color:var(--sub)}
 .metrics .hot .v{color:#d4380d}
 .metrics .calm .v{color:var(--sub)}
 /* ---- 回答 ---- */
@@ -252,7 +252,14 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .answer .rows .ref{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:1px}
 .answer .rows b{font-weight:600;color:var(--ink)}
 .answer .rows .tip{display:block;margin-top:2px;font-size:11px;color:var(--faint)}
-.answer .limit{margin:12px 0 0;font-size:11.5px;line-height:1.6;color:var(--faint)}
+.answer .limit{margin:12px 0 0;font-size:12px;line-height:1.65;color:var(--faint)}
+.answer .acts{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.answer .acts li{display:grid;grid-template-columns:62px 72px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.answer .act-ref{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.answer .act-money{font-size:17px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.3}
+.answer .act-what{font-size:13px;color:var(--sub);line-height:1.6}
+.answer .act-go{font-size:12.5px;color:var(--blue-deep);text-decoration:none;white-space:nowrap}
+.answer .act-go:hover{text-decoration:underline}
 .note.dim{background:transparent;border-left:2px solid var(--line);border-radius:0;padding:10px 0 0 14px;font-size:12.5px;line-height:1.7;color:var(--sub)}
 .note.dim .label{font-size:11px;color:var(--faint)}
 
@@ -382,12 +389,36 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   .dl{grid-template-columns:86px 1fr}
   .ask-row input,.ask-row textarea{min-width:100%}
 }
+.plan{margin:16px 0 4px;border:1px solid var(--line);border-left:2px solid var(--blue);border-radius:10px;background:var(--wash);padding:14px 16px}
+.plan h3{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.02em;margin:0 0 8px}
+.plan .head{font-size:15px;font-weight:600;margin:0 0 10px}
+.plan ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.plan li{display:grid;grid-template-columns:44px minmax(0,124px) minmax(0,1fr);gap:10px;align-items:baseline;font-size:12.5px}
+.plan li small{color:var(--faint);font-size:11px}
+.plan li b{font-weight:600}
+.plan li em{font-style:normal;color:var(--sub)}
+.plan .deadline{margin:11px 0 0;padding-top:9px;border-top:1px dashed var(--rule);font-size:12px;color:var(--sub)}
+.plan .deadline b{color:var(--ink)}
+.compare{margin:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.compare>div{border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:12px;color:var(--sub)}
+.compare .who{display:block;font-size:10.5px;color:var(--faint);margin-bottom:4px}
+.compare b{display:block;font-size:14px;color:var(--ink);margin:0 0 5px}
+.compare .chips{display:flex;flex-wrap:wrap;gap:5px}
+.compare .chips span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;background:var(--paper)}
+.compare .model{border-color:var(--blue);background:var(--wash)}
+.evidence{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;align-items:center}
+.evidence span{font-size:11px;color:var(--faint)}
+.evidence button{font-size:11.5px;padding:3px 10px;border-radius:999px;color:var(--sub)}
+.flash{animation:flash 1.1s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px #165dff33}100%{box-shadow:0 0 0 3px #165dff00}}
+.scope-note{margin:14px 0 0;padding:10px 14px;border-left:2px solid var(--rule);font-size:11.5px;color:var(--sub);line-height:1.7}
 .tri{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:16px 0 6px;background:var(--paper)}
 .tri>div{padding:13px 15px;border-left:1px solid var(--line)}
 .tri>div:first-child{border-left:0}
-.tri small{display:block;color:var(--sub);font-size:10.5px;letter-spacing:.02em}
+.tri small{display:block;color:var(--sub);font-size:12px;letter-spacing:.02em}
 .tri b{display:block;font-size:26px;font-weight:600;line-height:1.3;margin:3px 0 1px;font-variant-numeric:tabular-nums}
-.tri em{display:block;font-style:normal;color:var(--faint);font-size:11px;line-height:1.5}
+.tri em{display:block;font-style:normal;color:var(--faint);font-size:12px;line-height:1.55}
+.tri>div.hot b{color:#d4380d}
 .follow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
 .follow a,.follow div{display:block;border:1px solid var(--line);border-radius:10px;padding:11px 13px;text-decoration:none;color:inherit;background:var(--paper)}
 .follow a:hover{border-color:#c9c9cf}
@@ -440,6 +471,13 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 #cases.expanded .case.more{display:none}#cases.expanded .case.more.on{display:block}
 .more-toggle{display:block;margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:12.5px;cursor:pointer}
 .more-toggle:hover{border-color:#c9c9cf;color:var(--ink)}
+@media (max-width:720px){
+.answer .acts li{grid-template-columns:1fr auto;gap:4px 10px}
+.answer .act-ref{grid-column:1;font-size:11.5px}
+.answer .act-money{grid-column:2;text-align:right}
+.answer .act-what{grid-column:1/-1}
+.answer .act-go{grid-column:2;grid-row:2;text-align:right}
+}
 </style>
 <script src="/investigation.js" defer></script>
 </head>
@@ -553,9 +591,17 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <p class="ai-read" id="activity-read"></p>
       <div class="clarify" id="activity-clarify" hidden></div>
       <div class="tri" id="activity-tri"></div>
+      <div class="plan" id="activity-plan" hidden></div>
+      <div class="compare" id="activity-compare" hidden></div>
       <div class="rank" id="activity-ranking" hidden></div>
       <ul class="notes" id="activity-notes" hidden></ul>
       <div class="follow" id="activity-follow"></div>
+      <div class="evidence" id="activity-evidence" hidden>
+        <span>这些数从哪来：</span>
+        <button type="button" data-jump="#trace">门槛与产能</button>
+        <button type="button" data-jump="#triage">晚到与待办</button>
+        <button type="button" data-jump="#results">逐单证据</button>
+      </div>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -662,6 +708,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <label id="tracking-consent-label" class="consent" hidden><input id="tracking-consent" type="checkbox"> 允许将粘贴的事件原文发送给已配置模型</label>
         <div class="track-actions">
           <button id="tracking-extract" type="button">提取首扫</button>
+          <button id="tracking-refuse" type="button" hidden>试一条不合格的</button>
           <button id="tracking-example" type="button" hidden>填入演示轨迹</button>
         </div>
         <p id="tracking-status" role="status"></p>
@@ -694,6 +741,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <li><a href="#trace">运行记录</a>：每一步调了什么工具、传了什么参数、拿回什么结果，都记在这里，可以逐步复核。</li>
       </ol>
       <p class="sub">可用示例订单练习，或从<a href="#data">数据源</a>导入自己店的订单表。首次扫描只能补一个时间点，原件仍待核验。</p>
+      <p class="scope-note">边界：只判断已下单订单的履约与这一场活动值不值。不做投放预算建议，不代商家向顾客承诺赔付，不自动改价、不操作店铺后台；凭证原件仍需人工核验。</p>
     </div>
   </section>
 </main>

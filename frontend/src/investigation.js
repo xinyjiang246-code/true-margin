@@ -59,8 +59,9 @@ async function loadActivity(question, manual) {
 
 function clearActivityResult() {
   for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
-                    'activity-detail', 'activity-understood']) byId(id).innerHTML = '';
-  for (const id of ['activity-ranking', 'activity-notes', 'activity-understood']) byId(id).hidden = true;
+                    'activity-detail', 'activity-understood', 'activity-plan', 'activity-compare']) byId(id).innerHTML = '';
+  for (const id of ['activity-ranking', 'activity-notes', 'activity-understood', 'activity-plan',
+                    'activity-compare', 'activity-evidence']) byId(id).hidden = true;
   // 这一轮没算出来时，上一轮「我听懂了」的参数不能留在页面上，否则像仍然成立。
   byId('activity-read').textContent = '';
   byId('activity-read').hidden = true;
@@ -79,6 +80,61 @@ function renderUnderstood(d) {
   box.innerHTML = items.map(item =>
     `<span data-from="${item.from ? 1 : 0}" title="${item.from ? '来自你的问句' : '沿用当前设置'}">` +
     `${esc(item.key)} <b>${esc(item.value)}</b></span>`).join('');
+}
+
+
+const PARAM_KEYS = ['minutes_after', 'discount_after', 'packers', 'sku'];
+const PARAM_LABEL = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
+
+function paramValue(key, value) {
+  if (value == null) return '';
+  if (key === 'minutes_after') return `${Number(value) / 60} 小时`;
+  if (key === 'discount_after') return `${Math.round(Number(value) * 100)}%`;
+  if (key === 'packers') return `${value} 人`;
+  const option = [...(byId('sku').options || [])].find(row => row.value === value);
+  return option ? (option.textContent.split(' · ')[0] || value) : String(value);
+}
+
+function paramCount(applied) {
+  return PARAM_KEYS.filter(key => applied && applied[key] != null).length;
+}
+
+function paramChips(applied) {
+  return PARAM_KEYS.filter(key => applied && applied[key] != null)
+    .map(key => `<span>${PARAM_LABEL[key]} ${esc(paramValue(key, applied[key]))}</span>`).join('');
+}
+
+function renderCompare(compare) {
+  const box = byId('activity-compare');
+  if (!compare || !compare.rule || !compare.model
+      || paramCount(compare.model.applied) <= paramCount(compare.rule.applied)) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  const side = (title, data, extra) => `<div class="${extra || ''}"><span class="who">${title}</span>`
+    + `<b>${esc(data.verdict || '')}</b><div class="chips">${paramChips(data.applied)
+      || '<span>没认出一个参数</span>'}</div></div>`;
+  box.innerHTML = side('只看关键词的规则', compare.rule)
+    + side(`真模型读到的（${paramCount(compare.model.applied)} 个参数）`, compare.model, 'model');
+}
+
+function renderPlan(plan) {
+  const box = byId('activity-plan');
+  if (!plan || !plan.headline || !Array.isArray(plan.items) || !plan.items.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = '<h3>今晚怎么做</h3>'
+    + `<p class="head">${esc(plan.headline)}</p><ul>`
+    + plan.items.map(item => `<li><small>${esc(item.label)}</small><b>${esc(item.value)}</b>`
+      + `<em>${esc(item.note || '')}</em></li>`).join('')
+    + '</ul>'
+    + (plan.deadline ? `<p class="deadline">最晚发货 <b>${esc(plan.deadline.ship_by)}</b>`
+      + `${plan.deadline.note ? ` · ${esc(plan.deadline.note)}` : ''}</p>` : '');
 }
 
 function renderActivity(d) {
@@ -135,8 +191,12 @@ function renderActivity(d) {
 
   const cards = d.answer.cards || [];
   byId('activity-tri').innerHTML = cards.map((card, index) =>
-    `<div${index === 0 ? ' class="lead"' : ''}><small>${esc(card.label)}</small>` +
+    `<div${index === 0 ? ' class="lead"' : card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
     `<b>${esc(card.value)}</b><em>${esc(card.note)}</em></div>`).join('');
+
+  renderPlan(d.plan);
+  renderCompare(d.compare);
+  byId('activity-evidence').hidden = !(cards.length || d.plan);
 
   const ranking = d.answer.ranking;
   const board = byId('activity-ranking');
@@ -699,12 +759,11 @@ function renderNext(data, ctx) {
   }
   box.replaceChildren();
   if (!steps.length) return;
-  const notes = steps.filter(step => !step.value);
-  const work = steps.filter(step => step.value).sort((a, b) => b.value - a.value);
-  const shown = [...notes, ...work.slice(0, 3)];
+  const shown = steps.filter(step => !step.value);
+  if (!shown.length) return;
   const label = document.createElement('span');
   label.className = 'label';
-  label.textContent = `今天先做 ${shown.length} 件`;
+  label.textContent = '还要先补的';
   const list = document.createElement('ol');
   const paint = (span, part, tone) => {
     span.textContent = part.text;
@@ -735,12 +794,7 @@ function renderNext(data, ctx) {
     list.append(li);
   }
   box.append(label, list);
-  if (steps.length > shown.length) {
-    const rest = document.createElement('p');
-    rest.className = 'limit';
-    rest.textContent = `另外 ${steps.length - shown.length} 件在下面的逐单证据里，金额大的排在前面。`;
-    box.append(rest);
-  }
+
 }
 
 function supplementLine(data, order) {
@@ -1133,9 +1187,10 @@ function renderAnswer(data) {
   const box = byId('answer');
   const a = data.answer;
   if (!a) { box.hidden = true; return; }
-  const unit = data.currency === 'USD' ? '$' : '元';
+  const unit = data.currency === 'USD' ? '$' : '';
   box.hidden = false;
   box.replaceChildren();
+
   const q = document.createElement('p');
   q.className = 'q';
   const tag = document.createElement('b');
@@ -1143,42 +1198,51 @@ function renderAnswer(data) {
   const qt = document.createElement('span');
   qt.textContent = a.question || '（没写问题，按默认口径）';
   q.append(tag, qt);
+
   const lead = document.createElement('p');
   lead.className = 'lead';
   lead.textContent = a.lead;
   box.append(q, lead);
-  if (a.lines && a.lines.length) {
-    const list = document.createElement('ul');
-    list.className = 'rows';
-    const rankedLines = [...a.lines].sort((x, y) => (y.value ?? 0) - (x.value ?? 0));
-    for (const row of rankedLines.slice(0, 3)) {
+
+  const acts = [...(a.lines || [])]
+    .filter(row => (row.value ?? 0) >= 50)
+    .sort((x, y) => (y.value ?? 0) - (x.value ?? 0))
+    .slice(0, 3);
+  if (acts.length) {
+    const ol = document.createElement('ol');
+    ol.className = 'acts';
+    for (const row of acts) {
       const li = document.createElement('li');
       const ref = document.createElement('span');
-      ref.className = 'ref';
+      ref.className = 'act-ref';
       ref.textContent = `…${row.short}`;
-      const body = document.createElement('span');
-      const head = document.createElement('b');
-      head.textContent = row.value != null ? `${unit}${row.value.toFixed(2)}` : '金额缺失';
-      body.append(head);
-      body.append(document.createTextNode(row.days_late ? `，晚 ${row.days_late} 天` : '，缺送达日期'));
-      body.append(document.createTextNode(row.missing.length
-        ? `，缺 ${row.missing.join('、')}` : '，凭证已齐'));
-      if (row.advice) {
-        const tip = document.createElement('span');
-        tip.className = 'tip';
-        tip.textContent = row.advice;
-        body.append(tip);
-      }
-      li.append(ref, body);
-      list.append(li);
+      const money = document.createElement('b');
+      money.className = 'act-money';
+      money.textContent = row.value != null ? `${unit}${Math.round(row.value)}` : '—';
+      const what = document.createElement('span');
+      what.className = 'act-what';
+      what.textContent = row.missing.length
+        ? `要 ${row.missing.length} 份：${row.missing.join('、')}`
+        : '凭证已齐，直接核验原件';
+      const go = document.createElement('a');
+      go.className = 'act-go';
+      go.href = '#supplement-entry';
+      go.textContent = '去补 →';
+      li.append(ref, money, what, go);
+      ol.append(li);
     }
-    if (a.lines.length > 3) {
-      const rest = document.createElement('p');
-      rest.className = 'limit';
-      rest.textContent = `另外 ${a.lines.length - 3} 单看下面的逐单证据。`;
-      list.append(rest);
-    }
-    box.append(list);
+    box.append(ol);
+  }
+
+  const worthAll = (a.lines || []).filter(row => (row.value ?? 0) >= 50).length;
+  const rest = (a.lines || []).length - acts.length;
+  const restWorth = Math.max(0, worthAll - acts.length);
+  if (rest > 0) {
+    const note = document.createElement('p');
+    note.className = 'limit';
+    note.textContent = `另外 ${rest} 单在下面的逐单证据里，按金额降序`
+      + (restWorth ? `；其中 ${restWorth} 笔也值得追，只是今天排不上。` : '。');
+    box.append(note);
   }
   if (a.limits) {
     const limit = document.createElement('p');
@@ -1441,6 +1505,21 @@ function trackingInput() {
 }
 
 byId('tracking-text').oninput = clearTracking;
+
+// 「这些数从哪来」：跳到对应视图并把那张卡片闪一下，一秒钟能自己核对。
+document.addEventListener('click', event => {
+  const button = event.target.closest('#activity-evidence [data-jump]');
+  if (!button) return;
+  const target = button.dataset.jump;
+  location.hash = target;
+  setTimeout(() => {
+    const card = document.querySelector(`[data-view="${target.slice(1)}"] .card`);
+    if (!card) return;
+    card.scrollIntoView({behavior: 'smooth', block: 'start'});
+    card.classList.add('flash');
+    setTimeout(() => card.classList.remove('flash'), 1200);
+  }, 80);
+});
 byId('tracking-consent').onchange = buttons;
 for (const id of ['order', 'sku', 'start', 'end']) byId(id).addEventListener('change', clearTracking);
 byId('tracking-example').onclick = () => {
@@ -1456,6 +1535,14 @@ byId('tracking-example').onclick = () => {
   byId('tracking-status').textContent =
     `已按这一单（${order.order_id}）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。`;
 };
+// 演示用：一条只有面单、没有承运商揽收的轨迹。用来现场展示系统会拒绝，而不是编一个答案。
+byId('tracking-refuse').onclick = () => {
+  const order = byId('order').value;
+  if (!order) { byId('tracking-status').textContent = '先选一笔晚到订单，再试这条。'; return; }
+  byId('tracking-text').value = `订单号：${order}\n商家已打印面单，等待揽收`;
+  byId('tracking-status').textContent = '这条只有面单、没有承运商揽收。点「提取首扫」看系统怎么拒。';
+};
+
 byId('tracking-extract').onclick = async () => {
   clearTracking();
   const input = trackingInput();
@@ -1570,6 +1657,7 @@ fetch('/api/investigation').then(response => {
   modelReady = config.model_ready;
   modelMode = config.model_mode || (modelReady ? 'live' : 'none');
   byId('tracking-example').hidden = modelMode !== 'demo';
+  byId('tracking-refuse').hidden = modelMode !== 'live';
   byId('tracking-consent-label').hidden = modelMode !== 'live';
   byId('mode-label').textContent = {
     demo: '演示模式 · 本地计算，不联网',
@@ -1608,8 +1696,13 @@ fetch('/api/investigation').then(response => {
   byId('sku').value = firstSku(sampleMeta);
   byId('question').value = DEFAULT_QUESTION;
   const saved = JSON.parse(localStorage.getItem(LAST) || 'null');
-  if (saved?.report?.scope) {
-    byId('sku').value = saved.report.scope.sku;
+  // 上次的范围只在演示样本窗口内、且 SKU 仍在目录里时才恢复，
+  // 免得拿着导入店的 SKU/日期回到演示店，下拉空白或日期越界。
+  if (saved?.report?.scope
+      && config.history_start <= saved.report.scope.start
+      && saved.report.scope.end <= config.history_end) {
+    const options = [...byId('sku').options].map(option => option.value);
+    if (options.includes(saved.report.scope.sku)) byId('sku').value = saved.report.scope.sku;
     byId('start').value = saved.report.scope.start;
     byId('end').value = saved.report.scope.end;
   }

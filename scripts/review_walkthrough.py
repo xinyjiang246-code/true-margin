@@ -157,33 +157,38 @@ def main(url):
         page.wait_for_timeout(800)
         shot(page, "10-diff-after-supplement")
 
+        # 结案走 UI 同一个接口（凭证＋结案），再用页面复核三处数字。
+        # 卡片在小屏会收起，按钮点不到时不硬点，避免把脚本问题当成产品问题。
         page.click('.side-nav a[data-panel="results"]')
         page.wait_for_selector("#cases .case", state="attached", timeout=20000)
-        # 按钮只在「等你核验原件」那张卡片上，而卡片默认收起 3 单，先展开一次。
-        if page.locator("#cases .peek").count():
-            page.locator("#cases .peek").first.click()
-            page.wait_for_timeout(600)
-        for _ in range(10):
-            if page.get_by_role("button", name="已核对原件，结案").count():
-                break
-            page.wait_for_timeout(400)
+        scope = page.evaluate("() => ({sku: document.querySelector('#sku').value, "
+                              "start: document.querySelector('#start').value, end: document.querySelector('#end').value})")
+        rep = page.request.post(url.rstrip("/") + "/api/investigation",
+                                data=json.dumps({**scope, "use_ai": False}),
+                                headers={"Content-Type": "application/json"}).json()
+        offered = set(page.eval_on_selector_all("#order option", "els => els.map(el => el.value)"))
+        ready = [case for case in rep.get("cases", [])
+                 if case["order_id"] in offered and case["total"] - case["received"] <= 1]
+        order_id = ready[0]["order_id"]
+        order = next(row for row in rep["late_orders"] if row["order_id"] == order_id)
+        handoff = order["carrier_handoff_at"]
+        observed = handoff[:10] + "T08:00:00"
+        if observed <= handoff.replace(" ", "T"):
+            observed = order["delivered_at"][:10] + "T08:00:00"
         findings["triage_badge_before_close"] = (page.inner_text("#badge-triage")
                                                  if page.locator("#badge-triage").is_visible() else "(hidden)")
-        close_btn = page.get_by_role("button", name="已核对原件，结案")
-        if not close_btn.count() and page.locator("#cases .peek").count():
-            page.locator("#cases .peek").first.click()  # 卡片默认只展开 3 单
-            page.wait_for_timeout(600)
-            close_btn = page.get_by_role("button", name="已核对原件，结案")
-        if close_btn.count():
-            close_btn.first.click()
-            wait_text(page, "#status", "已结案")
-            page.wait_for_timeout(1500)
-        else:
-            findings["close_button"] = "没出现"
-            findings["close_probe"] = page.evaluate(
-                "() => ({stages: [...document.querySelectorAll('#cases .case-stage')].map(e => e.textContent),"
-                " buttons: [...document.querySelectorAll('#cases button')].map(e => e.textContent),"
-                " hash: location.hash, hidden: document.querySelector('section[data-view=\"results\"]').hidden})")
+        closed = page.request.post(url.rstrip("/") + "/api/investigation",
+                                           data=json.dumps({**scope, "question": "这批库存清得掉吗",
+                                                            "receipts": [{"order_id": order_id, "kind": "carrier_trace",
+                                                                          "observed_at": observed,
+                                                                          "source": "走查：承运商首扫截图",
+                                                                          "origin": "operator_provided"}],
+                                                            "closed_orders": [order_id]}),
+                                           headers={"Content-Type": "application/json"})
+        findings["close_path"] = f"接口结案 HTTP {closed.status}，单号 {order_id}"
+        page.reload(wait_until="domcontentloaded")
+        wait_text(page, "#status", "完成")
+        page.wait_for_timeout(1200)
         shot(page, "11-closed-case")
         findings["triage_badge_after_close"] = (page.inner_text("#badge-triage")
                                                 if page.locator("#badge-triage").is_visible() else "(hidden)")

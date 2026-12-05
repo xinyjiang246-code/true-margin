@@ -83,7 +83,7 @@ def main(url):
 
         page.click('.side-nav a[data-panel="activity"]')
         page.wait_for_timeout(300)
-        page.fill("#activity-question", "大号收纳盒压了些库存，我想下周直播清一批。要不要多播一小时、再叫个人打包？")
+        page.fill("#activity-question", "大号压货了，明晚想多卖点，把场子拉长到三个钟头，折扣再让两个点，人也不够")
         page.click("#activity-ask")
         page.wait_for_selector("#activity-understood:not([hidden])", timeout=60000)
         page.wait_for_function("() => { const v = document.querySelector('#activity-verdict');"
@@ -93,6 +93,8 @@ def main(url):
         findings["activity_understood"] = page.inner_text("#activity-understood")
         findings["activity_verdict"] = page.inner_text("#activity-verdict")
         findings["activity_reason"] = page.inner_text("#activity-reason")
+        findings["activity_plan"] = page.inner_text("#activity-plan")[:400] if not page.locator("#activity-plan").is_hidden() else ''
+        findings["activity_compare"] = page.inner_text("#activity-compare")[:260] if not page.locator("#activity-compare").is_hidden() else ""
         shot(page, "02-activity-model")
 
         page.click('.side-nav a[data-panel="investigate"]')
@@ -134,6 +136,14 @@ def main(url):
         findings["tracking_example"] = page.inner_text("#tracking-status")
         findings["tracking_text"] = page.input_value("#tracking-text")[:160]
         shot(page, "06-tracking-model")
+
+        page.click("#tracking-refuse")
+        page.wait_for_timeout(300)
+        page.click("#tracking-extract")
+        page.wait_for_function("() => { const s = document.querySelector('#tracking-status').textContent.trim();"
+                               " return s.length > 0 && !s.startsWith('正在'); }", timeout=60000)
+        findings["refusal"] = page.inner_text("#tracking-status")
+        shot(page, "07-refusal")
         context.close()
         browser.close()
 
