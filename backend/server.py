@@ -24,6 +24,7 @@ from .feishu_daily import WEBHOOK_ENV, build_card, preview, send, scripted_plann
 from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
 from .activity_threshold import evaluate as evaluate_activity, scenario
+from .action_plan import build as build_action_plan
 from .activity_intent import (answer, apply as apply_intent, describe as describe_intent,
                               missing_inputs, parse as parse_activity, parse_with_model, sku_ranking)
 from .case_state import load as load_case_state, merge as merge_case_state, save as save_case_state
@@ -292,8 +293,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 controls = {key: request.get(key) for key in
                             ("minutes_after", "discount_after", "packers") if request.get(key) is not None}
                 base = scenario(store, dict(controls, sku=picked))
-                intent = parse_activity(question, base, store)
+                rule_intent = parse_activity(question, base, store)
+                intent = rule_intent
                 planner = None
+                by_model = None
                 if not self.server.demo_model and not intent["ask"] and model_config() is not None \
                         and request.get("consent") is True:
                     config = model_config()
@@ -343,6 +346,19 @@ class DemoHandler(BaseHTTPRequestHandler):
                 result["answer"] = answer(result, params, intent, ranking, currency)
                 result.update(common)
                 result["ranking"] = result["answer"].get("ranking")
+                if by_model is not None:
+                    rule_params = apply_intent(base, rule_intent)
+                    rule_result = evaluate_activity(rule_params)
+                    rule_answer = answer(rule_result, rule_params, rule_intent, None, currency)
+                    result["compare"] = {
+                        "rule": {"applied": dict(rule_intent.get("applied") or {}),
+                                 "verdict": rule_answer.get("verdict"), "tone": rule_answer.get("tone")},
+                        "model": {"applied": dict(by_model.get("applied") or {}),
+                                  "verdict": result["answer"].get("verdict"),
+                                  "tone": result["answer"].get("tone")}}
+                plan = build_action_plan(result, params, store, store.get("history_end"))
+                if plan:
+                    result["plan"] = plan
                 self._json(200, result)
                 return
             if self.path == "/api/investigation/import":

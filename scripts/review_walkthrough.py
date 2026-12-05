@@ -158,10 +158,15 @@ def main(url):
         shot(page, "10-diff-after-supplement")
 
         page.click('.side-nav a[data-panel="results"]')
-        for _ in range(16):  # 卡片是异步渲染的，等它出来再找按钮
+        page.wait_for_selector("#cases .case", state="attached", timeout=20000)
+        # 按钮只在「等你核验原件」那张卡片上，而卡片默认收起 3 单，先展开一次。
+        if page.locator("#cases .peek").count():
+            page.locator("#cases .peek").first.click()
+            page.wait_for_timeout(600)
+        for _ in range(10):
             if page.get_by_role("button", name="已核对原件，结案").count():
                 break
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(400)
         findings["triage_badge_before_close"] = (page.inner_text("#badge-triage")
                                                  if page.locator("#badge-triage").is_visible() else "(hidden)")
         close_btn = page.get_by_role("button", name="已核对原件，结案")
