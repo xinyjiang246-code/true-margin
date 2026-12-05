@@ -1872,8 +1872,14 @@ async function readVoucher(file) {
   }
 }
 
-byId('track-pick').onclick = () => byId('track-file').click();
-byId('track-camera').onclick = () => byId('track-photo').click();
+function visionBlocked() {
+  if (byId('vision-chip').classList.contains('on')) return false;
+  byId('track-upload-hint').textContent =
+    '识图还没接入，点这也没用：要一个能看图的模型额度。演示这一步请用粘贴原文，接上后同一位置直接读图。';
+  return true;
+}
+byId('track-pick').onclick = () => { if (!visionBlocked()) byId('track-file').click(); };
+byId('track-camera').onclick = () => { if (!visionBlocked()) byId('track-photo').click(); };
 byId('track-file').onchange = event => readVoucher(event.target.files?.[0]);
 byId('track-photo').onchange = event => readVoucher(event.target.files?.[0]);
 
@@ -2090,6 +2096,15 @@ fetch('/api/investigation').then(response => {
     none: '模型未配置 · 仅本地规则',
   }[modelMode] || '模型未配置 · 仅本地规则';
   if (config.vision_ready) byId('mode-label').textContent += ' · 传凭证图会调视觉模型';
+  const chip = byId('vision-chip');
+  chip.hidden = false;
+  chip.className = `vision-chip ${config.vision_ready ? 'on' : 'off'}`;
+  chip.textContent = config.vision_ready ? '识图已接入' : '识图未接入 · 演示用粘贴';
+  byId('track-pick').classList.toggle('not-ready', !config.vision_ready);
+  byId('track-camera').classList.toggle('not-ready', !config.vision_ready);
+  byId('track-upload-hint').textContent = config.vision_ready
+    ? '截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。'
+    : '识图这步还没接入（要一个视觉模型额度）。演示时用下面的粘贴原文，或点「填入演示轨迹」。';
   byId('mode-label').title = modelMode === 'live'
     ? '本页的澄清、工具调用与结论由已配置的大模型完成；金额与单量仍由本地引擎计算。首次使用请勾选同意框。' : '';
   const consent = byId('consent');

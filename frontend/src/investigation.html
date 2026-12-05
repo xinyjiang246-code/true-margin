@@ -212,6 +212,11 @@ font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;color:
 .track-upload{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
 .track-upload-hint{font-size:12px;color:var(--sub);line-height:1.6}
 .track-upload button.busy{opacity:.6;pointer-events:none}
+.vision-chip{font-size:11.5px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);color:var(--sub);background:#fff}
+.vision-chip.off{border-color:#f3d19e;background:#fff7e6;color:#b45309}
+.vision-chip.on{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
+.track-upload button:disabled{opacity:.45;cursor:not-allowed}
+.track-upload button.not-ready{opacity:.5;border-style:dashed}
 .setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .setting-actions button{padding:7px 14px;font-size:12.5px}
 .setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
@@ -887,8 +892,9 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h2>补充凭证</h2>
       <label class="order-picker">晚到订单 <select id="order"></select></label>
       <div class="track">
-        <p class="track-lead">粘贴带完整订单号和首扫时间的原文，或者直接传凭证图片 / PDF。请去掉姓名、电话和地址。</p>
+        <p class="track-lead">粘贴带完整订单号和首扫时间的原文；接入视觉模型后也能直接传图片 / PDF。请去掉姓名、电话和地址。</p>
         <div class="track-upload">
+          <span class="vision-chip" id="vision-chip" hidden></span>
           <button id="track-pick" class="pick" type="button">传图片 / PDF</button>
           <button id="track-camera" class="pick" type="button">拍照</button>
           <input id="track-file" type="file" accept="image/png,image/jpeg,image/webp,.pdf,application/pdf" hidden>
@@ -1044,7 +1050,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <li><a href="#activity">这场做不做</a>：说一句打算，看门槛、产能，以及这场之后要跟几单、库存还剩多少。</li>
         <li><a href="#triage">发货与售后</a>：全店哪些商品有晚到、哪些缺送达日期，按涉及金额排序，点商品名进那款核查。</li>
         <li><a href="#investigate">查单笔</a>：选订单看时间线，判断卡在哪一段。</li>
-        <li><a href="#evidence-entry">补充凭证</a>：选订单，粘贴轨迹，确认提取的原文，再回结果看待办变化。</li>
+        <li><a href="#evidence-entry">补充凭证</a>：选订单，粘贴轨迹（接入视觉模型后可传图），确认提取的原文，再回结果看待办变化。</li>
         <li><a href="#trace">运行记录</a>：每一步调了什么工具、传了什么参数、拿回什么结果，都记在这里，可以逐步复核。</li>
       </ol>
       <p class="sub">可用示例订单练习，或从<a href="#data">数据源</a>导入自己店的订单表。首次扫描只能补一个时间点，原件仍待核验。</p>
