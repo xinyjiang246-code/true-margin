@@ -28,12 +28,13 @@ class ActionPlanTest(unittest.TestCase):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.15, "packers": 1})
         self.assertTrue(result["feasible"])
         self.assertFalse(result["capacity_ok"])
-        self.assertIn("先补 4 个打包位", plan["headline"])
-        self.assertIn("先补 4 个位", item(plan, "场次")["note"])
-        # 今晚这版 1 个人够；要加时还差 4 个位，两条口径同时说清
+        # 需求按参照场 63 单算，1 人 3 小时只接得住 36 单，差 27 单 → 3 个打包位。
+        self.assertIn("先补 3 个打包位", plan["headline"])
+        self.assertIn("接不住 63 单", plan["headline"])
+        self.assertIn("先补 3 个位", item(plan, "场次")["note"])
         packers_item = item(plan, "打包")
-        self.assertEqual(packers_item["value"], "1 个人够")
-        self.assertIn("还差 4 个位", packers_item["note"])
+        self.assertEqual(packers_item["value"], "再加 3 个打包位")
+        self.assertIn("差 27 单", packers_item["note"])
 
     def test_feasible_session_is_told_to_extend(self):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.15, "packers": 3})
@@ -41,21 +42,23 @@ class ActionPlanTest(unittest.TestCase):
         self.assertEqual(item(plan, "场次")["value"], "加到 3 小时")
         self.assertEqual(plan["headline"], "今晚可以加到 3 小时")
 
-    def test_negative_contribution_sends_discount_back(self):
+    def test_negative_contribution_gets_no_execution_sheet(self):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.55, "packers": 1})
         self.assertLess(result["unit_contribution_after"], 0)
-        self.assertEqual(item(plan, "折扣")["value"], "回到 15%")
+        # 卖一单亏一单的版本不生成执行单，避免店主照着备货。
+        self.assertIsNone(plan)
 
     def test_keeping_the_session_scales_capacity_to_the_real_length(self):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.18, "packers": 1})
         self.assertEqual(result["recommendation"], "no_go")
-        # 不加时，产能和售后按原场 2 小时算，不能拿 3 小时那版吓人
-        self.assertIn("24 单", item(plan, "打包")["note"])
+        # 2 小时场按 120 分钟算，3 小时方案按 180 分钟算，产能跟着真实时长走。
+        self.assertIn("36 单", item(plan, "打包")["note"])
 
-    def test_shipping_deadline_uses_store_history(self):
-        deadline = shipping_deadline(STORE, STORE["history_end"])
+    def test_shipping_deadline_uses_session_date(self):
+        deadline = shipping_deadline(STORE, "2026-12-12")
         self.assertLess(deadline["transit_days"], deadline["promise_days"])
-        self.assertGreater(deadline["ship_by"], STORE["history_end"][:10])
+        # 交运日不能早于活动当天，否则执行单会让店主在开播前就把货交出去。
+        self.assertGreaterEqual(deadline["ship_by"], "2026-12-12")
 
     def test_deadline_is_omitted_when_history_is_incomplete(self):
         store = {"orders": [{"purchased_at": "2026-01-01 10:00"}], "history_end": "2026-01-02"}

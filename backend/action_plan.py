@@ -36,140 +36,161 @@ def _median_days(rows, first, second):
 
 
 def shipping_deadline(store, session_date):
-    """今晚出的单，最晚什么时候要交给承运商。
+    """这一场出的单，最晚什么时候要交给承运商。
 
-    承诺时效取订单表里"下单→承诺送达"的中位数，运输时效取"交承运商→送达"的中位数；
-    两者都来自本店历史，不做外部假设。缺字段时返回 None，宁可不说。
+    优先用店铺/活动自己的交运规则（shipping_rule），没有才用订单表里的中位时效：
+    「下单→承诺送达」减「交承运商→送达」。算出来的日期不能早于活动当天；
+    缺字段时返回 None，宁可写「待确认」，也不给一个比活动还早的日期。
     """
-    rows = store.get("orders") or []
-    promise = _median_days(rows, "purchased_at", "estimated_delivery_at")
-    transit = _median_days(rows, "carrier_handoff_at", "delivered_at")
     night = _stamp(session_date or store.get("history_end"))
-    if promise is None or transit is None or night is None:
+    if night is None:
         return None
-    ship_by = night + timedelta(days=round(promise - transit))
+    rule = store.get("shipping_rule") or {}
+    promise, transit = rule.get("promise_days"), rule.get("transit_days")
+    if promise is None or transit is None:
+        rows = store.get("orders") or []
+        promise = _median_days(rows, "purchased_at", "estimated_delivery_at")
+        transit = _median_days(rows, "carrier_handoff_at", "delivered_at")
+        source = "订单表历史中位数"
+    else:
+        source = rule.get("source") or "店铺交运规则"
+    if promise is None or transit is None:
+        return None
+    offset = max(0, round(float(promise) - float(transit)))
+    ship_by = night + timedelta(days=offset)
     return {"ship_by": ship_by.date().isoformat(),
-            "promise_days": round(promise, 1), "transit_days": round(transit, 1)}
+            "promise_days": round(float(promise), 1), "transit_days": round(float(transit), 1),
+            "source": source, "offset_days": offset}
 
 
 def build(result, params, store, session_date=None):
+    """把判定翻译成今晚这一版要做的事。
+
+    只引用「被选中那一版」的数：判定不加时，就不拿加时版的单量和库存说话；
+    交运日期从这场活动的日期起算，不能早于活动当天。
+    """
     if not isinstance(result, dict) or result.get("applicable") is False:
         return None
 
-    minutes_before = params.get("minutes_before")
-    minutes_after = params.get("minutes_after")
+    minutes_before = params.get("minutes_before") or 0
+    minutes_after = params.get("minutes_after") or 0
     discount_before = params.get("discount_before")
     discount_after = params.get("discount_after")
     packers = params.get("packers") or 1
     pack_per_hour = params.get("pack_per_hour") or 12
+    inventory = params.get("inventory")
 
-    adding = bool(result.get("applicable", True)) and (result.get("recommendation") == "go"
-                                                       and result.get("capacity_ok") and result.get("stock_ok"))
-    share = min(1.0, max(0.0, float(params.get("sku_order_share") or 1.0)))
-    hours_before = float(minutes_before or 0) / 60
+    recommend = result.get("recommendation")
+    adding = bool(result.get("applicable", True)) and recommend == "go" \
+        and result.get("capacity_ok") and result.get("stock_ok")
+    # 执行单只引用用户确认的那一版：时长、折扣都用这一版，不悄悄换回原方案。
+    duration = minutes_after
 
-    # 加时那一版的缺口：只用来提示"要加时还差几个打包位"，不当成今晚的单量。
-    hyp_demand = float(result.get("total_demand") or 0)
-    hyp_capacity = float(result.get("capacity") or 0)
-    hyp_gap = max(0.0, hyp_demand - hyp_capacity)
-    hyp_packers = int(-(-hyp_gap // pack_per_hour)) if hyp_gap else 0
+    contribution = result.get("unit_contribution_after")
+    # 这一版每单净贡献为负：不给执行单，避免店主照着「卖一单亏一单」的方案备货。
+    if isinstance(contribution, (int, float)) and contribution <= 0:
+        return None
+    discount = discount_after
 
-    if adding:
-        demand, capacity, late = hyp_demand, hyp_capacity, result.get("after_sales") or {}
-    else:
-        # 不加时，打包和售后按这一场实际播多久算：单量按参照场折算，产能按打包位 × 每小时单量，
-        # 都和 activity_threshold 里用的是同一组参数。
-        demand = float(params.get("reference_orders") or 0) * \
-            (hours_before / (float(params.get("reference_minutes") or 120) / 60)) * share
-        capacity = packers * pack_per_hour * hours_before
-        count = demand * float(params.get("late_rate") or 0)
-        late = {"late_rate": float(params.get("late_rate") or 0), "late_orders": round(count, 1),
-                "extra_minutes": round(count * float(params.get("minutes_per_late_case") or 12))}
+    # 需求只有「参照场折算」这一种，且明确未验证；不是预测，也不拿门槛当需求。
+    demand = float(result.get("demand_estimate") or params.get("reference_orders") or 0)
+    capacity = float(result.get("capacity") or 0)
+    backlog = int(result.get("backlog_orders") or 0)
+    stated_capacity = params.get("pack_capacity")
+    window = float(result.get("capacity_window_minutes") or duration or 0)
     gap = max(0.0, demand - capacity)
     extra_packers = int(-(-gap // pack_per_hour)) if gap else 0
-    contribution = result.get("unit_contribution_after")
-    stock = result.get("stock") or {}
-    blockers = result.get("blockers") or []
-    recommendation = result.get("recommendation")
 
+    sku_units = round(demand * (params.get("units_per_order") or 1)
+                      * (params.get("sku_unit_share") or 1))
+    remaining = None if inventory is None else max(0, int(inventory) - sku_units)
+
+    late = result.get("after_sales") or {}
     items = []
 
-    # 1. 场次：能加就加；卡产能时把"还差几个打包位"直接写在理由里。
     if adding:
         items.append({"label": "场次", "value": f"加到 {_hours(minutes_after)}",
-                      "note": f"每小时做到 {result.get('threshold_per_hour')} 单就回本",
-                      "jump": "#trace"})
+                      "note": f"整场保本下限 {result.get('break_even_total')} 单", "jump": "#trace"})
     else:
-        threshold = result.get("threshold_per_hour")
-        if threshold is None:
-            note = "折后每件已经是负贡献，加时长只会放大亏损；先动价格"
-        elif hyp_packers:
-            note = (f"加时要 {hyp_demand:.0f} 单，今晚只接得住 {hyp_capacity:.0f} 单；"
-                    f"先补 {hyp_packers} 个位")
+        if result.get("mode") == "discount_only":
+            note = (f"只打折：每个原有订单少赚，整场要多卖 {result.get('break_even_extra')} 单才补回来")
+        elif gap:
+            note = (f"按参照场约 {demand:.0f} 单，这个打包窗口只接得住 {capacity:.0f} 单；"
+                    f"要先补 {extra_packers} 个位")
+        elif recommend == "go":
+            note = f"整场保本下限 {result.get('break_even_total')} 单，这个窗口接得住"
         else:
-            note = f"加时门槛每小时 {threshold} 单，参照场 {result.get('reference_per_hour')} 单，够不到"
-        items.append({"label": "场次", "value": f"按 {_hours(minutes_before)}播",
+            note = f"整场保本下限 {result.get('break_even_total')} 单，参照场 {demand:.0f} 单，够不到"
+        items.append({"label": "场次", "value": f"按 {_hours(minutes_after)}播",
                       "note": note, "jump": "#trace"})
 
-    # 2. 折扣：净贡献为负就不要再加，回到原折扣。
-    if isinstance(contribution, (int, float)) and contribution <= 0:
-        items.append({"label": "折扣", "value": f"回到 {discount_before:.0%}",
-                      "note": f"按 {discount_after:.0%} 算每单净贡献 {contribution:.2f}，卖一件亏一件",
+    if result.get("mode") == "discount_only":
+        items.append({"label": "折扣", "value": f"守住 {discount_before:.0%}",
+                      "note": f"再让到 {discount_after:.0%}，每单少赚 "
+                              f"{max(0.0, (result.get('unit_contribution_before') or 0) - (contribution or 0)):.2f}",
                       "jump": None})
     else:
         items.append({"label": "折扣", "value": f"保持 {discount_after:.0%}",
-                      "note": f"折后每单赚 {contribution:.2f}" if
-                              isinstance(contribution, (int, float)) else "折扣没改",
+                      "note": f"折后每单赚 {contribution:.2f}" if isinstance(contribution, (int, float)) else "折扣没改",
                       "jump": None})
 
-    # 3. 打包：按今晚的预计单量倒推需要几个人。
     if gap and extra_packers:
+        pack_note = (f"你说取件前能打 {float(stated_capacity):.0f} 单、已压 {backlog} 单，"
+                     f"只剩 {capacity:.0f} 单" if stated_capacity
+                     else f"{window:.0f} 分钟窗口，{packers} 人只接得住 {capacity:.0f} 单")
         items.append({"label": "打包", "value": f"再加 {extra_packers} 个打包位",
-                      "note": f"预计 {demand:.0f} 单，{packers} 个人只打 {capacity:.0f} 单，差 {gap:.0f} 单",
-                      "jump": "#trace"})
-    elif not adding and hyp_packers:
-        items.append({"label": "打包", "value": f"{packers} 个人够",
-                      "note": f"今晚预计 {demand:.0f} 单，{packers} 个人能打 {capacity:.0f} 单；"
-                              f"加到 {_hours(minutes_after)}要 {hyp_demand:.0f} 单，还差 {hyp_packers} 个位",
+                      "note": f"{pack_note}，按参照场差 {gap:.0f} 单",
                       "jump": "#trace"})
     else:
+        backlog_note = f"；开播前已压 {backlog} 单" if backlog else ""
         items.append({"label": "打包", "value": f"{packers} 个人够",
-                      "note": f"预计 {demand:.0f} 单，一小时能打 {capacity:.0f} 单",
+                      "note": f"{window:.0f} 分钟窗口能接 {capacity:.0f} 单，按参照场 {demand:.0f} 单"
+                              f"{backlog_note}",
                       "jump": "#trace"})
 
-    # 4. 售后：这场卖出去之后要跟几单，占多少时间。
     if late.get("late_orders") is not None:
         items.append({"label": "售后", "value": f"约 {round(late.get('late_orders') or 0)} 单要跟",
                       "note": f"晚到率 {((late.get('late_rate') or 0) * 100):.1f}%，"
                               f"多花 {late.get('extra_minutes') or 0} 分钟跟单",
                       "jump": "#triage"})
 
-    if adding:
+    if gap and extra_packers:
+        headline = (f"今晚 {_hours(minutes_after)}；先补 {extra_packers} 个打包位再开播"
+                    if adding else
+                    f"今晚 {_hours(minutes_after)} 接不住 {demand:.0f} 单；先补 {extra_packers} 个打包位")
+    elif adding:
         headline = f"今晚可以加到 {_hours(minutes_after)}"
-    elif hyp_packers:
-        headline = f"今晚 {_hours(minutes_before)}；先补 {hyp_packers} 个打包位再谈加时"
-    elif recommendation == "go":
+    elif result.get("mode") == "discount_only":
+        headline = f"今晚按 {_hours(minutes_after)}播，折扣守住 {discount_before:.0%}"
+    elif recommend == "go":
         headline = f"今晚可以加到 {_hours(minutes_after)}"
     else:
-        headline = f"今晚按 {_hours(minutes_before)}播，把折扣守住"
+        headline = f"今晚按 {_hours(minutes_after)}播，把折扣守住"
 
     plan = {"headline": headline, "items": items}
     deadline = shipping_deadline(store, session_date)
     if deadline:
         plan["deadline"] = deadline
-        if stock.get("remaining") is not None:
-            plan["deadline"]["note"] = (f"本店承诺 {deadline['promise_days']:g} 天送达、路上走 "
-                                       f"{deadline['transit_days']:g} 天；按数据截止日起算，最晚这天交承运商")
-    # 供执行单复用的原始数（与上面 items 同一套口径），避免执行单与判定不一致。
+        plan["deadline"]["note"] = (f"从这一场（{session_date}）起算：承诺 "
+                                    f"{deadline['promise_days']:g} 天送达、路上 "
+                                    f"{deadline['transit_days']:g} 天")
+    else:
+        plan["deadline"] = {"ship_by": None, "pending": True,
+                            "note": "订单表里没有完整的承诺/运输时效，交运日期待确认"}
+
     plan["facts"] = {
         "adding": adding,
-        "duration_minutes": minutes_after if adding else minutes_before,
-        "discount": discount_before if (isinstance(contribution, (int, float)) and contribution <= 0)
-                    else discount_after,
-        "demand": demand, "capacity": capacity,
-        "sku_units": round(demand * (params.get("units_per_order") or 1)
-                           * (params.get("sku_unit_share") or 1)),
+        "session_date": session_date,
+        "duration_minutes": duration,
+        "discount": discount,
+        "demand": demand,
+        "capacity": capacity,
+        "sku_units": sku_units,
+        "inventory": inventory,
+        "inventory_remaining": remaining,
         "late_orders": late.get("late_orders"),
         "extra_packers": extra_packers,
+        "break_even_total": result.get("break_even_total"),
+        "break_even_extra": result.get("break_even_extra"),
     }
     return plan

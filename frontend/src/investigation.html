@@ -549,6 +549,32 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .notes li{font-size:12px;line-height:1.65;color:var(--faint)}
 .notes li.warn{color:#8a4b00}
 .tri>div.lead{background:#f6faff}
+.shopbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;
+  padding:10px 14px;margin:0 0 12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--sub)}
+.shopbar b{color:var(--ink);font-weight:600}
+.shopbar .dot{color:var(--line)}
+.act-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.act-head h2{margin:0}
+.eyebrow{margin:0 0 2px;font-size:11.5px;letter-spacing:.14em;color:var(--faint)}
+.act-meta{margin:0;font-size:12.5px;color:var(--sub)}
+.act-blocker{margin:12px 0 0;padding:9px 12px;border-left:3px solid #d4380d;background:#fff5f0;font-size:13.5px;line-height:1.6}
+.act-blocker b{color:#b4261b}
+.act-next{margin:14px 0 0;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#f7faf7;font-size:14px;line-height:1.6}
+.act-next b{font-weight:600}
+.missing{margin:14px 0 0;padding:12px 14px;border:1px dashed #d4a017;background:#fffbe8;font-size:13.5px;line-height:1.7}
+.missing b{color:#8a6100}
+.reply-row{display:flex;gap:8px;align-items:center;margin:12px 0 0}
+.reply-row label{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.reply-row input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px}
+.dialogue-log{margin:12px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
+.dialogue-log p{margin:2px 0}
+.dialogue-log .who{color:var(--faint);margin-right:6px}
+.act-diff{margin-top:14px}
+.act-diff td.chg{color:#b4261b;font-weight:600}
+.why-box>summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--sub)}
+.why-box[open]>summary{margin-bottom:12px}
+.act-links{margin:16px 0 0;font-size:12.5px;color:var(--sub)}
+
 #activity-calc{margin-top:18px}
 #activity-calc summary{cursor:pointer}
 #activity-detail{display:grid;grid-template-columns:88px minmax(0,1fr);gap:7px 16px;margin:16px 0 0;font-size:12.5px}
@@ -715,9 +741,12 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   </section>
 
   <section class="view" data-view="activity" hidden>
-    <div class="card">
-      <h2>活动决策</h2>
-      <p class="step-hint">说一句打算，盯单算门槛，再看产能接不接得住。</p>
+    <div class="shopbar" id="activity-shop" aria-live="polite"></div>
+    <div class="card act-first">
+      <div class="act-head">
+        <div><p class="eyebrow">这场怎么定</p><h2 id="activity-title">正在读这家店</h2></div>
+        <p class="act-meta" id="activity-meta"></p>
+      </div>
       <div class="ask-row">
         <textarea id="activity-question" class="preset" rows="2" maxlength="300"
                   aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
@@ -731,26 +760,24 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <button type="button" data-q="多播一会儿值不值？">多播一会儿（会反问）</button>
       </div>
       <label class="consent" id="activity-consent-label" hidden><input type="checkbox" id="activity-consent"> 允许把这句话发送给已配置模型解析成参数</label>
-    </div>
-    <div class="card">
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
       <p class="why" id="activity-reason"></p>
-      <div class="understood" id="activity-understood" hidden aria-label="这次实际用的参数"></div>
-      <p class="ai-read" id="activity-read"></p>
-      <div class="clarify" id="activity-clarify" hidden></div>
+      <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
-      <div class="plan" id="activity-plan" hidden></div>
-      <div class="compare" id="activity-compare" hidden></div>
+      <p class="act-next" id="activity-next" hidden></p>
+      <div class="missing" id="activity-missing" hidden></div>
+      <div class="clarify" id="activity-clarify" hidden></div>
+      <form class="reply-row" id="activity-answers" hidden>
+        <label for="activity-reply">补一句</label>
+        <input id="activity-reply" maxlength="120" autocomplete="off" placeholder="比如：能多播半小时；取件前还能打 40 单，已有 20 单待发">
+        <button id="activity-reply-send" type="submit">补上</button>
+      </form>
+      <div class="dialogue-log" id="activity-dialogue" hidden aria-live="polite"></div>
       <div class="rank" id="activity-ranking" hidden></div>
-      <ul class="notes" id="activity-notes" hidden></ul>
-      <div class="follow" id="activity-follow"></div>
-      <ol class="process" id="activity-process" hidden aria-label="盯单这一轮走过的步骤"></ol>
-      <div class="evidence" id="activity-evidence" hidden>
-        <span>这些数从哪来：</span>
-        <button type="button" data-jump="#trace">门槛与产能</button>
-        <button type="button" data-jump="#triage">晚到与待办</button>
-        <button type="button" data-jump="#results">逐单证据</button>
-      </div>
+    </div>
+    <div class="card" id="activity-adjust">
+      <h3>调整方案</h3>
+      <p class="step-hint">时长、折扣、人手；下面同时给出原方案和这一版，哪几个数因此变了。</p>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -774,20 +801,42 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           </span>
         </label>
       </div>
-      <details class="quiet" id="activity-calc">
-        <summary>怎么算出来的</summary>
-        <dl class="kv" id="activity-detail"></dl>
-        <p class="footnote" id="activity-note"></p>
+      <div class="scroll act-diff"><table id="activity-diff"></table></div>
+    </div>
+    <div class="card">
+      <details class="why-box" id="activity-why">
+        <summary>为什么这么判断 · 参照场、计算明细、模型读到的参数</summary>
+        <div class="understood" id="activity-understood" hidden aria-label="这次实际用的参数"></div>
+        <p class="ai-read" id="activity-read"></p>
+        <div class="compare" id="activity-compare" hidden></div>
+        <ol class="process" id="activity-process" hidden aria-label="盯单这一轮走过的步骤"></ol>
+        <ul class="notes" id="activity-notes" hidden></ul>
+        <details class="quiet" id="activity-calc">
+          <summary>计算明细与口径</summary>
+          <dl class="kv" id="activity-detail"></dl>
+          <p class="footnote" id="activity-note"></p>
+        </details>
+        <div class="evidence" id="activity-evidence" hidden>
+          <span>这些数从哪来：</span>
+          <button type="button" data-jump="#trace">门槛与产能</button>
+          <button type="button" data-jump="#triage">晚到与待办</button>
+          <button type="button" data-jump="#results">逐单证据</button>
+        </div>
       </details>
+    </div>
+    <div class="card act-exec">
+      <h3>确认执行</h3>
+      <div class="plan" id="activity-plan" hidden></div>
+      <div class="follow" id="activity-follow"></div>
       <div class="decision-bar" id="activity-decision-bar" hidden>
         <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
-        <span class="sub">改完时长 / 折扣 / 人手后，点这里定稿，再推飞书或导出。</span>
+        <span class="sub">定稿后这版数字就锁住；改时长、折扣或人手要重新确认。</span>
       </div>
       <div class="decision" id="activity-decision" hidden>
         <div class="decision-head" id="activity-decision-head"></div>
         <div class="scroll"><table id="activity-sheet"></table></div>
         <details class="quiet write-preview" id="activity-write-wrap">
-          <summary>模拟写预览 · 若接了真店会改哪几项</summary>
+          <summary>若接了真店，这几项会写回</summary>
           <p class="scope-note" id="activity-write-disclaimer"></p>
           <div class="scroll"><table id="activity-write"></table></div>
         </details>
@@ -797,6 +846,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           <p class="feishu-note" id="activity-decision-status" role="status"></p>
         </div>
       </div>
+      <p class="act-links"><a href="#triage">发货与售后待办</a> · <a href="#investigate">逐单查证</a></p>
     </div>
     <div class="view-actions"><a href="#triage">看全店待办 →</a></div>
   </section>

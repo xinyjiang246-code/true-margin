@@ -76,12 +76,8 @@ class ActivityDecision(unittest.TestCase):
         self.assertIn("未真实写入", data["write_preview"]["disclaimer"])
         self.assertIn("未向任何平台真实写入", data["preview"])
         duration = next(row for row in sheet["rows"] if row["field"] == "live_duration")
-        before = activity["params"]["minutes_before"]
-        after = activity["params"]["minutes_after"]
-        if activity["recommendation"] == "go" and activity["capacity_ok"] and activity["stock_ok"]:
-            self.assertEqual(duration["value"], f"{after / 60:g} 小时")
-        else:
-            self.assertEqual(duration["value"], f"{before / 60:g} 小时")
+        # 执行单只引用用户确认的那一版：时长始终是 minutes_after，不偷偷退回原方案。
+        self.assertEqual(duration["value"], f"{activity['params']['minutes_after'] / 60:g} 小时")
 
     def test_decision_rejects_unresolved_question(self):
         status, data = self.post("/api/investigation/activity/decision",

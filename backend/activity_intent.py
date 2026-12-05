@@ -12,10 +12,10 @@ CN = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五
 
 DURATION_ADD = re.compile(
     r"(?:多播|再播|多播上|延长|加播|再多播|加时|多播个|播多|再多一点)\s*"
-    r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*小时")
+    r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*(?:小时|钟头|钟)")
 DURATION_TOTAL = re.compile(
     r"(?:播到|播满|直播到|做到|延到|直播|播)\s*"
-    r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*小时")
+    r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*(?:小时|钟头|钟)")
 DISCOUNT_POINTS = re.compile(
     r"(?:再让|再多让|再降|再便宜|再松|让|降|优惠)\s*"
     r"([0-9一二两三四五六七八九十.]+)\s*个?\s*(?:点|百分点)")
@@ -38,6 +38,10 @@ UNSUPPORTED = {
     "投流": "投流要看曝光、点击和归因，这些字段不在本品数据里",
     "预算": "预算要看投放归因，这些字段不在本品数据里",
 }
+WINDOW_WORDS = ("空档", "时间窗", "取件", "半小时", "半个小时", "30 分钟", "三十分钟")
+BACKLOG = re.compile(r"(?:还欠|还差|还有|积压|欠着|压着|待发)\s*([0-9一二两三四五六七八九十]+)\s*单")
+# 「取件前总共能打 40 单」是房东自己给的产能上限，优先于每小时 12 单的默认费率。
+PACK_CAPACITY = re.compile(r"(?:总共)?能打\s*([0-9一二两三四五六七八九十]+)\s*单")
 VAGUE_DURATION = ("多播一会儿", "再播一会儿", "播久一点", "播长一点", "延长一点", "多播点", "再播久")
 VAGUE_DISCOUNT = ("优惠再大", "再让点", "再便宜点", "折扣再深", "优惠大点", "再让一点", "多让点", "优惠一点")
 
@@ -164,6 +168,47 @@ def parse(question, params, store):
     if packers is not None:
         applied["packers"] = packers
         touched.append("packers")
+
+    # 开播前已经压着、还没交承运商的单：占的是同一个打包窗口，必须从产能里扣。
+    backlog_match = BACKLOG.search(q)
+    backlog = _num(backlog_match.group(1)) if backlog_match else None
+    if backlog and 0 < backlog <= 500:
+        applied["backlog_orders"] = int(backlog)
+    cap_match = PACK_CAPACITY.search(q)
+    cap = _num(cap_match.group(1)) if cap_match else None
+    if cap and 0 < cap <= 2000:
+        applied["pack_capacity"] = int(cap)
+
+    # 只加深折扣、不加时：按原时长算，才是在回答「折扣本身值不值」。
+    if applied.get("discount_after") is not None and "minutes_after" not in applied:
+        applied["minutes_after"] = params["minutes_before"]
+
+    # 「半小时的空档」到底是多播时间，还是取件前能打包的时间？答错，产能差一倍。
+    resolved_window = any(word in q for word in ("取件", "打包窗口", "发货窗口"))
+    window_ambiguous = (any(word in q for word in WINDOW_WORDS)
+                        and any(word in q for word in ("打包", "发货", "欠", "待发", "取件"))
+                        and not resolved_window
+                        and "多播" not in q and "延长" not in q and "加播" not in q)
+    if window_ambiguous and "minutes_after" not in touched:
+        return {"focus": "window", "applied": dict(applied), "touched": touched, "mentioned": [],
+                "ask": {"field": "window",
+                        "question": "这半小时是你能多播的时间，还是下一次取件前还能打包的时间？",
+                        "options": [{"label": "能多播半小时", "text": "能多播半小时，按这个算"},
+                                    {"label": "取件前只有半小时打包",
+                                     "text": "取件前只有半小时打包，按这个算"}]},
+                "unsupported": None, "note": None, "mode": "rule"}
+
+    # 明确说是取件/打包窗口（不是直播时长）：产能按这个窗口算，不改直播时长。
+    if resolved_window and any(word in q for word in ("半小时", "半个小时", "30 分钟", "三十分钟")):
+        applied["fulfil_minutes"] = 30
+        # 窗口确认成「打包」后，加场还缺一个时长：接着问，不替店主按 3 小时试算。
+        if "minutes_after" not in applied:
+            return {"focus": "duration", "applied": dict(applied), "touched": ["fulfil_minutes"],
+                    "mentioned": [], "ask": {"field": "duration",
+                        "question": "取件前只有半小时打包。那今晚打算多播多久？",
+                        "options": [{"label": "多播 1 小时", "text": "多播一小时，按这个算"},
+                                    {"label": "只按原时长播", "text": "就按原时长播，不加时"}]},
+                    "unsupported": None, "note": None, "mode": "rule"}
 
     sku = _sku_alias(store, q)
     mentioned = []
@@ -355,22 +400,24 @@ def _money(value, unit):
 
 
 def _cards(result, params, focus, unit, ranking=None):
-    thr, ref = result["threshold_per_hour"], result["reference_per_hour"]
-    demand, cap = result["total_demand"], result["capacity"]
+    thr, ref = result.get("threshold_per_hour"), result["reference_per_hour"]
+    demand, cap = result["demand_estimate"], result["capacity"]
     before, after = result["unit_contribution_before"], result["unit_contribution_after"]
     delta = max(0.0, before - after)
     stock = result["stock"]
-    sku_orders = params["reference_orders"] * params.get("sku_order_share", 1.0)
-    hours = (params.get("minutes_after") or 0) / 60
-    short = max(0.0, demand - cap)
-    base = [
-        {"label": "每小时要卖到", "value": f"{thr:.0f} 单",
-         "note": f"回本线，比参照场{'低' if ref > thr else '高'} {abs(round(ref) - round(thr)):.0f} 单", "key": "threshold"},
-        {"label": "参照场每小时", "value": f"{ref:.0f} 单", "note": "上一场 11-22", "key": "reference"},
-        {"label": f"这 {hours:g} 小时能打", "value": f"{cap:.0f} 单",
-         "note": f"要卖 {demand:.0f} 单，差 {short:.0f} 单" if short else f"要卖 {demand:.0f} 单，够",
-         "key": "capacity", "hot": short > 0},
-    ]
+    window = result.get("capacity_window_minutes") or params.get("minutes_after") or 0
+    backlog = result.get("backlog_orders") or 0
+
+    if focus == "discount" and result.get("mode") == "discount_only":
+        growth = (result["break_even_extra"] / demand * 100) if demand else 0
+        return [
+            {"label": "每单少赚", "value": f"{unit}{delta:.2f}",
+             "note": f"折扣 {params['discount_before']:.0%} → {params['discount_after']:.0%}", "key": "margin"},
+            {"label": "这场要多卖", "value": f"{result['break_even_extra']} 单",
+             "note": f"才补回少赚的 {unit}{result['baseline_loss']:.0f}（+{growth:.0f}%）", "key": "growth", "hot": True},
+            {"label": "参照场整场", "value": f"{demand:.0f} 单",
+             "note": "整场都卖不出更多，除非有额外流量", "key": "reference"},
+        ]
     if focus == "discount":
         flat = result.get("flat_threshold_per_hour")
         return [
@@ -379,16 +426,18 @@ def _cards(result, params, focus, unit, ranking=None):
             {"label": "门槛被抬到", "value": f"{thr:.0f} 单/小时",
              "note": f"折扣不变时只要 {flat:.0f} 单" if flat else "按折后贡献算", "key": "threshold"},
             {"label": "原有订单共少赚", "value": f"{unit}{result['baseline_loss']:.0f}",
-             "note": f"{params['reference_orders']} 单 × {unit}{delta:.2f}", "key": "loss"},
+             "note": f"{params['reference_orders']:.0f} 单 × {unit}{delta:.2f}", "key": "loss"},
         ]
     if focus == "capacity":
         gap = max(0.0, demand - cap)
         return [
-            {"label": "这段时间能打包", "value": f"{cap:.0f} 单", "note": f"要卖 {demand:.0f} 单", "key": "capacity"},
-            {"label": "打包余量" if not gap else "还差多少单",
-             "value": f"余 {cap - demand:.0f} 单" if not gap else f"差 {gap:.0f} 单",
-             "note": "够发" if not gap else "发不出去的部分", "key": "gap"},
-            {"label": "每小时要卖到", "value": f"{thr:.0f} 单", "note": f"参照场 {ref:.0f} 单", "key": "threshold"},
+            {"label": "这个窗口能打", "value": f"{cap:.0f} 单",
+             "note": f"{window:.0f} 分钟" + (f"，已扣积压 {backlog} 单" if backlog else ""),
+             "key": "capacity"},
+            {"label": "按参照场要发", "value": f"{demand:.0f} 单",
+             "note": f"差 {gap:.0f} 单" if gap else "够发", "key": "demand", "hot": gap > 0},
+            {"label": "整场保本下限", "value": f"{result['break_even_total']} 单",
+             "note": f"比参照场多 {result['break_even_extra']} 单", "key": "threshold"},
         ]
     if focus == "stock":
         return [
@@ -410,34 +459,52 @@ def _cards(result, params, focus, unit, ranking=None):
             {"label": "每周贡献约", "value": f"{unit}{top['value']:.0f}", "note": "净贡献 × 周销",
              "key": "value"},
         ]
-    return base
+    return [
+        {"label": "至少要卖", "value": f"{result['break_even_total']} 单",
+         "note": f"整场保本，比参照场多 {result['break_even_extra']} 单", "key": "threshold"},
+        {"label": "最多能接", "value": f"{cap:.0f} 单",
+         "note": (f"取件前能打 {result['capacity_raw']:.0f} 单" + (f"，已扣积压 {backlog} 单" if backlog else ""))
+                 if params.get("pack_capacity")
+                 else (f"{window:.0f} 分钟打包窗口" + (f"，已扣积压 {backlog} 单" if backlog else "")),
+         "key": "capacity", "hot": demand > cap},
+        {"label": "预计能卖", "value": f"{demand:.0f} 单",
+         "note": "按参照场折算，需求未验证", "key": "demand"},
+    ]
 
 
 def answer(result, params, intent, ranking=None, currency="USD"):
-    """一句话回答 + 三张卡；金额与判断都来自 result。"""
+    """一句话回答 + 三张卡；金额与判断都来自 result。
+
+    三个数必须各说各的：保本下限（至少要卖）、产能上限（最多能接）、
+    参照场折算（预计能卖，未验证）。不再把「门槛 + 参照场」写成预计成交。
+    """
     unit = "$" if currency == "USD" else "元"
     focus = intent.get("focus") or "all"
     notes = []
+    mode = result.get("mode")
+    demand, cap = result["demand_estimate"], result["capacity"]
+    break_even_total = result.get("break_even_total")
+    extra = result.get("break_even_extra") or 0
+    window = result.get("capacity_window_minutes") or params.get("minutes_after") or 0
+    backlog = result.get("backlog_orders") or 0
 
-    if not result.get("applicable", True):
-        stock = params.get("inventory")
-        return {"verdict": "不涉及", "lead": result["reasons"][0], "tone": "muted",
+    if mode == "no_change":
+        return {"verdict": "这就是原方案", "lead": result["reasons"][0], "tone": "muted",
                 "cards": [{"label": "这一场时长", "value": f'{params["minutes_before"] / 60:.0f} 小时',
                            "note": "没有追加时段", "key": "duration"},
-                          {"label": "库存", "value": f"{stock} 件", "note": "这一场能清多少要看预估单量",
-                           "key": "stock"},
                           {"label": "这一场折扣", "value": f'{params["discount_after"]:.0%}',
-                           "note": "折扣本身值不值要单独比", "key": "discount"}],
+                           "note": "和上一场一样", "key": "discount"},
+                          {"label": "要比较什么", "value": "加时或加深折扣",
+                           "note": "改一个再算，才知道值不值", "key": "ask"}],
                 "ranking": None, "notes": notes}
 
-    if "threshold_per_hour" not in result:
+    if result.get("negative_margin") or "threshold_per_hour" not in result \
+            or (result.get("threshold_per_hour") is None and mode != "discount_only"):
         after = result.get("unit_contribution_after", 0.0)
         net = params["price"] * (1 - params["discount_after"])
+        tail = (f"每单要倒贴 {unit}{abs(after):.2f}" if after < 0 else f"只剩 {unit}{after:.2f}")
         text = (f"折后每单净价 {unit}{net:.2f}、商品成本 {unit}{params['cost']:.2f}，"
-                f"扣掉平台费和履约只剩 {unit}{after:.2f}，卖得越多亏得越多。")
-        if focus == "discount":
-            text = (f"折扣再深就翻负了：折后每单净贡献 {unit}{after:.2f}（净价 {unit}{net:.2f}、"
-                    f"成本 {unit}{params['cost']:.2f}）。这个价不该做活动，先改价或改履约。")
+                f"扣掉平台费和履约{tail}，卖得越多亏得越多。")
         return {"verdict": "卖一单亏一单", "lead": text, "tone": "no",
                 "cards": [{"label": "折后净价", "value": f"{unit}{net:.2f}", "note": "折扣后每单收到",
                            "key": "net"},
@@ -447,13 +514,20 @@ def answer(result, params, intent, ranking=None, currency="USD"):
                            "key": "margin"}],
                 "ranking": None, "notes": notes}
 
-    thr, ref = result["threshold_per_hour"], result["reference_per_hour"]
+    thr, ref = result.get("threshold_per_hour"), result["reference_per_hour"]
     sku_orders = params["reference_orders"] * params.get("sku_order_share", 1.0)
-    demand, cap = result["total_demand"], result["capacity"]
     stock, late = result["stock"], result["after_sales"]
     blockers = result["blockers"]
     delta = max(0.0, result["unit_contribution_before"] - result["unit_contribution_after"])
-    extra = (params["minutes_after"] - params["minutes_before"]) / 60
+
+    if focus == "discount" and mode == "discount_only":
+        growth = (extra / demand * 100) if demand else 0
+        lead = (f"折扣从 {params['discount_before']:.0%} 让到 {params['discount_after']:.0%}，"
+                f"每单少赚 {unit}{delta:.2f}，原有 {sku_orders:.0f} 单共少赚 {unit}{result['baseline_loss']:.0f}；"
+                f"要靠这场多卖 {extra} 单（+{growth:.0f}%）才补回来，参照场整场只有 {demand:.0f} 单，没有这个增长证据。")
+        return {"verdict": "只打折不值", "lead": lead, "tone": "no",
+                "cards": _cards(result, params, "discount", unit, ranking),
+                "ranking": None, "notes": notes}
 
     if focus == "discount" and "flat_threshold_per_hour" not in result:
         from .activity_threshold import evaluate
@@ -461,34 +535,38 @@ def answer(result, params, intent, ranking=None, currency="USD"):
         result["flat_threshold_per_hour"] = flat.get("threshold_per_hour")
 
     if focus == "duration":
-        if "打包能力" in blockers:
-            lead = (f"多播这 {extra:.0f} 小时，每小时卖到 {thr:.0f} 单才回本，参照场 {ref:.0f} 单够得着；"
-                    f"但 {demand:.0f} 单当晚只能打 {cap:.0f} 单。")
+        extra_hours = (params['minutes_after'] - params['minutes_before']) / 60
+        lead = (f"多播这 {extra_hours:g} 小时，"
+                f"整场至少要卖 {break_even_total} 单（比参照场 {demand:.0f} 单多 {extra} 单）才回本")
+        if thr is None:
+            # 问的是「多播」，但这一版实际没加时（只改了折扣）：不能拿空门槛去格式化。
+            lead = (f"这次没加时长，折扣从 {params['discount_before']:.0%} 让到 "
+                    f"{params['discount_after']:.0%}；整场保本下限 {break_even_total} 单，"
+                    f"要靠多卖 {extra} 单才补回少赚的部分。")
         elif "经济门槛" in blockers:
-            lead = (f"多播这 {extra:.0f} 小时，要卖到每小时 {thr:.0f} 单才回本，"
-                    f"参照场只有 {ref:.0f} 单，够不到。")
-        elif "库存" in blockers:
-            lead = (f"多播这 {extra:.0f} 小时每小时卖 {thr:.0f} 单就回本，"
-                    f"但库存只有 {stock['on_hand']} 件，盖不住要卖的 {stock['units_sold']} 件。")
+            lead += f"，换算成每小时 {thr:.0f} 单，参照场只有 {ref:.0f} 单，够不到。"
         else:
-            lead = (f"多播这 {extra:.0f} 小时，每小时卖到 {thr:.0f} 单就回本，参照场 {ref:.0f} 单，"
-                    f"{cap:.0f} 单也接得住。")
+            lead += f"，每小时 {thr:.0f} 单，参照场 {ref:.0f} 单，有空间。"
+        if thr is not None and demand > cap:
+            lead += f"而且这个打包窗口最多接 {cap:.0f} 单，按参照场 {demand:.0f} 单发不完。"
     elif focus == "discount":
         lead = (f"折扣从 {params['discount_before']:.0%} 让到 {params['discount_after']:.0%}，"
                 f"每单少赚 {unit}{delta:.2f}，这款原有 {sku_orders:.0f} 单一共少赚 "
-                f"{unit}{result['baseline_loss']:.0f}，门槛被抬到每小时 {thr:.0f} 单。")
+                f"{unit}{result['baseline_loss']:.0f}，整场保本下限被抬到 {break_even_total} 单。")
         if "打包能力" in blockers:
-            lead += f"而且 {demand:.0f} 单只能打 {cap:.0f} 单。"
+            lead += f"而且这个窗口最多接 {cap:.0f} 单。"
     elif focus == "capacity":
         gap = max(0.0, demand - cap)
+        backlog_note = f"，已扣开播前积压 {backlog} 单" if backlog else ""
+        lead = (f"{window:.0f} 分钟的打包窗口里，{params.get('packers') or 1} 人最多接 {cap:.0f} 单"
+                f"{backlog_note}。")
         if gap:
-            lead = f"这 {params['minutes_after'] / 60:.0f} 小时能打 {cap:.0f} 单，按参照场要卖 {demand:.0f} 单，差 {gap:.0f} 单。"
+            lead += f"按参照场要发 {demand:.0f} 单，差 {gap:.0f} 单。"
         elif "经济门槛" in blockers:
-            lead = (f"这 {params['minutes_after'] / 60:.0f} 小时能打 {cap:.0f} 单，要卖 {demand:.0f} 单，"
-                    f"打包够用；但每小时要卖 {thr:.0f} 单才回本，参照场只有 {ref:.0f} 单。")
+            lead += (f"打包够用；但整场至少要卖 {break_even_total} 单才回本，"
+                     f"每小时 {thr:.0f} 单，参照场只有 {ref:.0f} 单。")
         else:
-            lead = (f"这 {params['minutes_after'] / 60:.0f} 小时能打 {cap:.0f} 单，"
-                    f"要卖 {demand:.0f} 单，打包够用，还剩 {cap - demand:.0f} 单余量。")
+            lead += f"按参照场要发 {demand:.0f} 单，打包够用。"
     elif focus == "stock":
         if stock["weeks_to_clear"]:
             lead = (f"这场清 {stock['units_sold']} 件，剩 {stock['remaining']} 件，只清 "
@@ -507,20 +585,17 @@ def answer(result, params, intent, ranking=None, currency="USD"):
             lead += f"{losing[0]['name']}每单是负的（{_money(losing[0]['unit'], unit)}），推它只会放大亏损。"
         notes.append("各款直播间的曝光和坑位不同，这里只按每单净贡献 × 历史周销排序。")
         if demand > cap:
-            notes.append(f"不过这一场最多只能打 {cap:.0f} 单，主推款再好也受打包限制。")
+            notes.append(f"不过这个打包窗口最多接 {cap:.0f} 单，主推款再好也受打包限制。")
         if not result["stock_ok"]:
             notes.append(f"库存只够 {stock['on_hand']} 件，撑不起按参照场估的单量。")
     else:
-        lead = result["reasons"][0]
-        if "打包能力" in blockers and "经济门槛" not in blockers:
-            lead = (f"每小时卖到 {thr:.0f} 单回本，参照场 {ref:.0f} 单；"
-                    f"但 {demand:.0f} 单当晚只能打 {cap:.0f} 单。")
-        elif len(blockers) == 0:
-            lead = (f"每小时卖到 {thr:.0f} 单回本，参照场 {ref:.0f} 单，{cap:.0f} 单也接得住；"
-                    f"这场之后约 {round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。")
-
-    if focus in ("duration", "discount", "all") and late["extra_minutes"]:
-        pass  # 下面「这场之后要跟的单」已经用同一组数说清，这里不再重复
+        lead = (f"整场至少要卖 {break_even_total} 单（比参照场多 {extra} 单）才回本；"
+                f"这个打包窗口最多接 {cap:.0f} 单，按参照场估的 {demand:.0f} 单发不完。")
+        if "经济门槛" not in blockers:
+            lead = (f"整场保本下限 {break_even_total} 单，参照场 {demand:.0f} 单，"
+                    f"这个窗口能接 {cap:.0f} 单。")
+        if len(blockers) == 0:
+            lead += f"这场之后约 {round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。"
 
     verdict = "先别做" if blockers else "可以延"
     if focus == "sku" and ranking and ranking["rows"]:

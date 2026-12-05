@@ -45,8 +45,9 @@ class ThresholdTest(unittest.TestCase):
         self.assertTrue(any("偏乐观" in line for line in result["reasons"]))
 
     def test_after_sales_scales_with_orders(self):
+        # 售后只按「参照场折算的需求」算，不把保本门槛当成交量：63 × 4% ≈ 2.5 单。
         small = evaluate({"late_rate": 0.04, "minutes_per_late_case": 12})["after_sales"]
-        self.assertAlmostEqual(small["late_orders"], 3.7, places=1)
+        self.assertAlmostEqual(small["late_orders"], 2.5, places=1)
         self.assertEqual(small["minutes_each"], 12)
         self.assertGreater(small["extra_minutes"], 0)
 
@@ -56,9 +57,9 @@ class ThresholdTest(unittest.TestCase):
     def test_stock_says_how_many_sessions(self):
         result = evaluate({"units_per_order": 1.58, "sku_unit_share": 0.346, "inventory": 420})
         stock = result["stock"]
-        self.assertGreater(stock["units_sold"], 40)
+        self.assertGreater(stock["units_sold"], 30)
         self.assertAlmostEqual(stock["remaining"], 420 - stock["units_sold"], places=0)
-        self.assertGreaterEqual(stock["sessions_needed"], 8)
+        self.assertGreaterEqual(stock["sessions_needed"], 12)
         self.assertLess(stock["cleared_ratio"], 0.2)
 
     def test_store_shape_reads_real_order_mix(self):

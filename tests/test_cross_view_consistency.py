@@ -99,8 +99,11 @@ class CrossViewConsistency(unittest.TestCase):
         status, activity = self.post("/api/investigation/activity", {"source": "imported", "question": QUESTION})
         self.assertEqual(status, 200)
         self.assertEqual((activity["orders_total"], activity["late_total"]), (3, 1))
-        # 「这场之后」的晚到推算也用同一份日期判定，不因导入店缺 late_days 字段而归零
-        self.assertAlmostEqual(activity["after_sales"]["late_rate"], 1 / 3, places=3)
+        # 只导入了订单：缺售价、成本、库存、上场记录 → 停在「待补资料」，不再拿演示默认值出结论。
+        self.assertEqual(activity["status"], "incomplete")
+        self.assertTrue(activity["blocked"])
+        self.assertIn("售价", activity["missing"])
+        self.assertNotIn("after_sales", activity)
         status, feishu = self.post("/api/investigation/feishu", {"source": "imported", "use_ai": False})
         self.assertEqual(status, 200)
         self.assertIn("晚到 1 笔", feishu["preview"])

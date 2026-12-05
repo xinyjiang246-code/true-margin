@@ -39,6 +39,13 @@ DEFAULTS = {
     "late_rate": 0.0,
     "minutes_per_late_case": 12.0,
     "weekly_units": 0.0,
+    # 打包窗口（分钟）：默认等于这一场的直播时长；店主说「取件前只有半小时」时单独给。
+    # 不假设「直播结束还能接着打包」，那会把产能算乐观。
+    "fulfil_minutes": None,
+    # 这一场开播前已经压着、但还没交承运商的单；占的是同一个打包窗口。
+    "backlog_orders": 0,
+    # 店主直接说「取件前总共能打 N 单」时用这个数，不再拿每小时 12 单的默认费率去猜。
+    "pack_capacity": None,
 }
 
 
@@ -55,111 +62,162 @@ def unit_contribution(price, cost, discount, p):
 
 
 def evaluate(p=None):
+    """一次计算，三个不同的数必须分开：
+
+    - 至少卖多少（保本下限，整场口径，向上取整）
+    - 最多接多少（打包窗口内能处理的量，已扣掉积压）
+    - 预计卖多少（参照场折算，只是参照，不是预测）
+
+    把门槛加参照场再写成「预计成交」是错的：那是保本下限，不是需求预测。
+    """
     p = dict(DEFAULTS, **(p or {}))
     before, net_before = unit_contribution(p["price"], p["cost"], p["discount_before"], p)
     after, net_after = unit_contribution(p["price"], p["cost"], p["discount_after"], p)
 
     hours_before = p["minutes_before"] / 60
     hours_after = p["minutes_after"] / 60
-    extra_hours = hours_after - hours_before
-    temp_cost = p["temp_hourly"] * hours_after if p["packers"] >= 3 else 0.0
-    added_fixed = p["fixed_cost_per_hour"] * extra_hours + p["ad_spend_delta"] + temp_cost
-
+    extra_hours = max(0.0, hours_after - hours_before)
+    discount_changed = abs(after - before) > 1e-9
+    reference_orders = float(p["reference_orders"])
+    reference_minutes = float(p["reference_minutes"] or 120)
+    reference_per_hour = reference_orders / reference_minutes * 60
     share = min(1.0, max(0.0, p["sku_order_share"]))
-    reference_per_hour = p["reference_orders"] / p["reference_minutes"] * 60
-    capacity = p["packers"] * p["pack_per_hour"] * hours_after
+    packers = p["packers"]
+    backlog = max(0, int(p.get("backlog_orders") or 0))
+    window_minutes = float(p.get("fulfil_minutes") or p["minutes_after"])
+    stated_capacity = p.get("pack_capacity")
+    capacity_raw = (float(stated_capacity) if stated_capacity
+                    else packers * p["pack_per_hour"] * (window_minutes / 60))
+    capacity = max(0.0, capacity_raw - backlog)
+    demand_estimate = reference_orders
+    estimate_units = demand_estimate * p["units_per_order"] * p["sku_unit_share"]
 
-    reasons = []
-    if extra_hours <= 0:
-        return {"applicable": False, "recommendation": "no_change",
-                "reasons": ["没有追加时段，不涉及延长门槛；要比较的是折扣本身值不值。"]}
-
-    if after <= 0:
-        demand = p["reference_orders"]
-        return {"applicable": True, "feasible": False, "recommendation": "no_go",
-                "blockers": ["单位贡献"], "sku": p["sku"], "name": p["name"],
-                "unit_contribution_before": round(before, 2),
-                "unit_contribution_after": round(after, 2),
-                "net_price_before": round(net_before, 2), "net_price_after": round(net_after, 2),
-                "added_fixed": round(added_fixed, 2), "temp_cost": round(temp_cost, 2),
-                "baseline_loss": 0.0, "sku_order_share": share,
-                "reference_per_hour": round(reference_per_hour, 1),
-                "total_demand": demand, "capacity": capacity,
-                "inventory": p["inventory"], "capacity_ok": demand <= capacity,
-                "stock_ok": True, "after_sales": after_sales(demand, p),
-                "stock": stock_view(demand * p["units_per_order"] * p["sku_unit_share"], p),
-                "reasons": [f"这款折后每件只剩 {after:.2f} 美元，卖一件亏一件。"
-                            "加时长、再加深折扣只会放大亏损，门槛不存在；要动的是价格或这款本身。"]}
-
-    # 固定成本服务整场，按销售结构分摊到这款；折扣损失只算这款自己的单。
-    baseline_sku = p["reference_orders"] * share
-    baseline_loss = baseline_sku * max(0.0, before - after)
-    threshold_sku = (added_fixed * share + baseline_loss) / after
-    threshold_total = threshold_sku / share if share > 0 else float("inf")
-    threshold_per_hour = threshold_total / extra_hours
-    threshold = threshold_total
-
-    demand = p["reference_orders"] + threshold_total
-    demand_units = demand * p["units_per_order"]
-    sku_units = demand_units * p["sku_unit_share"]
-    stock_ok = sku_units <= p["inventory"]
-
-    verdict = threshold_per_hour <= reference_per_hour
-    if not verdict:
-        reasons.append(
-            f"追加时段每小时要卖 {threshold_per_hour:.1f} 单才回本，参照场每小时 {reference_per_hour:.1f} 单，够不到。")
-    else:
-        reasons.append(
-            f"追加时段每小时卖 {threshold_per_hour:.1f} 单即可回本，参照场每小时 {reference_per_hour:.1f} 单，有空间。")
-    if baseline_loss > 0:
-        reasons.append(
-            f"折扣从 {p['discount_before']:.0%} 加深到 {p['discount_after']:.0%}，原有 {baseline_sku:.0f} 单这款"
-            f"每单少赚 {before - after:.2f} 美元，合计 {baseline_loss:.0f} 美元，这部分也算进门槛。")
-    if demand > capacity:
-        reasons.append(
-            f"卖得出去也发不出去：{hours_after:.0f} 小时预计 {demand:.0f} 单，{p['packers']} 人按每小时 "
-            f"{p['pack_per_hour']} 单只能处理 {capacity:.0f} 单。")
-    if not stock_ok:
-        reasons.append(f"库存 {p['inventory']} 件不够覆盖预计要卖的 {sku_units:.0f} 件。")
-    reasons.append(
-        f"参照场是旺季峰值场，第 {hours_before:.0f} 到 {hours_after:.0f} 小时的成交通常低于前 {hours_before:.0f} 小时均值，"
-        "这里按均值算，属于偏乐观的估计。")
-
-    blockers = []
-    if not verdict:
-        blockers.append("经济门槛")
-    if demand > capacity:
-        blockers.append("打包能力")
-    if not stock_ok:
-        blockers.append("库存")
-
-    return {
-        "sku": p["sku"],
-        "name": p["name"],
+    common = {
+        "sku": p["sku"], "name": p["name"],
         "unit_contribution_before": round(before, 2),
         "unit_contribution_after": round(after, 2),
-        "net_price_before": round(net_before, 2),
-        "net_price_after": round(net_after, 2),
-        "added_fixed": round(added_fixed, 2),
-        "temp_cost": round(temp_cost, 2),
-        "baseline_loss": round(baseline_loss, 2),
-        "threshold_orders": round(threshold, 1),
-        "threshold_orders_sku": round(threshold_sku, 1),
+        "net_price_before": round(net_before, 2), "net_price_after": round(net_after, 2),
         "sku_order_share": share,
-        "threshold_per_hour": round(threshold_per_hour, 1),
+        "reference_orders": reference_orders,
+        "reference_minutes": reference_minutes,
         "reference_per_hour": round(reference_per_hour, 1),
-        "total_demand": round(demand, 1),
-        "capacity": capacity,
+        "demand_estimate": reference_orders,
+        "demand_basis": "reference_session",
+        "demand_verified": False,
+        "capacity_window_minutes": window_minutes,
+        "capacity_raw": round(capacity_raw, 1),
+        "backlog_orders": backlog,
+        "capacity": round(capacity, 1),
         "inventory": p["inventory"],
-        "recommendation": "no_go" if blockers else "go",
-        "blockers": blockers,
-        "feasible": verdict,
-        "capacity_ok": demand <= capacity,
-        "stock_ok": stock_ok,
-        "after_sales": after_sales(demand, p),
-        "stock": stock_view(sku_units, p),
-        "reasons": reasons,
+        "sku_units": round(estimate_units),
+        "stock": stock_view(estimate_units, p),
+        "after_sales": after_sales(demand_estimate, p),
     }
+
+    if extra_hours <= 0 and not discount_changed:
+        return dict(common, applicable=False, recommendation="no_change", mode="no_change",
+                    feasible=None, blockers=[], total_demand=demand_estimate,
+                    threshold_orders=0.0, threshold_orders_sku=0.0, break_even_extra=0,
+                    break_even_total=int(reference_orders), added_fixed=0.0, temp_cost=0.0,
+                    baseline_loss=0.0, threshold_per_hour=None, capacity_ok=None, stock_ok=None,
+                    reasons=["没有追加时段，折扣也没变：这就是原方案。要比较的是加时或加深折扣值不值。"])
+
+    temp_cost = p["temp_hourly"] * hours_after if packers >= 3 else 0.0
+    # 只加深折扣、不加时，没有额外的主播时长，也没有额外投流；成本只来自少赚。
+    added_fixed = (p["fixed_cost_per_hour"] * extra_hours + p["ad_spend_delta"]) if extra_hours > 0 else 0.0
+    added_fixed += temp_cost if extra_hours > 0 else 0.0
+
+    if after <= 0:
+        return dict(common, applicable=True, feasible=False, recommendation="no_go",
+                    mode="extend" if extra_hours > 0 else "discount_only",
+                    blockers=["单位贡献"], added_fixed=round(added_fixed, 2),
+                    temp_cost=round(temp_cost, 2), baseline_loss=0.0,
+                    threshold_orders=0.0, threshold_orders_sku=0.0,
+                    break_even_extra=0, break_even_total=int(reference_orders),
+                    threshold_per_hour=None, negative_margin=True, total_demand=demand_estimate,
+                    capacity_ok=demand_estimate <= capacity, stock_ok=True,
+                    reasons=[f"这款折后每件只剩 {after:.2f} 美元，卖一件亏一件。"
+                             "再让折扣只会放大亏损，门槛不存在；要动的是价格或这款本身。"])
+
+    baseline_sku = reference_orders * share
+    baseline_loss = baseline_sku * max(0.0, before - after)
+    # 保本下限：覆盖追加固定成本 + 原有订单因折扣少赚的钱，全按折后每单贡献折算。
+    break_even_sku = (added_fixed * share + baseline_loss) / after
+    break_even = break_even_sku / share if share > 0 else float("inf")
+    break_even_extra = int(-(-break_even // 1))  # 向上取整到整单
+    break_even_total = int(reference_orders + break_even_extra)
+    threshold_per_hour = (break_even / extra_hours) if extra_hours > 0 else None
+
+    mode = "extend" if extra_hours > 0 else "discount_only"
+    reasons = []
+    blockers = []
+
+    if mode == "extend":
+        economics_ok = threshold_per_hour <= reference_per_hour
+        if not economics_ok:
+            reasons.append(
+                f"追加时段每小时要卖 {threshold_per_hour:.1f} 单才回本，参照场每小时 "
+                f"{reference_per_hour:.1f} 单，够不到。")
+            blockers.append("经济门槛")
+        else:
+            reasons.append(
+                f"追加时段每小时卖 {threshold_per_hour:.1f} 单即可回本，参照场每小时 "
+                f"{reference_per_hour:.1f} 单，有空间。")
+    else:
+        economics_ok = False
+        growth = break_even / reference_orders if reference_orders else 0
+        reasons.append(
+            f"只加深折扣、不加时：每单少赚 {max(0.0, before - after):.2f} 美元，原有 "
+            f"{baseline_sku:.0f} 单共少赚 {baseline_loss:.0f} 美元；要靠这场多卖 "
+            f"{break_even_extra} 单（+{growth * 100:.0f}%）才补得回来。")
+        blockers.append("折扣单改")
+
+    if baseline_loss > 0:
+        reasons.append(
+            f"折扣从 {p['discount_before']:.0%} 加深到 {p['discount_after']:.0%}，原有 {baseline_sku:.0f} 单"
+            f"每单少赚 {max(0.0, before - after):.2f} 美元，合计 {baseline_loss:.0f} 美元，这部分也算进门槛。")
+
+    reasons.append(
+        f"整场至少要卖 {break_even_total} 单（参照场 {reference_orders:.0f} 单 + 追加 {break_even_extra} 单）"
+        "才不亏；这是保本下限，不是预计成交。")
+
+    if demand_estimate > capacity:
+        backlog_note = f"，其中 {backlog} 单是开播前就压着的" if backlog else ""
+        if stated_capacity:
+            reasons.append(
+                f"最多只能接 {capacity:.0f} 单：你说取件前总共能打 {capacity_raw:.0f} 单"
+                f"{backlog_note}。")
+        else:
+            reasons.append(
+                f"最多只能接 {capacity:.0f} 单：{window_minutes:.0f} 分钟的打包窗口里，{packers} 人按每小时 "
+                f"{p['pack_per_hour']} 单算得 {capacity_raw:.0f} 单{backlog_note}。")
+        blockers.append("打包能力")
+
+    stock_ok = estimate_units <= p["inventory"]
+    if not stock_ok:
+        reasons.append(f"库存 {p['inventory']} 件不够覆盖按参照场估的 {estimate_units:.0f} 件。")
+        blockers.append("库存")
+
+    reasons.append(
+        f"参照场是旺季峰值场，第 {hours_before:.0f} 到 {hours_after:.0f} 小时的成交通常低于前 "
+        f"{hours_before:.0f} 小时均值，这里按均值算，属于偏乐观的估计；需求本身还没有验证。")
+
+    return dict(common,
+                applicable=True, mode=mode,
+                added_fixed=round(added_fixed, 2), temp_cost=round(temp_cost, 2),
+                baseline_loss=round(baseline_loss, 2),
+                threshold_orders=round(break_even, 1),
+                threshold_orders_sku=round(break_even_sku, 1),
+                break_even_extra=break_even_extra,
+                break_even_total=break_even_total,
+                threshold_per_hour=round(threshold_per_hour, 1) if threshold_per_hour is not None else None,
+                total_demand=demand_estimate,
+                recommendation="no_go" if blockers else "go",
+                blockers=blockers,
+                feasible=economics_ok,
+                capacity_ok=demand_estimate <= capacity,
+                stock_ok=stock_ok,
+                reasons=reasons)
 
 
 def after_sales(demand, p):
@@ -277,6 +335,8 @@ def store_shape(store, sku_id):
 
 def narrate(result, params):
     """判决一句话，原因一句话。原因超过两个就只留最硬的那个。"""
+    if result.get("mode") == "discount_only":
+        return {"verdict": "只打折不值", "reason": result["reasons"][0], "tone": "no"}
     if not result.get("applicable", True):
         return {"verdict": "不涉及", "reason": result["reasons"][0], "tone": "muted"}
     if result.get("feasible") is False:
@@ -292,10 +352,10 @@ def narrate(result, params):
         }
     if "打包能力" in blockers:
         who = {1: "你和搭档都在播", 2: "搭档不播、去打包", 3: "临时工顶上来"}.get(params["packers"], "人手")
-        reason = (f"整场 {result['total_demand']:.0f} 单，{who}，当晚也只能打 "
+        reason = (f"按参照场约 {result['demand_estimate']:.0f} 单，{who}，这个打包窗口也只能打 "
                   f"{result['capacity']:.0f} 单。")
     elif "经济门槛" in blockers:
         reason = f"每小时要卖 {threshold:.0f} 单，参照场只有 {reference:.0f} 单，余量不够。"
     else:
-        reason = f"库存 {result['inventory']} 件，盖不住预计 {result['total_demand']:.0f} 单。"
+        reason = f"库存 {result['inventory']} 件，盖不住按参照场估的 {result['demand_estimate']:.0f} 单。"
     return {"verdict": "先别做", "reason": reason, "tone": "no"}

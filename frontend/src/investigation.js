@@ -15,6 +15,10 @@ let feishuApps = [];
 // 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
 const ACTIVITY = { minutes_after: 180, discount_after: 0.18, packers: 1, sku: '' };
 let activityLoaded = false;
+// 多轮补答：原话留在输入框里，补答只追加到解析文本，不覆盖店主最早问的那句。
+let askBase = '';
+let askAnswers = [];
+let askPending = false;
 
 function paintSeg() {
   for (const seg of document.querySelectorAll('#activity-controls .seg')) {
@@ -32,7 +36,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g,
 // 否则上一家店的数字会盖住这一家店的。
 let activitySeq = 0;
 
-async function loadActivity(question, manual) {
+async function loadActivity(question, manual, answers) {
   const verdict = byId('activity-verdict');
   if (!verdict) return;
   const q = question ?? byId('activity-question').value;
@@ -44,6 +48,7 @@ async function loadActivity(question, manual) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...ACTIVITY, question: q, manual: manual || [],
+                             answers: answers || [],
                              consent: Boolean(byId('consent') && byId('consent').checked),
                              source: sourceId })
     });
@@ -66,9 +71,11 @@ async function loadActivity(question, manual) {
 
 function clearActivityResult() {
   for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
-                    'activity-detail', 'activity-understood', 'activity-plan', 'activity-compare']) byId(id).innerHTML = '';
+                    'activity-detail', 'activity-understood', 'activity-plan', 'activity-compare',
+                    'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing']) byId(id).innerHTML = '';
   for (const id of ['activity-ranking', 'activity-notes', 'activity-understood', 'activity-plan',
-                    'activity-compare', 'activity-evidence']) byId(id).hidden = true;
+                    'activity-compare', 'activity-evidence', 'activity-diff', 'activity-blocker',
+                    'activity-next', 'activity-missing']) byId(id).hidden = true;
   // 这一轮没算出来时，上一轮「我听懂了」的参数不能留在页面上，否则像仍然成立。
   byId('activity-read').textContent = '';
   byId('activity-read').hidden = true;
@@ -158,6 +165,84 @@ function renderPlan(plan) {
       + `${plan.deadline.note ? ` · ${esc(plan.deadline.note)}` : ''}</p>` : '');
 }
 
+function renderShop(shop, params) {
+  // 常驻「我在哪家店、处理哪一场、数据到哪天」，改方案和回来补数据都认得出同一场活动。
+  const box = byId('activity-shop');
+  if (!box) return;
+  if (!shop) { box.hidden = true; return; }
+  const session = shop.session || {};
+  const bits = [`<span><b>${esc(shop.name || '未命名店铺')}</b></span>`];
+  if (shop.market) bits.push(`<span>${esc(shop.market)}</span>`);
+  if (session.label) bits.push(`<span><b>${esc(session.label)}</b></span>`);
+  bits.push(`<span>数据截至 ${esc(shop.data_until || '待确认')}</span>`);
+  box.hidden = false;
+  box.innerHTML = bits.join('<span class="dot">/</span>');
+  byId('activity-title').textContent = session.label || (shop.activity && shop.activity.name) || '这场怎么定';
+  const sub = [shop.name, shop.market, session.minutes ? `原定 ${session.minutes / 60} 小时` : '',
+               (params && params.name) ? `主推 ${params.name}` : ''].filter(Boolean);
+  byId('activity-meta').textContent = sub.join(' · ');
+}
+
+function renderAskDialogue(dialogue) {
+  const box = byId('activity-dialogue');
+  const form = byId('activity-answers');
+  if (!box || !form) return;
+  const said = (dialogue && dialogue.said) || '';
+  const answers = (dialogue && dialogue.answers) || [];
+  const ask = dialogue && dialogue.question;
+  askBase = said || askBase;
+  askPending = Boolean(ask);
+  box.hidden = !(answers.length || ask);
+  box.innerHTML = (said ? `<p><span class="who">你</span>${esc(said)}</p>` : '')
+    + (ask ? `<p><span class="who">盯单</span>${esc(ask)}</p>` : '')
+    + answers.map(text => `<p><span class="who">你补充</span>${esc(text)}</p>`).join('');
+  form.hidden = !ask;
+  if (!ask) { byId('activity-reply').value = ''; }
+}
+
+function renderBlocker(d) {
+  const box = byId('activity-blocker');
+  const blockers = Array.isArray(d.blockers) ? d.blockers.filter(Boolean) : [];
+  if (!blockers.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = `<b>卡在 ${esc(blockers.join('、'))}</b>：这一版就算播了也接不住或回不了本，先解决它再谈加时。`;
+  const next = byId('activity-next');
+  next.hidden = false;
+  next.innerHTML = d.plan && d.plan.headline
+    ? `下一步：<b>${esc(d.plan.headline)}</b>`
+    : '下一步：先把卡点补上，或者换一个方案再算。';
+}
+
+function renderPlanDiff(d) {
+  const table = byId('activity-diff');
+  const base = d.baseline;
+  const p = d.params || {};
+  if (!table || !base || d.status === 'incomplete') { if (table) table.innerHTML = ''; return; }
+  const unit = d.currency === 'USD' ? '$' : '元';
+  const fmt = value => (typeof value === 'number' ? `${Math.round(value)} 单` : '待确认');
+  const money = value => (typeof value === 'number' ? `${value < 0 ? '-' : ''}${unit}${Math.abs(value).toFixed(2)}` : '待确认');
+  const items = [
+    ['时长', `${(p.minutes_before || 0) / 60} 小时`, `${(p.minutes_after || 0) / 60} 小时`],
+    ['折扣', `${Math.round((p.discount_before || 0) * 100)}%`, `${Math.round((p.discount_after || 0) * 100)}%`],
+    ['至少要卖', fmt(base.break_even_total), fmt(d.break_even_total)],
+    ['最多能接', fmt(base.capacity), fmt(d.capacity)],
+    ['预计能卖', fmt(base.demand_estimate), fmt(d.demand_estimate)],
+    ['每单净贡献', money(base.unit_contribution_after), money(d.unit_contribution_after)],
+  ];
+  const changed = items.filter(([, before, after]) => before !== after).length;
+  table.innerHTML = '<thead><tr><th>项目</th><th>原方案</th><th>这一版</th><th>变化</th></tr></thead><tbody>'
+    + items.map(([label, before, after]) => {
+      const diff = before !== after;
+      const mark = !diff ? '不变' : (label === '至少要卖' || label === '最多能接' || label === '预计能卖'
+        ? (Number(String(after).replace(/[^\d.-]/g, '')) > Number(String(before).replace(/[^\d.-]/g, '')) ? '变多' : '变少')
+        : '改了');
+      return `<tr><td>${esc(label)}</td><td class="num">${esc(before)}</td>`
+        + `<td class="num${diff ? ' chg' : ''}">${esc(after)}</td><td>${mark}</td></tr>`;
+    }).join('') + '</tbody>'
+    + `<tfoot><tr><td colspan="4">共 ${changed} 项变化；原方案按这场原定时长与折扣重算，不是上一轮页面的缓存。</td></tr></tfoot>`;
+  byId('activity-diff').hidden = false;
+}
+
 function renderActivity(d) {
   const unit = d.currency === 'USD' ? '$' : '元';
   const verdict = byId('activity-verdict');
@@ -167,6 +252,7 @@ function renderActivity(d) {
     if (p[key] !== undefined) ACTIVITY[key] = p[key];
   }
   paintSeg();
+  renderShop(d.shop, p);
   renderProcess(d.process);
 
   const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
@@ -176,6 +262,28 @@ function renderActivity(d) {
       ? '这句问话由模型解析成参数；模型只提参数，钱和单量仍由计算器算。'
       : '这句问话在本地解析成参数（不联网）；下面的开关和它是同一组数，改哪个都算同一笔账。';
   byId('activity-read').hidden = false;
+
+  // 缺经营字段：停在「待补资料」，不拿演示默认值出结论，也不让定稿。
+  if (d.status === 'incomplete') {
+    clearActivityResult();
+    verdict.textContent = '先补资料';
+    verdict.dataset.tone = 'muted';
+    byId('activity-reason').textContent = (d.reasons && d.reasons[0])
+      || '这家店还缺几项经营数据，活动决策先停在这里。';
+    const missing = Array.isArray(d.missing) ? d.missing : [];
+    const box = byId('activity-missing');
+    box.hidden = false;
+    box.innerHTML = `<b>还缺 ${missing.length} 项</b>：${esc(missing.join('、'))}。`
+      + '补齐之前不生成门槛、产能和执行单；订单核查与晚到待办照常可用。'
+      + '<br><a href="#data">去补资料</a> · <a href="#triage">先看今天的晚到单</a>'
+      + ' · 也可以换回演示样本试算。';
+    byId('activity-answers').hidden = true;
+    byId('activity-dialogue').hidden = true;
+    byId('activity-next').hidden = true;
+    byId('activity-decision-bar').hidden = true;
+    byId('activity-decision').hidden = true;
+    return;
+  }
 
   const options = (list) => (list || []).map(option =>
     `<button type="button" class="ask-chip" data-text="${esc(option.text)}">${esc(option.label)}</button>`).join('');
@@ -189,6 +297,7 @@ function renderActivity(d) {
     clarify.hidden = false;
     clarify.innerHTML = options(d.ask.options);
     clearActivityResult();
+    renderAskDialogue(d.dialogue);
     return;
   }
   if (d.unsupported) {
@@ -201,6 +310,7 @@ function renderActivity(d) {
     clarify.hidden = false;
     clarify.innerHTML = options(d.unsupported.offers);
     clearActivityResult();
+    renderAskDialogue(d.dialogue);
     return;
   }
   clarify.hidden = true;
@@ -212,11 +322,20 @@ function renderActivity(d) {
   byId('activity-reason').textContent = d.answer.lead || '';
 
   const cards = d.answer.cards || [];
-  byId('activity-tri').innerHTML = cards.map((card, index) =>
-    `<div${index === 0 ? ' class="lead"' : card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
+  // 三张卡各回答一个问题：保本下限 / 产能上限 / 参照场折算。卡点用红色，不做平均用力。
+  byId('activity-tri').innerHTML = cards.map(card =>
+    `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
     `<b>${esc(card.value)}</b><em>${esc(card.note)}</em></div>`).join('');
 
+  renderBlocker(d);
+  renderPlanDiff(d);
+  renderAskDialogue(d.dialogue);
   renderPlan(d.plan);
+  if (d.plan && d.plan.headline) {
+    const next = byId('activity-next');
+    next.hidden = false;
+    next.innerHTML = `下一步：<b>${esc(d.plan.headline)}</b>`;
+  }
   renderCompare(d.compare);
   byId('activity-evidence').hidden = !(cards.length || d.plan);
 
@@ -296,10 +415,14 @@ function renderActivity(d) {
   byId('activity-detail').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   byId('activity-note').textContent =
     '费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。';
-  // 有确定结论才给定稿入口；参数一改，上一版执行单作废，要重新确认。
-  byId('activity-decision-bar').hidden = false;
+  // 有可执行的一版才给定稿入口；参数一改，上一版执行单作废，要重新确认。
+  byId('activity-decision-bar').hidden = !d.plan;
   byId('activity-decision').hidden = true;
   byId('activity-decision-status').textContent = '';
+  if (!d.plan) {
+    byId('activity-next').hidden = false;
+    byId('activity-next').innerHTML = '这一步先不生成执行单：当前只回答了比较问题，没有可执行的一版。';
+  }
 }
 
 function activePanel() {
@@ -2558,20 +2681,44 @@ byId('activity-controls').addEventListener('click', event => {
   loadActivity(undefined, [key]);
 });
 
+// 新问题＝重新开始；追问的回答＝追加到同一场，不覆盖店主最早那句。
+function startActivity(text) {
+  askBase = text;
+  askAnswers = [];
+  askPending = false;
+  byId('activity-question').value = text;
+  byId('activity-question').classList.remove('preset');
+  loadActivity(text);
+}
+
+function answerActivity(text) {
+  const reply = String(text || '').trim();
+  if (!reply) return;
+  if (askPending && askBase) {
+    askAnswers.push(reply);
+    loadActivity(askBase, [], [...askAnswers]);
+    return;
+  }
+  startActivity(reply);
+}
+
 byId('activity-clarify').addEventListener('click', event => {
   const chip = event.target.closest('button[data-text]');
   if (!chip) return;
-  byId('activity-question').value = chip.dataset.text;
-  byId('activity-question').classList.remove('preset');
-  loadActivity(chip.dataset.text);
+  answerActivity(chip.dataset.text);
 });
 
 byId('activity-asks').addEventListener('click', event => {
   const chip = event.target.closest('button[data-q]');
   if (!chip) return;
-  byId('activity-question').value = chip.dataset.q;
-  byId('activity-question').classList.remove('preset');
-  loadActivity(chip.dataset.q);
+  startActivity(chip.dataset.q);
+});
+
+byId('activity-answers').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = byId('activity-reply');
+  answerActivity(input.value);
+  input.value = '';
 });
 
 for (const btn of document.querySelectorAll('.nav-group')) {
@@ -2593,10 +2740,11 @@ for (const box of [byId('activity-question'), byId('question')]) {
     box.addEventListener(evt, () => box.classList.remove('preset'));
   }
 }
-byId('activity-ask').addEventListener('click', () => loadActivity());byId('activity-question').addEventListener('keydown', event => {
+byId('activity-ask').addEventListener('click', () => startActivity(byId('activity-question').value));
+byId('activity-question').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
-    loadActivity();
+    startActivity(byId('activity-question').value);
   }
 });
 
@@ -2605,6 +2753,7 @@ let decisionPayload = null;
 
 function activityRequest(extra) {
   return { ...ACTIVITY, question: byId('activity-question').value, manual: [],
+           answers: [...askAnswers],
            consent: Boolean(byId('activity-consent') && byId('activity-consent').checked),
            source: sourceId, ...(extra || {}) };
 }

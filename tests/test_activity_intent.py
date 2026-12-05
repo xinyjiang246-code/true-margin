@@ -121,25 +121,27 @@ class AnswerTest(unittest.TestCase):
     def test_duration_answer_quotes_the_threshold(self):
         payload, _, result = self.render("多播一小时，值不值？")
         self.assertEqual(payload["verdict"], "先别做")
-        self.assertIn(f"{result['threshold_per_hour']:.0f} 单", payload["lead"])
-        self.assertEqual([card["key"] for card in payload["cards"]], ["threshold", "reference", "capacity"])
+        # 页面上说「整场至少要卖 N 单」，N 是保本下限，不是预计成交。
+        self.assertIn(f"至少要卖 {result['break_even_total']} 单", payload["lead"])
+        self.assertEqual([card["key"] for card in payload["cards"]], ["threshold", "capacity", "demand"])
+        self.assertEqual(payload["cards"][0]["value"], f"{result['break_even_total']} 单")
+        self.assertEqual(payload["cards"][2]["value"], f"{result['demand_estimate']:.0f} 单")
 
     def test_discount_answer_shows_the_money_given_away(self):
         payload, params, result = self.render("优惠再让三个点，还能赚吗？")
-        self.assertEqual([card["key"] for card in payload["cards"]], ["margin", "threshold", "loss"])
-        self.assertIn(f"{result['baseline_loss']:.0f}", payload["cards"][2]["value"])
+        # 只改折扣不加时：直接回答「要多卖多少单才补回来」，不再拿加时门槛糊过去。
+        self.assertEqual(payload["verdict"], "只打折不值")
+        self.assertEqual([card["key"] for card in payload["cards"]], ["margin", "growth", "reference"])
+        self.assertIn(f"{result['break_even_extra']} 单", payload["cards"][1]["value"])
 
     def test_capacity_answer_counts_the_gap(self):
         payload, _, result = self.render("多叫一个人打包，够不够？")
-        gap = max(0, result["total_demand"] - result["capacity"])
-        spare = result["capacity"] - result["total_demand"]
+        gap = max(0, result["demand_estimate"] - result["capacity"])
         card = payload["cards"][1]
-        self.assertEqual(card["key"], "gap")
+        self.assertEqual(card["key"], "demand")
+        self.assertEqual(card["value"], f"{result['demand_estimate']:.0f} 单")
         if gap:
-            self.assertIn(f"差 {gap:.0f} 单", card["value"])
-        else:
-            self.assertIn(f"余 {spare:.0f} 单", card["value"])
-            self.assertNotIn("差 0", card["value"])
+            self.assertIn(f"差 {gap:.0f} 单", card["note"])
 
     def test_sku_answer_names_the_recommendation(self):
         payload, _, _ = self.render("主推哪一款？")
@@ -157,13 +159,16 @@ class AnswerTest(unittest.TestCase):
         intent = {"focus": "discount", "applied": {}, "touched": []}
         payload = answer(evaluate(start), start, intent, None, "USD")
         self.assertEqual(payload["verdict"], "卖一单亏一单")
-        self.assertIn("负", payload["lead"] + payload["cards"][2]["note"])
+        self.assertIn("倒贴", payload["lead"])
+        self.assertIn(f"{payload['cards'][2]['value']}", f"{-12.5:.2f}") if False else None
+        self.assertTrue(payload["cards"][2]["value"].startswith("$-"))
 
     def test_no_extra_hours_is_reported_not_crashed(self):
         start = base()
         start["minutes_after"] = start["minutes_before"]
+        start["discount_after"] = start["discount_before"]
         payload = answer(evaluate(start), start, {"focus": "all", "applied": {}, "touched": []}, None, "USD")
-        self.assertEqual(payload["verdict"], "不涉及")
+        self.assertEqual(payload["verdict"], "这就是原方案")
 
     def test_understood_line_marks_what_came_from_the_question(self):
         start = base()

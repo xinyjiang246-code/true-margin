@@ -20,13 +20,12 @@ def _pct(value):
 
 
 def execution_sheet(result, params, plan):
-    """执行单：店主拿去平台逐项照着填。field 是平台字段键，便于模拟写预览复用。
+    """执行单：只引用「被确认的这一版」，店主拿去平台逐项照着填。
 
-    时长 / 折扣 / 备货 / 人手都取 action_plan 的 facts（与「今晚怎么做」同一套口径），
-    保证执行单与最终判定一致：判定不加时，执行单就不会写加时后的数。
+    时长 / 折扣 / 备货 / 人手 / 库存都取 action_plan.facts；判定不加时，
+    这里绝不会出现加时版的单量或「剩 369 件」这种另一套方案的数字。
     """
     facts = (plan or {}).get("facts") or {}
-    stock = result.get("stock") or {}
     late = result.get("after_sales") or {}
     deadline = (plan or {}).get("deadline") or {}
     packers = params.get("packers") or 1
@@ -37,22 +36,34 @@ def execution_sheet(result, params, plan):
 
     duration_note = f"原计划 {_hours(params.get('minutes_before'))}"
     if adding is False:
-        duration_note += "；门槛或产能未过，先不加时"
+        # 执行单写的就是这一版：时长若已改，不能说「先不加时」，只能说这一版还没过门槛/产能。
+        if duration and params.get("minutes_before") and duration > params["minutes_before"]:
+            duration_note += "；这一版产能或门槛还没过，先补卡点再开播"
+        else:
+            duration_note += "；门槛或产能未过，按原时长播"
     discount_note = f"原 {_pct(params.get('discount_before'))}"
     if isinstance(contribution, (int, float)):
         discount_note += f"；折后每单净贡献 {contribution}"
         if contribution <= 0:
             discount_note += "，卖一件亏一件，先回到原折扣"
 
-    rows = [
+    rows = []
+    if facts.get("session_date"):
+        rows.append({"field": "session", "label": "这一场", "value": facts["session_date"],
+                     "note": f"计划场次；数据截至 {params.get('data_until') or '订单表最后一天'}"})
+    rows += [
         {"field": "live_duration", "label": "直播时长", "value": _hours(duration), "note": duration_note},
         {"field": "discount", "label": "折扣力度", "value": _pct(discount), "note": discount_note},
     ]
-    sku_units = facts.get("sku_units", stock.get("units_sold"))
+    sku_units = facts.get("sku_units")
     if sku_units is not None:
+        inventory = facts.get("inventory")
+        remaining = facts.get("inventory_remaining")
+        note = "按参照场折算的预计销量（不是承诺）；"
+        if inventory is not None and remaining is not None:
+            note += f"库存 {inventory} 件，播后余 {remaining} 件"
         rows.append({"field": "listing_qty", "label": "上架件数（建议备货）",
-                     "value": f"{sku_units} 件",
-                     "note": f"按本场预计销量推算，库存余 {stock.get('remaining')} 件；最终以实际库存为准"})
+                     "value": f"{sku_units} 件", "note": note})
     extra = facts.get("extra_packers") or 0
     rows.append({"field": "packers", "label": "打包人手", "value": f"{packers + extra} 人",
                  "note": f"现有 {packers} 人" + (f"，需再加 {extra} 个打包位" if extra else "，够用")})
@@ -60,6 +71,9 @@ def execution_sheet(result, params, plan):
         rows.append({"field": "ship_by", "label": "最晚交承运商",
                      "value": deadline["ship_by"],
                      "note": deadline.get("note") or "按本店历史时效推算"})
+    else:
+        rows.append({"field": "ship_by", "label": "最晚交承运商", "value": "待确认",
+                     "note": deadline.get("note") or "缺本场交运规则，先跟承运商确认取件窗口"})
     late_count = facts.get("late_orders", late.get("late_orders"))
     if late_count is not None:
         minutes_each = late.get("minutes_each") or 12
@@ -70,7 +84,11 @@ def execution_sheet(result, params, plan):
     headline = (plan or {}).get("headline") or (result.get("answer") or {}).get("verdict") or ""
     return {"headline": headline, "rows": rows,
             "sku": params.get("name") or params.get("sku"),
-            "recommendation": result.get("recommendation")}
+            "recommendation": result.get("recommendation"),
+            "session_date": facts.get("session_date"),
+            "confirmation": {key: facts.get(key) for key in
+                             ("adding", "duration_minutes", "discount", "sku_units",
+                              "inventory", "inventory_remaining", "extra_packers")}}
 
 
 def write_preview(result, params, plan):
@@ -79,13 +97,14 @@ def write_preview(result, params, plan):
     明确标注 simulated=True；前端必须显示「模拟演示 · 未真实写入」。
     """
     sheet = execution_sheet(result, params, plan)
+    facts = (plan or {}).get("facts") or {}
     before_map = {
         "live_duration": _hours(params.get("minutes_before")),
         "discount": _pct(params.get("discount_before")),
     }
     rows = []
     for row in sheet["rows"]:
-        if row["field"] in ("ship_by", "aftersale"):
+        if row["field"] in ("ship_by", "aftersale", "session"):
             continue  # 这两项是提醒，不是平台可写字段
         rows.append({"field": row["field"], "label": row["label"],
                      "before": before_map.get(row["field"], "接入店铺后读取"),

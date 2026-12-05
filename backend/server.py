@@ -27,6 +27,7 @@ from . import oauth as store_oauth
 from . import vision_extract
 from .activity_threshold import evaluate as evaluate_activity, scenario
 from .action_plan import build as build_action_plan
+from .shop_context import context as shop_context, planned_session_date
 from . import activity_decision
 from .activity_intent import (answer, apply as apply_intent, describe as describe_intent,
                               missing_inputs, parse as parse_activity, parse_with_model, sku_ranking)
@@ -177,7 +178,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         返回完整结果（含 answer / plan / process），或反问 / 不支持时的 common 字典。
         process 是本轮真实走过的四步，供前端做分步动效；每一步的数都来自下面的计算。
         """
-        question = str(request.get("question") or "")[:300]
+        said = str(request.get("question") or "")[:300]
+        # 多轮补答只追加到解析文本里；页面上仍然分开显示「原话 / 追问 / 补答」。
+        answers = [str(item)[:120] for item in (request.get("answers") or []) if str(item).strip()][:6]
+        question = said + ("；" + "；".join(answers) if answers else "")
         names = {row["sku_id"]: row.get("name", row["sku_id"]) for row in store["products"]}
         picked = request.get("sku") or default_sku(store)
         if picked and picked not in names:
@@ -198,7 +202,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             planner = lambda messages: call_model(config, messages, investigation_mode=True)
             by_model = parse_with_model(planner, question, base, store)
             if by_model and by_model["applied"]:
-                intent = by_model
+                # 规则已经明确读到的字段优先：补答里的「半小时」「能打 40 单」不能被模型改回去。
+                merged = dict(by_model)
+                merged["applied"] = {**by_model["applied"], **(rule_intent.get("applied") or {})}
+                merged["touched"] = list(dict.fromkeys(
+                    list(by_model.get("touched") or []) + list(rule_intent.get("touched") or [])))
+                intent = merged
         manual_focus = {"minutes_after": "duration", "discount_after": "discount",
                         "packers": "capacity", "sku": "sku"}
         manual = [key for key in (request.get("manual") or []) if key in manual_focus]
@@ -216,6 +225,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         if manual and not intent.get("ask"):
             intent["focus"] = manual_focus[manual[0]] if len(manual) == 1 else "all"
         params = apply_intent(base, intent)
+        session_date = planned_session_date(store)
+        params["session_date"] = session_date
+        params["data_until"] = store.get("history_end")
         currency = store.get("currency") or "USD"
         from_question = list(dict.fromkeys(key for key in intent["touched"] + intent.get("mentioned", [])
                                         if key not in manual))
@@ -223,9 +235,13 @@ class DemoHandler(BaseHTTPRequestHandler):
         # 同一份订单、同一份结案记录，都走 triage 的晚到判定。
         overview = triage(store, state["closed"])["summary"]
         common = {"currency": currency, "source": intent["mode"], "manual": manual,
+                  "shop": shop_context(store),
+                  "dialogue": {"said": said, "answers": answers,
+                               "question": intent.get("ask", {}).get("question") if intent.get("ask") else None},
                   "params": {key: params.get(key) for key in
                              ("sku", "name", "minutes_before", "minutes_after",
-                              "discount_before", "discount_after", "packers", "units_per_order")},
+                              "discount_before", "discount_after", "packers", "units_per_order",
+                              "backlog_orders", "fulfil_minutes", "session_date", "data_until")},
                   "understood": describe_intent(params, from_question, currency),
                   "focus": intent["focus"], "note": intent["note"],
                   "model_mode": "demo" if self.server.demo_model else
@@ -237,7 +253,22 @@ class DemoHandler(BaseHTTPRequestHandler):
                   "assumptions": missing_inputs(store, params["sku"])}
         if intent["ask"] or intent["unsupported"]:
             return dict(common, ask=intent["ask"], unsupported=intent["unsupported"])
+        # 缺经营字段就停在「待补资料」，不拿演示默认值算出结论再让店主误读。
+        gaps = common["assumptions"]
+        if gaps:
+            return dict(common, status="incomplete", missing=gaps, blocked=True,
+                        answer=None, plan=None,
+                        reasons=[f"这家店还缺{'、'.join(gaps)}，活动决策先停在这里；"
+                                 "订单核查照常可用。补齐后再算，或者明确选择用模拟店试算。"])
         result = evaluate_activity(params)
+        # 原方案基准：同样的人手与积压，但时长、折扣回到这场原定的值。
+        # 页面用它做「原方案 vs 这一版」并排对照，避免只给一串改动后的数。
+        baseline_params = dict(params, minutes_after=params["minutes_before"],
+                               discount_after=params["discount_before"], fulfil_minutes=None)
+        baseline_result = evaluate_activity(baseline_params)
+        result["baseline"] = {key: baseline_result.get(key) for key in
+                              ("break_even_total", "capacity", "demand_estimate",
+                               "unit_contribution_after", "threshold_per_hour")}
         ranking = sku_ranking(store, params) if intent["focus"] == "sku" else None
         result["answer"] = answer(result, params, intent, ranking, currency)
         result.update(common)
@@ -252,10 +283,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "model": {"applied": dict(by_model.get("applied") or {}),
                           "verdict": result["answer"].get("verdict"),
                           "tone": result["answer"].get("tone")}}
-        plan = build_action_plan(result, params, store, store.get("history_end"))
+        plan = build_action_plan(result, params, store, session_date)
         if plan:
             result["plan"] = plan
         result["process"] = self._activity_process(result, params, plan)
+        result["dialogue"] = common["dialogue"]
+        result["shop"] = common["shop"]
         trace_log.add("rule", "activity_threshold",
                       {"sku": params.get("name") or params.get("sku"),
                        "minutes_after": params.get("minutes_after"),
@@ -393,7 +426,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             products = [dict(row, name=names[row["sku_id"]], orders=volume.get(row["sku_id"], 0))
                         for row in store["products"]]
             self._json(200, {"history_start": store["history_start"], "history_end": store["history_end"],
-                             "products": products}
+                             "shop": shop_context(store), "products": products}
                        | {"sample_name": store["name"], "sample_window": [store["history_start"], store["history_end"]],
                           "sample_license": store.get("source_license", ""),
                           "imported": describe(self.server.imported) if self.server.imported else None,
@@ -651,6 +684,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                 result = self._activity_compute(request, store, state)
                 if result.get("ask") or result.get("unsupported"):
                     raise InputError("先把问题补全、得出一个确定结论，再生成执行单。")
+                if result.get("blocked"):
+                    raise InputError("这家店还缺关键经营字段，先补齐再定稿；订单核查可以继续。")
                 params = result.get("params") or {}
                 plan = result.get("plan")
                 sample = store.get("name") or "演示样本"
