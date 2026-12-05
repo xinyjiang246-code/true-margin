@@ -15,6 +15,7 @@ if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
   exit 0
 fi
 echo $$ > "$PIDFILE"
+trap 'rm -f "$PIDFILE"; exit 0' INT TERM
 trap 'rm -f "$PIDFILE"' EXIT
 
 while true; do
