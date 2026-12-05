@@ -43,9 +43,11 @@ tail -30 .git/autosync.log
 临时停掉 / 恢复：
 
 ```zsh
-launchctl bootout gui/$(id -u)/com.truemargin.autosync     # 停
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.truemargin.autosync.plist  # 恢复
+kill "$(cat .git/autosync.pid)"                              # 停
+nohup bash scripts/autosync-daemon.sh >/dev/null 2>&1 &      # 恢复
 ```
+
+守护进程只在本次开机内有效。重启电脑后要重新跑上面那行恢复命令；想让它在开机后自动起来，把 `/bin/bash` 加进「系统设置 → 隐私与安全性 → 完全磁盘访问权限」即可改用 `~/Library/LaunchAgents/com.truemargin.autosync.plist`（未授权时 launchd 读不到桌面上的项目目录）。
 
 手动跑一次（`--dry-run` 只看体检结果，不提交）：
 
