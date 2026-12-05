@@ -42,7 +42,7 @@ def _stamp(value, where, line):
     raise InputError(f"第 {line} 行的 {where} 不是可识别的日期：{text}。请用 2026-01-31 或 2026-01-31 10:20:30。")
 
 
-def build_store(text, name="本店导入"):
+def build_store(text, name="本店导入", aliases=None):
     raw = text.encode("utf-8") if isinstance(text, str) else text
     if len(raw) > MAX_BYTES:
         raise InputError("文件超过 4 MB，请先按时间范围裁剪。")
@@ -53,11 +53,13 @@ def build_store(text, name="本店导入"):
     except UnicodeDecodeError as error:
         raise InputError("请另存为 UTF-8 编码的 CSV 再导入。") from error
 
-    reader = csv.DictReader(io.StringIO(decoded))
+    # 表头先按模板对齐（认别名），再按列名读；认不出的列记进 ignored，不静默丢。
+    aligned, mapping, ignored = _canonical_rows(_delimited_rows(decoded), aliases)
+    reader = csv.DictReader(io.StringIO(aligned))
     header = [column.strip() for column in reader.fieldnames or []]
     missing = [column for column in REQUIRED if column not in header]
     if missing:
-        raise InputError(f"缺少必需的列：{'、'.join(missing)}。模板见页面的「下载模板」。")
+        raise InputError(f"缺少必需的列：{'、'.join(LABELS[column] for column in missing)}。模板见页面的「下载模板」。")
 
     orders, products, names, seen = {}, set(), {}, 0
     for line, row in enumerate(reader, start=2):
@@ -122,6 +124,7 @@ def build_store(text, name="本店导入"):
         "products": [{"sku_id": sku, "name": names.get(sku, "")} for sku in sorted(products)],
         "orders": rows,
     }
+    store["import_map"] = {"columns": mapping, "ignored": ignored, "file": ""}
     store["source_sha256"] = {
         "orders": hashlib.sha256("\n".join(sorted(orders)).encode()).hexdigest(),
         "csv": hashlib.sha256(raw).hexdigest(),
@@ -154,13 +157,14 @@ def _squash(text):
     return re.sub(r"[\s_\-()（）:：/\\.]", "", str(text or "")).lower()
 
 
-def _canonical(header):
+def _canonical(header, lookup=None):
+    lookup = _LOOKUP if lookup is None else lookup
     key = _squash(header)
     if not key:
         return None
-    if key in _LOOKUP:
-        return _LOOKUP[key]
-    for alias, column in _LOOKUP.items():
+    if key in lookup:
+        return lookup[key]
+    for alias, column in lookup.items():
         if len(alias) >= 2 and (alias in key or key in alias):
             return column
     return None
@@ -266,12 +270,20 @@ def _json_rows(text):
                      for record in payload if isinstance(record, dict)]
 
 
-def _canonical_rows(rows):
+def _canonical_rows(rows, aliases=None):
     """把任意表头对齐到模板九列；认不出表头就按位置读，认不出必填列就报错。"""
     header = [str(cell).strip() for cell in rows[0]]
+    lookup = dict(_LOOKUP)
+    # 来源插件里的别名补充进来：换一套店后台的表头也能认。
+    for column, names in (aliases or {}).items():
+        if column not in COLUMNS + OPTIONAL_EXTRA:
+            continue
+        for name in names:
+            lookup.setdefault(_squash(name), column)
+    find = lambda name: _canonical(name, lookup)
     mapping = {}
     for index, name in enumerate(header):
-        column = _canonical(name)
+        column = find(name)
         if column and column not in mapping:
             mapping[column] = index
     canonical = COLUMNS + OPTIONAL_EXTRA
@@ -284,7 +296,7 @@ def _canonical_rows(rows):
         body = rows[1:]
         rows = [[row[mapping[column]] if column in mapping and mapping[column] < len(row) else ""
                  for column in canonical] for row in body]
-        ignored = [name for name in header if name and _canonical(name) not in canonical]
+        ignored = [name for name in header if name and find(name) not in canonical]
     else:
         if len(header) < len(REQUIRED):
             raise InputError("表里没有表头也没有足够的列。请用「下载模板」里的九列结构，或补一行列名。")
@@ -297,7 +309,7 @@ def _canonical_rows(rows):
     return text.getvalue(), {column: header[index] for column, index in mapping.items()}, ignored
 
 
-def read_upload(raw, filename="", sheet=""):
+def read_upload(raw, filename="", sheet="", aliases=None):
     """CSV / TSV / TXT / XLSX / JSON 都走同一条校验；PDF、图片、.xls 说明为什么读不了。"""
     sheets = []
     mapping, ignored = {}, []
@@ -311,7 +323,7 @@ def read_upload(raw, filename="", sheet=""):
         for title in ([sheet] if sheet else sheets):
             try:
                 rows = _xlsx_rows(raw, title)
-                csv_text, mapping, ignored = _canonical_rows(rows)
+                csv_text, mapping, ignored = _canonical_rows(rows, aliases)
                 sheet = title
                 break
             except InputError as error:
@@ -339,7 +351,7 @@ def read_upload(raw, filename="", sheet=""):
         rows = _json_rows(text) if text.lstrip()[:1] in "[{" else _delimited_rows(text)
         if not rows:
             raise InputError("这张表是空的。")
-        csv_text, mapping, ignored = _canonical_rows(rows)
+        csv_text, mapping, ignored = _canonical_rows(rows, aliases)
     store = build_store(csv_text)
     store["import_map"] = {"columns": mapping, "ignored": ignored, "file": filename or "",
                            "sheets": sheets, "sheet": (sheet or (sheets[0] if sheets else ""))}

@@ -160,4 +160,16 @@ def build(result, params, store, session_date=None):
         if stock.get("remaining") is not None:
             plan["deadline"]["note"] = (f"本店承诺 {deadline['promise_days']:g} 天送达、路上走 "
                                        f"{deadline['transit_days']:g} 天；按数据截止日起算，最晚这天交承运商")
+    # 供执行单复用的原始数（与上面 items 同一套口径），避免执行单与判定不一致。
+    plan["facts"] = {
+        "adding": adding,
+        "duration_minutes": minutes_after if adding else minutes_before,
+        "discount": discount_before if (isinstance(contribution, (int, float)) and contribution <= 0)
+                    else discount_after,
+        "demand": demand, "capacity": capacity,
+        "sku_units": round(demand * (params.get("units_per_order") or 1)
+                           * (params.get("sku_unit_share") or 1)),
+        "late_orders": late.get("late_orders"),
+        "extra_packers": extra_packers,
+    }
     return plan

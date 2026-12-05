@@ -14,11 +14,20 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 /* ---- sidebar ---- */
 .sidebar{align-self:start;position:sticky;top:0;padding:30px 16px 24px}
 .sidebar .brand{display:block;padding:0 12px;margin:0 0 22px}
-.brand{font-size:11.5px;letter-spacing:.22em;font-weight:600;color:var(--blue-deep)}
+.brand{font-size:17px;letter-spacing:.14em;font-weight:700;color:var(--blue-deep)}
 .side-nav{display:grid;gap:2px}
 .side-nav .nav-cap{font-size:10.5px;color:var(--faint);letter-spacing:.1em;padding:0 12px;margin:14px 0 4px}
 .side-nav .nav-cap:first-child{margin-top:0}
-.side-nav a{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:6px;color:var(--sub);text-decoration:none;font-size:13px}
+.side-nav .nav-group{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 0;padding:8px 10px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:650;letter-spacing:.04em;text-align:left;cursor:pointer}
+.side-nav .nav-group[data-group="presale"]{font-size:15px;letter-spacing:.02em}
+.side-nav .nav-group:hover{background:#eef2f8}
+.side-nav .nav-group i{width:6px;height:6px;margin-left:auto;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(45deg);transition:transform .16s ease}
+.side-nav .nav-group[aria-expanded="true"] i{transform:rotate(-135deg)}
+.side-nav .nav-group .nav-badge{margin-left:auto;margin-right:6px}
+.side-nav .nav-items{display:grid;gap:2px;margin:2px 0 0}
+.side-nav .nav-items[hidden]{display:none}
+.side-nav .nav-items a{display:flex;align-items:center;gap:8px;padding:7px 10px 7px 20px;border-radius:6px;color:var(--sub);text-decoration:none;font-size:13px;opacity:.82;transition:opacity .16s ease,background .16s ease,color .16s ease,transform .16s ease}
+.side-nav .nav-items a:hover{opacity:1;transform:translateX(2px)}
 .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#f53f3f;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .nav-badge[hidden]{display:none}
 .nav-mark{width:7px;height:7px;border-radius:50%;background:#165dff;margin-left:auto;flex:none}
@@ -26,11 +35,11 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 .nav-mark.done{background:none;color:#00b42a;font-size:12px;width:auto;height:auto;line-height:1}
 .nav-mark.done::before{content:"✓"}
 .nav-mark.busy{animation:pulse 1.2s ease-in-out infinite}
-.side-nav a[aria-current="page"] .nav-badge{background:#fff;color:#f53f3f}
+.side-nav a[aria-current="page"] .nav-badge{background:#fff;color:var(--blue);border-color:#fff}
 .side-nav a[aria-current="page"] .nav-mark.done{color:#d9f7e0}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
 .side-nav a:hover{background:var(--blue-soft);color:var(--blue-deep)}
-.side-nav a[aria-current="page"]{background:var(--blue);color:#fff;font-weight:600}
+.side-nav .nav-items a[aria-current="page"]{background:var(--blue);color:#fff;font-weight:600;opacity:1;transform:none}
 
 /* ---- main column ---- */
 .sheet{min-width:0;margin:0;padding:28px clamp(20px,3.5vw,44px) 56px}
@@ -178,6 +187,33 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .case-actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .case-actions button{font-size:12.5px}
 .case-actions .note-line{font-size:11.5px;color:var(--faint);margin:0}
+/* 证据强度条：绿=可申诉，蓝=可结案，灰=还不够 */
+.evidence-bar{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:7px 10px;border-radius:8px;background:var(--wash);font-size:11.5px;color:var(--sub)}
+.evidence-bar b{font-size:12.5px;color:var(--ink)}
+.evidence-bar em{font-style:normal;color:var(--faint)}
+.evidence-bar.claim{background:#eafaf0;box-shadow:inset 2px 0 0 #00b42a}
+.evidence-bar.close{background:var(--blue-soft);box-shadow:inset 2px 0 0 var(--blue)}
+.evidence-bar.insufficient{background:#fff7e8;box-shadow:inset 2px 0 0 #ff9a2e}
+.case-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+/* 设置与授权 */
+.setting-block{margin:0 0 18px}
+.setting-block h3{margin:0 0 6px;font-size:13.5px}
+.setting-cell{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 14px;align-items:center;font-size:12.5px}
+.setting-cell label{color:var(--sub)}
+.setting-cell input,.setting-cell select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;background:#fff;color:var(--ink)}
+.setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.setting-actions button{padding:7px 14px;font-size:12.5px}
+.setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
+.setting-msg.ok{color:#00a344}.setting-msg.warn{color:#c4620a}
+.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:6px}
+.state-dot.on{background:#00b42a}
+.plugin-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12px}
+.plugin-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.plugin-list code{font-family:inherit;color:var(--faint);font-size:11px}
+.audit-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12px}
+.audit-list li{display:grid;grid-template-columns:118px 88px minmax(0,1fr);gap:8px;color:var(--sub)}
+.audit-list b{font-weight:500;color:var(--ink)}
+@media(max-width:620px){.setting-cell{grid-template-columns:1fr}.audit-list li{grid-template-columns:1fr}}
 .bounds{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.85}
 .bounds li{margin:5px 0}
 .bounds b{color:var(--ink);font-weight:600}
@@ -222,10 +258,10 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 /* ---- results ---- */
 /* ---- 待办表列宽 ---- */
 #triage{table-layout:fixed;width:100%}
-#triage th:first-child,#triage td:first-child{width:20%}
-#triage th:nth-child(5),#triage td:nth-child(5){width:10%}
-#triage th:nth-child(7),#triage td:nth-child(7){width:27%}
-#triage th:last-child,#triage td:last-child{width:17%}
+#triage th:first-child,#triage td:first-child{width:18%}
+#triage th:nth-child(5),#triage td:nth-child(5){width:9%}
+#triage th:nth-child(7),#triage td:nth-child(7){width:30%}
+#triage th:last-child,#triage td:last-child{width:19%}
 #triage .num{white-space:nowrap}
 #triage .amount-cell{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--sub)}
 #triage .amount-cell.strong{color:var(--ink);font-weight:600}
@@ -362,11 +398,34 @@ form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inhe
 #narration-lines{font-size:12.5px;color:var(--sub);padding-left:18px;margin:8px 0 0}
 
 /* ---- triage ---- */
-#triage-summary{margin-bottom:12px}
-#triage-range{margin:0 0 12px}
+#triage-summary{margin-bottom:10px}
+#triage-summary b.hot{color:#f53f3f;font-weight:700}
+#triage-summary mark{background:#fff1e8;color:#d25f00;border-radius:4px;padding:0 5px;font-weight:600}
+.triage-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.range-pick{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+.range-pick input{font:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--control);border-radius:6px;color:var(--ink);background:var(--paper)}
+.range-pick button{padding:5px 12px;font-size:12px}
+.range-pick button.ghost{border-color:var(--line);color:var(--sub);background:var(--paper)}
+#triage-hint{margin:0 0 10px;font-size:12px;color:var(--flag)}
+#triage-empty{margin:16px 0 0;font-size:13px;color:var(--sub)}
+#triage th{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.02em;background:#f7f8fa;padding:9px 12px;border-bottom:1px solid var(--rule)}
+#triage th:first-child,#triage td:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
+#triage th:first-child{background:#f7f8fa}
+#triage td{padding:14px 12px}
+#triage td.col-action{min-width:170px}
+#triage .draft-btn{margin-top:7px;font-size:11.5px;padding:3px 9px;border-radius:999px;border-color:var(--blue);color:var(--blue-deep);background:var(--wash);display:block}
+.draft{width:min(520px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
+.draft h2{font-size:16px;margin:0 0 6px}
+.draft .hint{font-size:12px;color:var(--sub);margin:0 0 12px;line-height:1.65}
+.draft textarea{width:100%;font:inherit;font-size:13px;line-height:1.7;padding:10px 12px;border:1px solid var(--control);border-radius:8px;color:var(--ink);background:var(--paper)}
+.draft .status{min-height:18px;font-size:12px;color:var(--sub);margin:8px 0 0}
+.draft .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
 
 /* ---- guide ---- */
 #show-welcome{margin-bottom:14px}
+.nav-toggle{border:0;background:none;padding:0 6px 0 0;color:var(--faint);font-size:13px;line-height:1;cursor:pointer}
+.nav-toggle:hover{background:none;color:var(--ink)}
 
 footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
@@ -374,9 +433,12 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   .app-shell{grid-template-columns:minmax(0,1fr)}
   .sidebar{position:static;padding:14px 18px 6px}
   .sidebar .brand{padding:0;margin:0 0 8px}
-  .side-nav{display:flex;flex-wrap:wrap;gap:4px}
-  .side-nav .nav-cap{display:none}
-  .side-nav a{padding:5px 10px;font-size:12.5px}
+  .side-nav{display:grid;gap:1px}
+  .side-nav .nav-group{margin:2px 0 0;padding:8px 4px;border:0;font-size:14px}
+  .side-nav .nav-group[data-group="presale"]{font-size:15px}
+  .side-nav .nav-items{display:grid;gap:1px;margin:0}
+  .side-nav .nav-items[hidden]{display:none}
+  .side-nav .nav-items a{padding:7px 10px 7px 16px;font-size:13px}
   .sheet{padding-top:14px}
 }
 @media(max-width:620px){
@@ -486,6 +548,49 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .answer .act-what{grid-column:1/-1}
 .answer .act-go{grid-column:2;grid-row:2;text-align:right}
 }
+/* 活动页：分步过程动效 */
+.process{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px}
+.process li{display:flex;align-items:baseline;gap:10px;font-size:12.5px;opacity:0;transform:translateY(4px);animation:step-in .4s ease-out forwards}
+.process .step-no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--blue-soft);color:var(--blue-deep);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;align-self:center}
+.process li b{font-weight:600;color:var(--ink)}
+.process li em{font-style:normal;color:var(--sub)}
+@keyframes step-in{to{opacity:1;transform:none}}
+/* 活动页：定稿与执行单闭环 */
+.decision-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule)}
+.decision-bar .sub{font-size:11.5px;color:var(--faint)}
+.decision{margin-top:14px;border:1px solid var(--line);border-left:2px solid #00b42a;border-radius:10px;background:var(--wash);padding:14px 16px}
+.decision-head{font-size:14px;font-weight:600;margin:0 0 10px}
+.decision table{width:100%;border-collapse:collapse;font-size:12.5px}
+.decision th,.decision td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.decision th{color:var(--faint);font-weight:500;font-size:11px}
+.decision td b{font-weight:600}
+.decision td em{font-style:normal;color:var(--sub);font-size:11.5px}
+.decision .write-preview{margin-top:10px}
+.decision-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.decision-actions button{font-size:12.5px}
+/* 模拟写预览强调色 */
+.write-preview .scope-note{border-left-color:#ff7d00}
+/* 首屏分步指引 */
+.welcome-steps{min-height:132px}
+.wstep h2{font-size:18px;margin:0 0 8px;font-weight:650;color:var(--ink)}
+.wstep h2::before{display:none}
+.wstep p{margin:0 0 12px;line-height:1.7}
+.welcome-dots{display:flex;gap:6px;margin:6px 0 0}
+.welcome-dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.welcome-dots span.on{background:var(--blue)}
+/* 侧栏折叠 */
+.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none}
+.nav-toggle:hover{color:var(--blue-deep);border-color:var(--blue)}
+.app-shell.nav-collapsed{grid-template-columns:minmax(0,1fr)}
+.app-shell.nav-collapsed .sidebar{display:none}
+/* 运行记录徽标：数字 / 失败感叹号 / 待定问号 */
+.nav-mark.trace-mark{width:auto;height:auto;min-width:18px;padding:0 6px;border-radius:9px;background:#165dff;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.nav-mark.trace-mark::before{content:none}
+.nav-mark.trace-mark.error{background:#f53f3f}
+.nav-mark.trace-mark.pending{background:#ff7d00}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark{background:#fff;color:#165dff}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark.error{color:#f53f3f}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark.pending{color:#ff7d00}
 </style>
 <script src="/investigation.js" defer></script>
 </head>
@@ -494,21 +599,35 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 <aside class="sidebar">
   <span class="brand">TRUE MARGIN</span>
   <nav class="side-nav" aria-label="核查工作区">
-    <span class="nav-cap">售前 · 定规模</span>
-    <a href="#activity" data-panel="activity">这场做不做</a>
-    <span class="nav-cap">售后 · 验产能</span>
-    <a href="#triage" data-panel="triage">发货与售后<span class="nav-badge" id="badge-triage" hidden></span></a>
-    <a href="#investigate" data-panel="investigate">查单笔<span class="nav-mark" id="mark-investigate" hidden></span></a>
-    <a href="#evidence-entry" data-panel="supplement">补充凭证<span class="nav-badge" id="badge-supplement" hidden></span></a>
-    <a href="#results" data-panel="results">结果与证据<span class="nav-badge" id="badge-results" hidden></span></a>
-    <span class="nav-cap">资料与设置</span>
-    <a href="#data" data-panel="data">数据源</a>
-    <a href="#trace" data-panel="trace">运行记录<span class="nav-mark done" id="mark-trace" hidden></span></a>
-    <a href="#guide" data-panel="guide">使用指引</a>
+    <button class="nav-group" type="button" data-group="presale" aria-expanded="true" aria-controls="group-presale">
+      <span>售前 · 定规模</span><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-presale">
+      <a href="#activity" data-panel="activity">这场做不做</a>
+    </div>
+    <button class="nav-group" type="button" data-group="aftersale" aria-expanded="false" aria-controls="group-aftersale">
+      <span>售后 · 验产能</span><em class="nav-badge" id="badge-aftersale" hidden></em><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-aftersale" hidden>
+      <a href="#triage" data-panel="triage">发货与售后<span class="nav-badge" id="badge-triage" hidden></span></a>
+      <a href="#investigate" data-panel="investigate">查单笔<span class="nav-mark" id="mark-investigate" hidden></span></a>
+      <a href="#evidence-entry" data-panel="supplement">补充凭证<span class="nav-badge" id="badge-supplement" hidden></span></a>
+      <a href="#results" data-panel="results">结果与证据<span class="nav-badge" id="badge-results" hidden></span></a>
+    </div>
+    <button class="nav-group" type="button" data-group="setup" aria-expanded="false" aria-controls="group-setup">
+      <span>资料与设置</span><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-setup" hidden>
+      <a href="#data" data-panel="data">数据源</a>
+      <a href="#trace" data-panel="trace">运行记录<span class="nav-mark trace-mark" id="mark-trace" hidden></span></a>
+      <a href="#settings" data-panel="settings">设置与授权</a>
+      <a href="#guide" data-panel="guide">使用指引</a>
+    </div>
   </nav>
 </aside>
 <main class="sheet">
   <header class="masthead">
+    <button id="nav-toggle" class="nav-toggle" type="button" aria-label="收起或展开侧栏" aria-expanded="true" title="收起 / 展开侧栏">◧</button>
     <strong>经营核查</strong>
     <small id="mode-label" class="sub"></small>
   </header>
@@ -532,8 +651,10 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <input id="file" type="file" aria-label="上传订单表" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <a class="pick" href="/api/investigation/template" download="订单模板.csv">下载模板</a>
       <button id="use-sample" type="button" hidden>换回演示样本</button>
+      <a class="pick" id="connect-store" href="/connect" target="_blank" rel="noopener">模拟授权接入店铺</a>
     </div>
     <p class="source-note" id="source-note">支持 CSV、Excel、TSV 和 JSON。结案记录保存在本机，刷新不丢；切换数据源后，活动页、待办与推送一起换。</p>
+    <p class="source-note">「模拟授权接入」走一遍店铺授权流程演示，不拉真实订单；正式接入需要平台应用资质与备案回调域名，详见连接页说明。</p>
     <p class="footnote" id="legend">合成数据，仅用于演示，不代表任何真实店铺。</p>
     <p class="source-note" id="mapping" hidden></p>
   </div>
@@ -604,6 +725,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <div class="rank" id="activity-ranking" hidden></div>
       <ul class="notes" id="activity-notes" hidden></ul>
       <div class="follow" id="activity-follow"></div>
+      <ol class="process" id="activity-process" hidden aria-label="盯单这一轮走过的步骤"></ol>
       <div class="evidence" id="activity-evidence" hidden>
         <span>这些数从哪来：</span>
         <button type="button" data-jump="#trace">门槛与产能</button>
@@ -638,6 +760,24 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <dl class="kv" id="activity-detail"></dl>
         <p class="footnote" id="activity-note"></p>
       </details>
+      <div class="decision-bar" id="activity-decision-bar" hidden>
+        <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
+        <span class="sub">改完时长 / 折扣 / 人手后，点这里定稿，再推飞书或导出。</span>
+      </div>
+      <div class="decision" id="activity-decision" hidden>
+        <div class="decision-head" id="activity-decision-head"></div>
+        <div class="scroll"><table id="activity-sheet"></table></div>
+        <details class="quiet write-preview" id="activity-write-wrap">
+          <summary>模拟写预览 · 若接了真店会改哪几项</summary>
+          <p class="scope-note" id="activity-write-disclaimer"></p>
+          <div class="scroll"><table id="activity-write"></table></div>
+        </details>
+        <div class="decision-actions">
+          <button id="activity-push" type="button">推送飞书</button>
+          <button id="activity-export" type="button">导出 PDF</button>
+          <p class="feishu-note" id="activity-decision-status" role="status"></p>
+        </div>
+      </div>
     </div>
     <div class="view-actions"><a href="#triage">看全店待办 →</a></div>
   </section>
@@ -654,13 +794,34 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 
   <section class="view" data-view="triage" hidden>
     <div class="card">
-      <h2>全店待办<small id="triage-scope"></small></h2>
+      <div class="triage-head">
+        <h2>全店待办<small id="triage-scope"></small></h2>
+        <div class="range-pick">
+          <input type="date" id="triage-start" aria-label="起始日期">
+          <span>至</span>
+          <input type="date" id="triage-end" aria-label="结束日期">
+          <button id="triage-apply" type="button">看这段</button>
+          <button id="triage-reset" type="button" class="ghost">全样本</button>
+        </div>
+      </div>
       <p class="note" id="triage-summary"></p>
-      <p class="source-note" id="triage-range"></p>
+      <p id="triage-hint" hidden></p>
       <div class="scroll"><table id="triage"></table></div>
-      <p class="footnote" id="triage-limits"></p>
+      <p id="triage-empty" hidden>这段日期里没有订单。</p>
     </div>
   </section>
+
+  <dialog id="draft" class="draft" aria-labelledby="draft-title">
+    <h2 id="draft-title">发到飞书群</h2>
+    <p class="hint">发之前你可以改。发给配置好的群机器人，不是某个人；凭证原件仍需人工核验。</p>
+    <textarea id="draft-text" rows="7" maxlength="1200"></textarea>
+    <p class="status" id="draft-status" role="status"></p>
+    <div class="actions">
+      <button id="draft-copy" type="button">复制</button>
+      <button id="draft-send" type="button">确认发送</button>
+      <button id="draft-close" type="button" class="ghost">取消</button>
+    </div>
+  </dialog>
 
   <section class="view" data-view="results" hidden>
     <div class="card">
@@ -738,6 +899,71 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     <div class="view-actions"><a href="#results">← 返回结果与证据</a></div>
   </section>
 
+  <section class="view" data-view="settings" hidden>
+    <div class="card">
+      <h2>设置与授权</h2>
+      <p class="step-hint">模型、推送、店铺授权、店铺口径都在这。密钥只写本机 <code>~/.true-margin.env</code>（600），页面永远只看尾号。</p>
+      <div class="setting-block">
+        <h3>操作人</h3>
+        <div class="setting-cell">
+          <label for="actor">写在审计里的名字</label>
+          <input id="actor" maxlength="40" placeholder="店主">
+        </div>
+        <p class="setting-msg" id="actor-msg">结案、补凭证、撤销、导入都会记这个名字；只存本机，不上传。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>模型接口</h3>
+      <p class="source-note" id="model-state">正在读配置…</p>
+      <div class="setting-cell">
+        <label for="model-endpoint">接口地址</label>
+        <input id="model-endpoint" placeholder="https://api.deepseek.com/chat/completions" autocomplete="off">
+        <label for="model-name">模型名</label>
+        <input id="model-name" placeholder="deepseek-chat" autocomplete="off">
+        <label for="model-key">密钥</label>
+        <input id="model-key" type="password" placeholder="留空表示不修改已保存的密钥" autocomplete="new-password">
+      </div>
+      <div class="setting-actions">
+        <button id="model-save" type="button">保存到本机</button>
+        <button id="model-test" type="button">测试连通</button>
+      </div>
+      <p class="setting-msg" id="model-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h3>店铺口径</h3>
+      <p class="source-note" id="profile-note">这一份决定打包产能、临时工价、退损与证据门槛；换了它，活动页和结案线都会跟着变。</p>
+      <div class="setting-cell">
+        <label for="profile">当前口径</label>
+        <select id="profile"></select>
+      </div>
+      <p class="setting-msg" id="profile-msg"></p>
+    </div>
+
+    <div class="card">
+      <h3>店铺授权</h3>
+      <p class="source-note" id="oauth-state">正在读授权状态…</p>
+      <div class="setting-actions">
+        <a class="pick" id="oauth-link" href="/connect" target="_blank" rel="noopener">打开连接页</a>
+      </div>
+      <p class="setting-msg">授权走标准的 state → 回调 → 换 token；本机没有平台应用资质时会落到模拟授权，链路真实、令牌是假的，页面会标明。</p>
+    </div>
+
+    <div class="card">
+      <h3>插件（只读声明）</h3>
+      <p class="source-note" id="plugin-note"></p>
+      <ul class="plugin-list" id="plugin-list"></ul>
+      <p class="setting-msg warn" id="plugin-rejected" hidden></p>
+    </div>
+
+    <div class="card">
+      <h3>最近的写操作</h3>
+      <p class="source-note">结案、补凭证、撤销、导入、换口径、改配置都在这。审计写在本机，不进提交包。</p>
+      <ul class="audit-list" id="audit-list"></ul>
+    </div>
+  </section>
+
   <section class="view" data-view="guide" hidden>
     <div class="card">
       <h2>使用指引</h2>
@@ -750,23 +976,31 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <li><a href="#trace">运行记录</a>：每一步调了什么工具、传了什么参数、拿回什么结果，都记在这里，可以逐步复核。</li>
       </ol>
       <p class="sub">可用示例订单练习，或从<a href="#data">数据源</a>导入自己店的订单表。首次扫描只能补一个时间点，原件仍待核验。</p>
+      <p class="sub">口径：预计与实际送达日期都在才进晚到率；样本不含曝光、访客、加购、活动日历、成交来源与广告花费，所以不判断转化与归因；数字只在本机计算。</p>
       <p class="scope-note">边界：只判断已下单订单的履约与这一场活动值不值。不做投放预算建议，不代商家向顾客承诺赔付，不自动改价、不操作店铺后台；凭证原件仍需人工核验。</p>
     </div>
   </section>
 </main>
 </div>
 <dialog id="welcome" class="welcome" aria-labelledby="welcome-title" aria-describedby="welcome-description">
-  <h2 id="welcome-title">这场做不做，先算门槛再看产能</h2>
-  <p id="welcome-description">盯单把“多播一小时、优惠再让几个点”换成两个数：要卖到多少才回本，以及你发得出去多少。</p>
-  <ol class="guide-list">
-    <li><strong>说一句打算</strong>：比如「大号压了库存，下周直播要不要多播一会儿」。</li>
-    <li><strong>看三个数字</strong>：门槛单量、参照场每小时、这段时间能打包多少。</li>
-    <li><strong>换一个条件</strong>：谁打包、播多久、折扣多深，结论跟着变。</li>
-  </ol>
-  <p class="sub">示例是合成店铺，不代表任何真实商家。</p>
+  <div class="welcome-steps" id="welcome-steps">
+    <section class="wstep" data-step="0">
+      <h2 id="welcome-title">第一步 · 说一句打算</h2>
+      <p id="welcome-description">比如「大号压了库存，下周直播要不要多播一会儿」。盯单把这句话听成参数：播多久、折扣多深、谁打包。</p>
+    </section>
+    <section class="wstep" data-step="1" hidden>
+      <h2>第二步 · 看三个数字</h2>
+      <p>要卖到多少才回本、参照场每小时卖多少、这段时间你发得出去多少。换一个条件，结论跟着变。</p>
+    </section>
+    <section class="wstep" data-step="2" hidden>
+      <h2>第三步 · 定稿并落地</h2>
+      <p>确认后生成「照着填就行」的执行单，推飞书或导出 PDF，由你去平台落地。示例是合成店铺，不代表任何真实商家。</p>
+    </section>
+  </div>
+  <div class="welcome-dots" id="welcome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
   <div class="actions">
     <button id="welcome-skip" type="button">跳过</button>
-    <button id="welcome-start" type="button" autofocus>看这一场</button>
+    <button id="welcome-next" type="button" autofocus>下一步</button>
   </div>
 </dialog>
 </body>

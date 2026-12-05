@@ -25,7 +25,8 @@ def wait_text(page, sel, sub, timeout=25000):
         if sub in txt:
             return txt
         page.wait_for_timeout(250)
-    raise RuntimeError(f"等待 {sel} 含「{sub}」超时")
+    actual = page.evaluate("(sel) => (document.querySelector(sel) || {}).textContent || '(无此元素)'", sel)
+    raise RuntimeError(f"等待 {sel} 含「{sub}」超时；当前是「{actual}」")
 
 
 def wait_not_text(page, sel, sub, timeout=25000):
@@ -45,6 +46,13 @@ def wait_enabled(page, sel, timeout=25000):
             return
         page.wait_for_timeout(250)
     raise RuntimeError(f"等待 {sel} 可用超时")
+
+
+def open_panel(page, group, panel):
+    """侧栏分组是折叠的：先展开分组，再点面板。别用可见文字定位，徽标会改名。"""
+    if not page.locator(f"#group-{group}").is_visible():
+        page.click(f'.nav-group[data-group="{group}"]')
+    page.click(f'.side-nav a[data-panel="{panel}"]')
 
 
 def main(url):
@@ -69,7 +77,12 @@ def main(url):
         wait_text(page, "#status", "完成")
         if page.locator("#welcome").evaluate("(d) => d.open"):
             shot(page, "01-welcome")
-            page.click("#welcome-start")
+            # 三步引导：点「下一步」到底，最后一步按钮变成「看这一场」。
+            for _ in range(5):
+                if not page.evaluate("() => !!document.querySelector('#welcome')?.open"):
+                    break
+                page.click("#welcome-next")
+                page.wait_for_timeout(220)
         wait_not_text(page, "#activity-verdict", "正在算")
         page.wait_for_timeout(600)
         findings["activity_default"] = page.inner_text("#activity-verdict") + " / " + page.inner_text("#activity-reason")
@@ -99,13 +112,13 @@ def main(url):
         findings["activity_manual_note"] = page.inner_text("#activity-read")
         shot(page, "03-activity-temp")
 
-        page.get_by_role("link", name="运行记录", exact=True).click()
+        open_panel(page, "setup", "trace")
         page.wait_for_timeout(700)
         findings["nav_trace_click_lands_on"] = page.inner_text("#headline")
         findings["nav_trace_view_hidden"] = page.locator('[data-view="trace"]').evaluate("(el) => el.hidden")
         shot(page, "04-nav-trace-bug")
 
-        page.click('.side-nav a[data-panel="triage"]')
+        open_panel(page, "aftersale", "triage")
         page.wait_for_selector("#triage tr td")
         page.wait_for_timeout(500)
         shot(page, "05-triage")
@@ -120,7 +133,7 @@ def main(url):
         page.wait_for_timeout(800)
         shot(page, "07-results")
 
-        page.click('.side-nav a[data-panel="supplement"]')
+        open_panel(page, "aftersale", "supplement")
         page.wait_for_selector("#order option", state="attached")
         page.click("#tracking-example")
         page.wait_for_timeout(500)
@@ -166,7 +179,7 @@ def main(url):
         shot(page, "10b-closed-inline")
         findings["close_path"] = f"补证页就地按钮结案，单号 {order_id}"
 
-        page.click('.side-nav a[data-panel="results"]')
+        open_panel(page, "aftersale", "results")
         page.wait_for_selector("#cases .case", state="attached", timeout=20000)
         page.wait_for_timeout(1000)
         visible = lambda: page.eval_on_selector_all(
@@ -182,7 +195,19 @@ def main(url):
         wait_text(page, "#badge-triage", "45")
         findings["triage_badge_after_close"] = page.inner_text("#badge-triage")
 
-        page.click('.side-nav a[data-panel="activity"]')
+        # 撤销 → 回到 46 → 再结案 → 回到 45：写操作两个方向都能走，审计里各留一条。
+        undo = page.locator("#cases button", has_text="撤销结案").first
+        findings["undo_visible"] = bool(undo.count()) and undo.is_visible()
+        if findings["undo_visible"]:
+            undo.click()
+            wait_text(page, "#badge-triage", "46")
+            findings["badge_after_undo"] = page.inner_text("#badge-triage")
+            page.locator("#cases button", has_text="结案").first.click()
+            page.wait_for_timeout(1500)
+            wait_text(page, "#badge-triage", "45")
+            findings["badge_after_reclose"] = page.inner_text("#badge-triage")
+
+        open_panel(page, "presale", "activity")
         wait_not_text(page, "#activity-verdict", "正在算")
         page.wait_for_timeout(600)
         findings["activity_follow_after_close"] = page.inner_text("#activity-follow")
@@ -194,7 +219,7 @@ def main(url):
         findings["late_total_activity_vs_triage"] = [activity_now, triage_now]
         shot(page, "12-activity-stale-count")
 
-        page.get_by_role("link", name="数据源", exact=True).click()
+        open_panel(page, "setup", "data")
         page.wait_for_timeout(400)
         findings["source_legend"] = page.inner_text("#legend")
         findings["source_name"] = page.inner_text("#source-name")
@@ -217,12 +242,12 @@ def main(url):
             "() => ({value: document.querySelector('#sku').value, index: document.querySelector('#sku').selectedIndex})")
         findings["triage_after_use_sample"] = page.request.get(
             url.rstrip("/") + "/api/investigation/triage?source=sample").json()["summary"]["orders"]
-        page.click('.side-nav a[data-panel="triage"]')
+        open_panel(page, "aftersale", "triage")
         # 等真正换成演示店的数字再读，不然读到的是上一家店留下的文案。
         findings["triage_ui_after_switch"] = wait_text(page, "#triage-summary", "全店 1185")
         shot(page, "14-blank-sku-after-switch-back")
 
-        page.get_by_role("link", name="结果与证据", exact=True).click()
+        open_panel(page, "aftersale", "results")
         page.wait_for_timeout(400)
         page.click("#push-feishu")
         wait_text(page, "#feishu-status", "没有真正发送")
@@ -235,7 +260,7 @@ def main(url):
         page.route("**/api/investigation/activity",
                    lambda route: route.fulfill(status=500, content_type="application/json",
                                                body='{"error": {"message": "模拟接口故障"}}'))
-        page.click('.side-nav a[data-panel="activity"]')
+        open_panel(page, "presale", "activity")
         page.wait_for_timeout(600)
         page.click("#activity-ask")
         wait_text(page, "#activity-verdict", "没算出来")

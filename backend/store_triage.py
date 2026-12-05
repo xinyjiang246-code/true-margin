@@ -1,25 +1,77 @@
 """Store-wide triage: what needs a shop owner's attention across all products."""
 
 from collections import defaultdict
+from datetime import date, datetime
 
+from .contracts import InputError
 from .product_names import name_map
 
 USABLE = 5  # 可比较订单少于 5 笔时，只算看到现象
 
+KIND_LABEL = {"first_scan": "承运商首扫", "transport_history": "完整运输轨迹",
+              "handoff_receipt": "仓库交接回执"}
 
-def triage(store, settled=()):
-    """settled：已结案的订单号。它们不再进待办，但仍算在订单数与可比较数里。"""
+
+def _required_kinds(order, days_late):
+    """这一单真正要问的那几份东西：晚得少先要首扫，晚得久要轨迹，没交接时间先要回执。"""
+    if not order.get("carrier_handoff_at"):
+        return ["handoff_receipt"]
+    if days_late is None:
+        return ["first_scan"]
+    if days_late > 14:
+        return ["transport_history", "first_scan"]
+    if days_late > 7:
+        return ["first_scan", "transport_history"]
+    return ["first_scan"]
+
+
+def _days_late(order):
+    delivered, estimated = order.get("delivered_at"), order.get("estimated_delivery_at")
+    if not (delivered and estimated):
+        return None
+    try:
+        return (date.fromisoformat(str(delivered)[:10]) - date.fromisoformat(str(estimated)[:10])).days
+    except ValueError:
+        return None
+
+
+def _parse_day(value, label):
+    if value in (None, ""):
+        return None
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        raise InputError(f"{label}要用 2026-06-18 这样的日期。")
+
+
+def triage(store, settled=(), receipts=(), start=None, end=None):
+    """settled：已结案的订单号；receipts：已登记的凭证。
+
+    起止日期只筛选「下单日」落在区间里的订单，默认是整份样本；
+    允许选到未来日期，那时没有订单，返回全零并标明数据覆盖到哪天。
+    """
     settled = set(settled)
+    data_start = str(store["history_start"])[:10]
+    data_end = str(store["history_end"])[:10]
+    start = _parse_day(start, "起始日期") or data_start
+    end = _parse_day(end, "结束日期") or data_end
+    if start > end:
+        start, end = end, start
     names = name_map(store["products"])
-    start, end = store["history_start"], store["history_end"]
-    rows = [row for row in store["orders"] if start <= row["purchased_at"][:10] <= end]
+    rows = [row for row in store["orders"] if start <= str(row["purchased_at"])[:10] <= end]
+
+    received = defaultdict(set)
+    for item in receipts or ():
+        if isinstance(item, dict) and item.get("order_id") and item.get("kind"):
+            received[item["order_id"]].add(item["kind"])
 
     per = defaultdict(lambda: {"orders": 0, "comparable": 0, "late": 0, "missing": 0,
-                               "amount": 0.0, "late_orders": []})
+                               "amount": 0.0, "late_orders": [], "awaiting": 0})
+    needs = defaultdict(lambda: defaultdict(int))
     for row in rows:
         delivered, estimated = row.get("delivered_at"), row.get("estimated_delivery_at")
         dated = bool(delivered and estimated)
-        late = dated and delivered[:10] > estimated[:10]
+        late = dated and str(delivered)[:10] > str(estimated)[:10]
         closed = row["order_id"] in settled
         for item in row["items"]:
             bucket = per[item["sku_id"]]
@@ -35,20 +87,39 @@ def triage(store, settled=()):
                     bucket["amount"] += float((row.get("payment_usd") or row.get("payment_brl")) or 0)
                 except (TypeError, ValueError):
                     pass
+                wanted = _required_kinds(row, _days_late(row))
+                have = received.get(row["order_id"], set())
+                lacking = [kind for kind in wanted if kind not in have]
+                if not lacking:
+                    bucket["awaiting"] += 1
+                for kind in lacking:
+                    needs[item["sku_id"]][kind] += 1
 
     products, todos = [], []
     for sku in sorted(per, key=lambda key: (names.get(key, key))):
         bucket = per[sku]
-        item = {"sku": sku, "name": names.get(sku, sku), **bucket,
-                "late_orders": sorted(bucket["late_orders"]),
+        detail_needs = [{"kind": kind, "label": KIND_LABEL.get(kind, kind), "orders": count}
+                        for kind, count in sorted(needs[sku].items(), key=lambda pair: -pair[1])]
+        item = {"sku": sku, "name": names.get(sku, sku), **bucket, "needs": detail_needs,
+                "late_orders": sorted(set(bucket["late_orders"])),
                 "thin": 0 < bucket["comparable"] < USABLE}
         products.append(item)
         if bucket["late"]:
-            detail = f'{bucket["late"]} 笔晚到还没登记凭证'
+            parts = [f"{bucket['late'] - bucket['awaiting']} 笔晚到没登记凭证"]
+            if detail_needs:
+                parts[0] += "（" + "、".join(f"{row['label']} {row['orders']}" for row in detail_needs) + "）"
+            if bucket["awaiting"]:
+                parts.append(f"{bucket['awaiting']} 笔凭证已收待核验")
             if bucket["missing"]:
-                detail += f'；{bucket["missing"]} 笔缺送达日期'
-            todos.append({"priority": "P1", **item, "detail": detail,
-                          "action": "逐单要首扫和交接回执"})
+                parts.append(f"{bucket['missing']} 笔缺送达日期")
+            asks = "、".join(f"{row['label']} {row['orders']} 份" for row in detail_needs)
+            actions = [f"向承运商要：{asks}"] if asks else []
+            if bucket["awaiting"]:
+                actions.append(f"核对已收凭证 {bucket['awaiting']} 笔")
+            if not actions:
+                actions.append("先补登记凭证")
+            todos.append({"priority": "P1", **item, "detail": "；".join(parts),
+                          "action": "；".join(actions)})
         # 只有「缺送达日期、没有晚到」的商品不再单列成待办：
         # 它没有可执行动作，列出来只会把真正的 P1 稀释掉。数量留在 summary 里。
 
@@ -59,7 +130,7 @@ def triage(store, settled=()):
     dated = sum(1 for row in rows if row.get("delivered_at") and row.get("estimated_delivery_at"))
     late_orders = {row["order_id"] for row in rows
                    if row.get("delivered_at") and row.get("estimated_delivery_at")
-                   and row["delivered_at"][:10] > row["estimated_delivery_at"][:10]
+                   and str(row["delivered_at"])[:10] > str(row["estimated_delivery_at"])[:10]
                    and row["order_id"] not in settled}
     summary = {
         "orders": len(rows),
@@ -75,10 +146,16 @@ def triage(store, settled=()):
         "p1": sum(1 for row in todos if row["priority"] == "P1"),
         "p2": 0,
         "usable_threshold": USABLE,
+        "awaiting": sum(1 for row in rows
+                        if row["order_id"] not in settled
+                        and row.get("delivered_at") and row.get("estimated_delivery_at")
+                        and str(row["delivered_at"])[:10] > str(row["estimated_delivery_at"])[:10]
+                        and received.get(row["order_id"])),
     }
     return {
         "range": {"start": start, "end": end, "source": store.get("source_url", ""),
-                  "sample_name": store.get("name", "")},
+                  "sample_name": store.get("name", ""),
+                  "data_window": [data_start, data_end]},
         "currency": store.get("currency", "BRL"),
         "summary": summary,
         "todos": todos,

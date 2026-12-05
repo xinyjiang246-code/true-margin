@@ -1,4 +1,4 @@
-"""Read-only investigation of the historical Olist sample."""
+"""Read a store order snapshot for the investigation flow (demo store is synthetic)."""
 
 import hashlib
 import json

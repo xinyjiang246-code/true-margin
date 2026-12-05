@@ -1,0 +1,200 @@
+{
+  "A": {
+    "provenance": {
+      "label": "真实案例教学重构",
+      "summary": "卖家自报：投放后面板 ROI 约 7，日销量仅从 16–17 件变为 17–19 件，追问如何估计真增量。本剧本按该模式重构为周度合成账，数字非原帖数值。",
+      "url": "https://www.reddit.com/r/TikTokshop/comments/1so3s91/re_gmv_max_ads_actually_driving_sales_or_just/",
+      "date": "2026-04"
+    },
+    "request": {
+      "store_id": "synthetic-store",
+      "granularity": "sku_week",
+      "weeks": [
+        "2026-11-09"
+      ],
+      "skus": [
+        "CT-001"
+      ]
+    },
+    "snapshot": {
+      "store_id": "synthetic-store",
+      "currency": "USD",
+      "timezone": "America/Los_Angeles",
+      "kind": "synthetic",
+      "coverage_source": "synthetic:competition-coverage",
+      "store_skus": [
+        "CT-001"
+      ],
+      "additive_attribution": true,
+      "control": {
+        "source": "synthetic:matched-week-notes",
+        "sku": "CT-001",
+        "baseline_week": "2026-11-02",
+        "treatment_week": "2026-11-09",
+        "comparable": true,
+        "interference": "none_reported"
+      },
+      "cells": [
+        {
+          "sku": "CT-001",
+          "week": "2026-11-02",
+          "net_orders": 100,
+          "ledger": {
+            "source": "synthetic:baseline-ledger",
+            "net_sales": "15000",
+            "product_cost": "7500",
+            "fees": "1800",
+            "logistics": "1200"
+          },
+          "campaigns": []
+        },
+        {
+          "sku": "CT-001",
+          "week": "2026-11-09",
+          "net_orders": 100,
+          "ledger": {
+            "source": "synthetic:observed-ledger",
+            "net_sales": "15000",
+            "product_cost": "7500",
+            "fees": "1800",
+            "logistics": "1200"
+          },
+          "campaigns": [
+            {
+              "campaign_id": "product-gmv-max-CT-001",
+              "source": "synthetic:gmv-max-export",
+              "spend": "3000",
+              "attributed_revenue": "16200",
+              "attribution_basis": "product-gmv-max-standard"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "B": {
+    "provenance": {
+      "label": "真实案例教学重构",
+      "summary": "卖家自报：花费约 £4,000、卖出 700 多单，把佣金和样品算入后估计亏约 £500。本剧本把「畅销但实亏」重构为美元周度合成账，数字非原帖数值。",
+      "url": "https://www.reddit.com/r/TikTokshop/comments/1rshdyi/gmv_max_do_you_trust_it/",
+      "date": "2026-03-13"
+    },
+    "request": {
+      "store_id": "synthetic-store",
+      "granularity": "sku_week",
+      "weeks": [
+        "2026-11-09"
+      ],
+      "skus": [
+        "CT-001"
+      ]
+    },
+    "snapshot": {
+      "store_id": "synthetic-store",
+      "currency": "USD",
+      "timezone": "America/Los_Angeles",
+      "kind": "synthetic",
+      "coverage_source": "synthetic:competition-coverage",
+      "store_skus": [
+        "CT-001"
+      ],
+      "additive_attribution": true,
+      "control": {
+        "source": "synthetic:matched-week-notes",
+        "sku": "CT-001",
+        "baseline_week": "2026-11-02",
+        "treatment_week": "2026-11-09",
+        "comparable": true,
+        "interference": "none_reported"
+      },
+      "cells": [
+        {
+          "sku": "CT-001",
+          "week": "2026-11-02",
+          "net_orders": 100,
+          "ledger": {
+            "source": "synthetic:baseline-ledger",
+            "net_sales": "15000",
+            "product_cost": "7500",
+            "fees": "1800",
+            "logistics": "1200"
+          },
+          "campaigns": []
+        },
+        {
+          "sku": "CT-001",
+          "week": "2026-11-09",
+          "net_orders": 160,
+          "ledger": {
+            "source": "synthetic:observed-ledger",
+            "net_sales": "20500",
+            "product_cost": "11000",
+            "fees": "3500",
+            "logistics": "2200"
+          },
+          "campaigns": [
+            {
+              "campaign_id": "product-gmv-max-CT-001",
+              "source": "synthetic:gmv-max-export",
+              "spend": "3000",
+              "attributed_revenue": "16200",
+              "attribution_basis": "product-gmv-max-standard"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "C": {
+    "provenance": {
+      "label": "真实案例教学重构",
+      "summary": "卖家自报：GMV 持续上涨，银行余额没有同向变化，佣金、运费、样品和退款散在不同报表。本剧本重构为缺少可比基线周的合成账，演示证据不足时的降级，数字非原帖数值。",
+      "url": "https://www.reddit.com/r/TikTokshop/comments/1x7f8o2/tiktok_shop_feels_like_a_black_box_cant_tell_if/",
+      "date": "2026-10"
+    },
+    "request": {
+      "store_id": "synthetic-store",
+      "granularity": "sku_week",
+      "weeks": [
+        "2026-11-09"
+      ],
+      "skus": [
+        "CT-001"
+      ]
+    },
+    "snapshot": {
+      "store_id": "synthetic-store",
+      "currency": "USD",
+      "timezone": "America/Los_Angeles",
+      "kind": "synthetic",
+      "coverage_source": "synthetic:competition-coverage",
+      "store_skus": [
+        "CT-001"
+      ],
+      "additive_attribution": true,
+      "cells": [
+        {
+          "sku": "CT-001",
+          "week": "2026-11-09",
+          "net_orders": 100,
+          "ledger": {
+            "source": "synthetic:observed-ledger",
+            "net_sales": "15000",
+            "product_cost": "7500",
+            "fees": "1800",
+            "logistics": "1200"
+          },
+          "campaigns": [
+            {
+              "campaign_id": "product-gmv-max-CT-001",
+              "source": "synthetic:gmv-max-export",
+              "spend": "3000",
+              "attributed_revenue": "16200",
+              "attribution_basis": "product-gmv-max-standard"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

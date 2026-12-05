@@ -2,11 +2,13 @@
 
 const byId = id => document.getElementById(id);
 const LAST = 'true-margin:investigation2';
+let traceState = 'idle';   // idle | ok | error | pending
 const navLinks = [...document.querySelectorAll('.side-nav [data-panel]')];
 const views = [...document.querySelectorAll('[data-view]')];
 let scopeName = '全店';
 let storeOrders = null;
 let sourceId = 'sample';
+let feishuWired = false;
 
 // sku 留空＝交给后端从当前数据源的目录里取；问句里点名了商品再由解析覆盖。
 // 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
@@ -48,12 +50,16 @@ async function loadActivity(question, manual) {
     if (seq !== activitySeq) return;
     if (!response.ok) throw new Error(data.error?.message || '接口没有返回结果');
     renderActivity(data);
+    traceState = (data.ask || data.unsupported) ? 'pending' : 'ok';
+    loadTrace();
   } catch (error) {
     if (seq !== activitySeq) return;
     verdict.textContent = '这一次没算出来';
     verdict.dataset.tone = 'muted';
     byId('activity-reason').textContent = `${error.message}。下面的开关还能改，改完再算一次。`;
     clearActivityResult();
+    traceState = 'error';
+    updateNavMarks();
   }
 }
 
@@ -66,6 +72,10 @@ function clearActivityResult() {
   byId('activity-read').textContent = '';
   byId('activity-read').hidden = true;
   byId('activity-note').textContent = '';
+  byId('activity-process').innerHTML = '';
+  byId('activity-process').hidden = true;
+  byId('activity-decision-bar').hidden = true;
+  byId('activity-decision').hidden = true;
 }
 
 function renderUnderstood(d) {
@@ -80,6 +90,16 @@ function renderUnderstood(d) {
   box.innerHTML = items.map(item =>
     `<span data-from="${item.from ? 1 : 0}" title="${item.from ? '来自你的问句' : '沿用当前设置'}">` +
     `${esc(item.key)} <b>${esc(item.value)}</b></span>`).join('');
+}
+
+function renderProcess(steps) {
+  // 把本轮真实走过的四步逐步浮现，让 Agent 的活看得见；每一步的数都来自后端计算。
+  const box = byId('activity-process');
+  if (!Array.isArray(steps) || !steps.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = steps.map((step, index) =>
+    `<li style="animation-delay:${(index * 0.18).toFixed(2)}s"><span class="step-no">${index + 1}</span>` +
+    `<b>${esc(step.label)}</b><em>${esc(step.detail || '')}</em></li>`).join('');
 }
 
 
@@ -146,6 +166,7 @@ function renderActivity(d) {
     if (p[key] !== undefined) ACTIVITY[key] = p[key];
   }
   paintSeg();
+  renderProcess(d.process);
 
   const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
   byId('activity-read').textContent = (Array.isArray(d.manual) && d.manual.length)
@@ -274,6 +295,10 @@ function renderActivity(d) {
   byId('activity-detail').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   byId('activity-note').textContent =
     '费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。';
+  // 有确定结论才给定稿入口；参数一改，上一版执行单作废，要重新确认。
+  byId('activity-decision-bar').hidden = false;
+  byId('activity-decision').hidden = true;
+  byId('activity-decision-status').textContent = '';
 }
 
 function activePanel() {
@@ -307,9 +332,19 @@ function updateView(moveFocus = false) {
     }
   }
   setHeadline(target.dataset.panel);
+  const owner = target.closest('.nav-items');
+  if (owner) {
+    for (const btn of document.querySelectorAll('.nav-group')) {
+      const panel = byId(btn.getAttribute('aria-controls'));
+      const open = panel === owner;
+      btn.setAttribute('aria-expanded', String(open));
+      panel.hidden = !open;
+    }
+  }
   if (target.dataset.panel === 'trace') loadTrace();
   const status = byId('status');
   if (status) status.hidden = target.dataset.panel === 'activity';
+  if (target.dataset.panel === 'settings') loadSettings();
   if (target.dataset.panel === 'activity') {
     const first = !activityLoaded;
     activityLoaded = true;
@@ -323,14 +358,28 @@ updateView();
 
 const welcome = byId('welcome');
 const welcomeKey = 'true-margin:welcome-v1';
+const welcomeSteps = [...document.querySelectorAll('#welcome-steps .wstep')];
+const welcomeDots = [...document.querySelectorAll('#welcome-dots span')];
+let welcomeStep = 0;
+
+function paintWelcome() {
+  welcomeSteps.forEach((step, index) => { step.hidden = index !== welcomeStep; });
+  welcomeDots.forEach((dot, index) => dot.classList.toggle('on', index === welcomeStep));
+  const next = byId('welcome-next');
+  if (next) next.textContent = welcomeStep === welcomeSteps.length - 1 ? '看这一场' : '下一步';
+}
 
 function showWelcome() {
+  welcomeStep = 0;
+  paintWelcome();
   if (!welcome.open && typeof welcome.showModal === 'function') welcome.showModal();
 }
 
 byId('show-welcome').onclick = showWelcome;
 byId('welcome-skip').onclick = () => welcome.close();
-byId('welcome-start').onclick = () => {
+const welcomeNext = byId('welcome-next');
+if (welcomeNext) welcomeNext.onclick = () => {
+  if (welcomeStep < welcomeSteps.length - 1) { welcomeStep += 1; paintWelcome(); return; }
   welcome.close();
   if (!location.hash) history.replaceState(null, '', '#activity');
   if (location.hash === '#activity') byId('activity-question').focus();
@@ -344,7 +393,27 @@ if (!location.hash || location.hash === '#investigate') {
   if (!seen) showWelcome();
 }
 
+// 侧栏折叠：左上角小标，点击收起 / 展开整条侧栏。
+const appShell = document.querySelector('.app-shell');
+const navToggle = byId('nav-toggle');
+if (navToggle) navToggle.onclick = () => {
+  const collapsed = appShell.classList.toggle('nav-collapsed');
+  navToggle.setAttribute('aria-expanded', String(!collapsed));
+};
+
 let modelReady = false;
+// 刚结案的那一单：结果页先摊开，撤销按钮就在眼前，不用先去翻列表。
+let justClosed = null;
+// 写操作留名：结案、补凭证、撤销、导入都用这个名字记进本机审计。
+const ACTOR_KEY = 'true-margin:actor';
+function actor() {
+  return (localStorage.getItem(ACTOR_KEY) || '').trim();
+}
+function setActor(name) {
+  const value = (name || '').trim().slice(0, 40);
+  if (value) localStorage.setItem(ACTOR_KEY, value); else localStorage.removeItem(ACTOR_KEY);
+  return value;
+}
 let modelMode = 'none';
 let sampleMeta = null;
 let triageLate = 0;
@@ -360,8 +429,18 @@ function setBadge(id, count, hint) {
   el.hidden = !count;
   el.textContent = count > 99 ? '99+' : String(count || '');
   el.title = count ? hint : '';
+  if (id === 'badge-triage') {
+    const group = byId('badge-aftersale');
+    if (group) {
+      group.hidden = !count;
+      group.textContent = el.textContent;
+      group.title = el.title;
+    }
+  }
 }
 
+
+let traceCount = 0;
 function updateNavMarks(spinning = false) {
   // 徽标＝当前数据源全店未结案的晚到笔数，和活动页「已有 N 笔要跟」、
   // 飞书推送「共 N 笔」同一个数（都来自后端 triage）。查单笔的范围进度
@@ -369,9 +448,21 @@ function updateNavMarks(spinning = false) {
   setBadge('badge-triage', triageLate, `全店还有 ${triageLate} 笔晚到订单要跟`);
   setBadge('badge-results', 0);
   setBadge('badge-supplement', 0);
+  // 运行记录徽标：正常＝已记步数（数字），失败＝!，运行中或待澄清＝?。
   const trace = byId('mark-trace');
-  trace.hidden = !(report?.trace || []).some(row => row.caller === 'model');
-  trace.title = trace.hidden ? '' : '本轮已有模型调用记录';
+  const state = spinning ? 'pending' : traceState;
+  if (state === 'idle' && !traceCount) {
+    trace.hidden = true;
+  } else {
+    trace.hidden = false;
+    trace.classList.toggle('error', state === 'error');
+    trace.classList.toggle('pending', state === 'pending');
+    trace.textContent = state === 'error' ? '!' : state === 'pending' ? '?'
+      : String(traceCount > 99 ? '99+' : traceCount);
+    trace.title = state === 'error' ? '上一次运行失败，点开运行记录看原因'
+      : state === 'pending' ? '正在运行，或还差一个数待你确认'
+      : `运行记录已记 ${traceCount} 步，点开逐步复核`;
+  }
   const investigate = byId('mark-investigate');
   investigate.hidden = !spinning;
   investigate.classList.toggle('busy', spinning);
@@ -452,16 +543,25 @@ function rows(table, items, builder) {
 }
 
 let triageSeq = 0;
+let triageRange = {start: '', end: ''};
+let triageData = null;
+let draftItem = null;
+
+function rangeQuery() {
+  const parts = [`source=${encodeURIComponent(sourceId)}`];
+  if (triageRange.start) parts.push(`start=${encodeURIComponent(triageRange.start)}`);
+  if (triageRange.end) parts.push(`end=${encodeURIComponent(triageRange.end)}`);
+  return parts.join('&');
+}
 
 async function loadTriage() {
   const src = sourceId;
   const seq = ++triageSeq;
   try {
-    const response = await fetch(`/api/investigation/triage?source=${encodeURIComponent(src)}`,
-      {cache: 'no-store'});
+    const response = await fetch(`/api/investigation/triage?${rangeQuery()}`, {cache: 'no-store'});
     const data = await response.json();
     if (seq !== triageSeq) return;
-    if (!response.ok) throw new Error('无法读取全店待办。');
+    if (!response.ok) throw new Error(data.error?.message || '无法读取全店待办。');
     renderTriage(data);
   } catch (error) {
     if (seq !== triageSeq) return;
@@ -472,20 +572,37 @@ async function loadTriage() {
 function renderTriage(data) {
   const unit = data.currency === 'USD' ? '$' : '元';
   const stats = data.summary;
+  triageData = data;
   storeOrders = stats.orders;
-  triageLate = stats.late;
+  const full = data.range.start === data.range.data_window[0] && data.range.end === data.range.data_window[1];
+  // 角标和飞书推送说「全店」，只有看全样本时才跟着区间变。
+  if (full) triageLate = stats.late;
   setHeadline(activePanel());
   updateNavMarks();
-  byId('triage-scope').textContent = `${data.range.start} 至 ${data.range.end}`;
-  byId('triage-summary').textContent =
-    `全店 ${stats.orders} 笔订单：${stats.comparable} 笔可比较、${stats.late} 笔晚到、${stats.missing} 笔缺送达日期。`
-    + (stats.skus_usable === stats.skus_with_late
+  byId('triage-scope').textContent = ` ${data.range.start} 至 ${data.range.end}${full ? '' : '（所选区间）'}`;
+  byId('triage-start').value = data.range.start;
+  byId('triage-end').value = data.range.end;
+
+  byId('triage-summary').innerHTML =
+    `这段里 ${stats.orders} 笔订单：${stats.comparable} 笔可比较、`
+    + `<b class="hot">${stats.late}</b> 笔晚到、<mark>${stats.missing}</mark> 笔缺送达日期。`
+    + (stats.orders === 0 ? '' :
+      stats.skus_with_late === 0 ? `这段没有晚到单；今天要处理 ${stats.p1} 款。` :
+      (stats.skus_usable === stats.skus_with_late
         ? `有晚到的商品 ${stats.skus_with_late} 款，样本都够 ${stats.usable_threshold} 笔；今天要处理 ${stats.p1} 款。`
-        : `有晚到的商品 ${stats.skus_with_late} 款，其中样本够 ${stats.usable_threshold} 笔的 ${stats.skus_usable} 款；今天要处理 ${stats.p1} 款。`);
-  byId('triage-range').textContent =
-    `口径：预计与实际送达日期都在才进晚到率；来源「${data.range.sample_name || '演示样本'}」，只在本机计算。`;
-  byId('triage-limits').textContent = `这部分不判断：${data.limits.join('；')}。`;
+        : `有晚到的商品 ${stats.skus_with_late} 款，其中样本够 ${stats.usable_threshold} 笔的 ${stats.skus_usable} 款；今天要处理 ${stats.p1} 款。`));
+
+  const beyond = data.range.end > data.range.data_window[1];
+  const hint = byId('triage-hint');
+  hint.hidden = !beyond;
+  hint.textContent = beyond
+    ? `所选区间超过数据覆盖 ${data.range.data_window[1]}；之后的日期没有订单，不是没有晚到。`
+    : '';
+  byId('triage-empty').hidden = stats.orders > 0;
+
   const table = byId('triage');
+  table.innerHTML = '';
+  if (!stats.orders) return;
   head(table, ['商品', '样本', '可比较', '晚到', '涉及金额', '缺送达', '为什么要处理', '下一步']);
   rows(table, data.todos, (tr, item) => {
     tr.className = 'pri-1';
@@ -523,13 +640,97 @@ function renderTriage(data) {
     const lateCell = cell(tr, String(item.late), 'num');
     if (item.late > 0) lateCell.className = 'num hl';
     const moneyCell = cell(tr, item.amount ? `${unit}${item.amount.toFixed(0)}` : '—', 'num amount-cell');
-    if (item.amount >= 200) moneyCell.className = 'num amount-cell strong';
+    if (item.amount) moneyCell.className = 'num amount-cell strong';
     const missingCell = cell(tr, String(item.missing), 'num');
     if (item.missing > 0) missingCell.className = 'num hl';
     cell(tr, item.detail, 'col-why');
-    cell(tr, item.action, 'col-action');
+    const actionCell = cell(tr, '', 'col-action');
+    actionCell.textContent = item.action;
+    const draft = document.createElement('button');
+    draft.type = 'button';
+    draft.className = 'draft-btn';
+    draft.textContent = '起草飞书消息';
+    draft.onclick = () => openDraft(item);
+    actionCell.append(draft);
   });
 }
+
+function draftMessage(item) {
+  const unit = triageData && triageData.currency === 'USD' ? '$' : '元';
+  const needs = (item.needs || []).map(row => `${row.label} ${row.orders} 份`).join('、') || '凭证';
+  const money = item.amount ? `涉及金额约 ${unit}${item.amount.toFixed(0)}。` : '';
+  return `【待补凭证】${item.name}\n`
+    + `${item.late} 笔晚到还没登记凭证，需要：${needs}。${money}\n`
+    + '请在 48 小时内发我；缺凭证的单先不结案，超时按退款处理。\n'
+    + '—— 一隅收纳 · 盯单';
+}
+
+function openDraft(item) {
+  draftItem = item;
+  byId('draft-text').value = draftMessage(item);
+  const wired = feishuWired;
+  byId('draft-send').disabled = !wired;
+  byId('draft-send').title = wired ? '' : '还没配置飞书群机器人，先复制发送。';
+  byId('draft-status').textContent = wired
+    ? '点「确认发送」，群里会收到这张卡。'
+    : '还没接群机器人：先复制这段，粘到飞书群里发。';
+  byId('draft').showModal();
+}
+
+byId('triage-apply').onclick = () => {
+  const start = byId('triage-start').value;
+  const end = byId('triage-end').value;
+  if (!start || !end) {
+    byId('triage-hint').hidden = false;
+    byId('triage-hint').textContent = '两个日期都要选。';
+    return;
+  }
+  triageRange = {start, end};
+  // 待办这边改窗口，查单笔的日期也跟着同一区间，保持一处改、处处同。
+  byId('start').value = start;
+  byId('end').value = end;
+  loadTriage();
+};
+
+byId('triage-reset').onclick = () => {
+  triageRange = {start: '', end: ''};
+  loadTriage();
+};
+
+byId('draft-close').onclick = () => byId('draft').close();
+
+byId('draft-copy').onclick = async () => {
+  const text = byId('draft-text').value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    byId('draft-text').select();
+    document.execCommand('copy');
+  }
+  byId('draft-status').textContent = '已复制，粘到飞书群里就行。';
+};
+
+byId('draft-send').onclick = async () => {
+  const text = byId('draft-text').value.trim();
+  if (!text) return;
+  const button = byId('draft-send');
+  button.disabled = true;
+  byId('draft-status').textContent = '发送中…';
+  try {
+    const response = await fetch('/api/investigation/feishu-message', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text, send: true, title: draftItem ? `待补凭证 · ${draftItem.name}` : '待补凭证'})});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '发送失败。');
+    byId('draft-status').textContent = data.sent
+      ? '已发到飞书群，等对方回凭证。'
+      : (data.reason || '还没配置群机器人，先点复制。');
+  } catch (error) {
+    byId('draft-status').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 
 function renderDialogue(data) {
   const stats = data.summary;
@@ -580,10 +781,12 @@ async function loadTrace() {
   try {
     const res = await fetch('/api/trace');
     const data = await res.json();
+    traceCount = (data.trace || []).length;
     renderTrace({trace: data.trace || [], scope: {}});
   } catch (_) {
     renderTrace({trace: [], scope: {}});
   }
+  updateNavMarks();
 }
 
 function renderTrace(data) {
@@ -981,7 +1184,10 @@ function renderCases(data) {
     rank(a) - rank(b) || (caseValue.get(b.ref) || 0) - (caseValue.get(a.ref) || 0));
   box.classList.remove('expanded');
   // 有「凭证齐了、等你核验」的单就直接摊开，别把结案按钮藏在折叠里
-  if (ranked.some(item => item.stage === 'review')) box.classList.add('expanded');
+  if (ranked.some(item => item.stage === 'review')
+      || (justClosed && ranked.some(item => item.order_id === justClosed))) {
+    box.classList.add('expanded');
+  }
   peek.textContent = peekText();
   let seen = 0;
   for (const item of ranked) {
@@ -1041,6 +1247,21 @@ function renderCases(data) {
       chips.append(cover);
     }
 
+    if (item.evidence) {
+      const ev = document.createElement('div');
+      ev.className = `evidence-bar ${item.evidence.band}`;
+      const score = document.createElement('b');
+      score.textContent = `证据 ${item.evidence.score}`;
+      const label = document.createElement('span');
+      label.textContent = item.evidence.label;
+      const why = document.createElement('em');
+      why.textContent = item.evidence.gap;
+      ev.append(score, label, why);
+      ev.title = (item.evidence.reasons || [])
+        .map(row => `${row.label} ${row.points}/${row.max}：${row.note}`).join('\n');
+      card.append(ev);
+    }
+
     const next = document.createElement('p');
     next.className = 'case-next';
     const whom = document.createElement('b');
@@ -1055,12 +1276,15 @@ function renderCases(data) {
       if (item.stage === 'review') {
         const close = document.createElement('button');
         close.type = 'button';
-        close.textContent = '已核对原件，结案';
+        close.textContent = item.can_close === false ? '证据不够，先补齐' : '已核对原件，结案';
+        close.disabled = item.can_close === false;
         close.onclick = () => closeCase(item.order_id);
         actions.append(close);
         const note = document.createElement('p');
         note.className = 'note-line';
-        note.textContent = '结案后这一单不再进待办和明日推送，凭证记录仍可查。';
+        note.textContent = item.can_close === false
+          ? `还不能结案：${item.blocked || '证据不够'}。补完再核一次。`
+          : '结案后这一单不再进待办和明日推送，凭证记录仍可查。';
         actions.append(note);
       } else {
         const go = document.createElement('button');
@@ -1075,50 +1299,76 @@ function renderCases(data) {
         actions.append(go);
       }
       card.append(actions);
+    } else {
+      const actions = document.createElement('div');
+      actions.className = 'case-actions';
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'ghost';
+      undo.textContent = '撤销结案';
+      undo.onclick = () => reopenCase(item.order_id);
+      actions.append(undo);
+      const note = document.createElement('p');
+      note.className = 'note-line';
+      note.textContent = '撤销后这一单会回到待办；凭证记录保留，审计里留一条撤销。';
+      actions.append(note);
+      card.append(actions);
     }
     box.append(card);
   }
 
 }
 
-function closeCase(orderId) {
+async function closeCase(orderId) {
   const target = (report?.cases || []).find(item => item.order_id === orderId);
   if (!target || target.stage === 'closed') return;
-  if (!closedOrders.includes(orderId)) closedOrders.push(orderId);
-  target.stage = 'closed';
-  target.reached = PIPELINE.length;
-  target.next = '已结案，明天的待办不再列出这一单';
-  report.case_counts = countCases(report.cases);
-  render(report);
-  setStatus('已结案，这一单不会再进待办。', 'is-done');
-  syncClose(orderId);
-}
-
-async function syncClose(orderId) {
+  if (target.can_close === false) {
+    setStatus(`还不能结案：${target.blocked || '证据不够'}。`, 'is-warn');
+    return;
+  }
+  // 先等服务端确认再改界面：结案是写操作，不能先显示成功再悄悄回滚。
+  setStatus('正在结案…');
   try {
+    const next = [...new Set([...closedOrders, orderId])];
     const response = await fetch('/api/investigation', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({...selectedScope(), question: lastQuestion, use_ai: false,
-        consent: consentGiven(), receipts, closed_orders: closedOrders}),
+        consent: consentGiven(), receipts, closed_orders: next, actor: actor()}),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error?.message || '结案没有生效');
+    closedOrders = next;
+    justClosed = orderId;
     report.cases = result.cases;
     report.case_counts = result.case_counts;
     report.order_evidence = result.order_evidence;
     render(report);
+    setStatus('已结案，这一单不会再进待办。就在结果页这张卡上可以撤销。', 'is-done');
     loadTriage();
   } catch (error) {
-    closedOrders = closedOrders.filter(id => id !== orderId);
-    const back = (report?.cases || []).find(item => item.order_id === orderId);
-    if (back) {
-      back.stage = 'review';
-      back.reached = 2;
-      back.next = '核对已收到的原件，与订单对得上就结案';
-    }
-    if (report) report.case_counts = countCases(report.cases);
-    render(report);
     setStatus(`结案没有生效：${error.message}`, 'is-warn');
+  }
+}
+
+async function syncClose(orderId) {
+  await closeCase(orderId);
+}
+
+async function reopenCase(orderId) {
+  try {
+    const response = await fetch('/api/investigation/reopen', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...selectedScope(), order_id: orderId, actor: actor()}),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || '撤销没有生效');
+    closedOrders = closedOrders.filter(id => id !== orderId);
+    justClosed = null;
+    setStatus(`${shortId(orderId)} 已撤销结案，回到待办。`, 'is-done');
+    await run(false);
+    loadTriage();
+  } catch (error) {
+    setStatus(`撤销没有生效：${error.message}`, 'is-warn');
   }
 }
 
@@ -1255,7 +1505,7 @@ function renderAnswer(data) {
         : '凭证已齐，直接核验原件';
       const go = document.createElement('a');
       go.className = 'act-go';
-      go.href = '#supplement-entry';
+      go.href = '#evidence-entry';
       go.textContent = '去补 →';
       li.append(ref, money, what, go);
       ol.append(li);
@@ -1300,8 +1550,8 @@ function render(data) {
   byId('period').textContent = `${data.scope.start} — ${data.scope.end}`;
   scopeName = data.scope.sku_name || data.scope.sku || '全店';
   setHeadline(activePanel());
-  byId('stamp').textContent = '口径：晚到按自然日，商品与全店同窗口比较';
-  byId('tech').textContent = `口径版本 ${data.rule_version} · 数据指纹 ${data.snapshot_sha256.slice(0, 8)}`;
+  byId('stamp').textContent = '晚到按自然日算；这款和全店用同一段时间比，才公平。';
+  byId('tech').textContent = `口径版本 ${data.rule_version} · 数据指纹 ${data.snapshot_sha256.slice(0, 8)}（同一份输入永远算出同一结果，方便复核）`;
   const select = byId('order');
   const keep = data.supplement?.order_id || select.value;
   select.replaceChildren();
@@ -1483,6 +1733,12 @@ async function run(useAi, supplement = null, trackingConfirmation = null) {
         observed_at: record.observed_at, source: record.source, origin: record.origin});
     }
     render(result);
+    // 查单笔与发货与售后共用同一时间窗口：这边改了区间，待办跟着同一区间重算，
+    // 不再各算各的。角标仍是全店未结案晚到数（与活动页/飞书同数），不随区间缩小。
+    if (!reviewing) {
+      triageRange = {start: scope.start || '', end: scope.end || ''};
+      loadTriage();
+    }
     if (queryIntent === 'volume' && !reviewing) {
       byId('verdict').textContent = '下方展示所选日期内的订单数量。单量变化的原因还需要同期访客、成交和活动数据。';
       byId('monthly').closest('details').open = true;
@@ -1534,7 +1790,23 @@ function trackingInput() {
   return {...selectedScope(), order_id: byId('order').value, text: byId('tracking-text').value};
 }
 
-byId('tracking-text').oninput = clearTracking;
+// 从粘贴的原文里认出订单号：只要本批晚到订单的完整单号出现在文本里就自动选中，
+// 店主不用先手动选单。长单号优先，避免尾号误匹配。
+function detectOrderFromText(text) {
+  if (!text) return '';
+  const ids = [...byId('order').options].map(option => option.value).filter(Boolean);
+  return ids.filter(id => text.includes(id)).sort((a, b) => b.length - a.length)[0] || '';
+}
+
+byId('tracking-text').oninput = () => {
+  clearTracking();
+  const detected = detectOrderFromText(byId('tracking-text').value);
+  if (detected && byId('order').value !== detected) {
+    byId('order').value = detected;
+    byId('tracking-status').textContent = `已从原文认出订单 …${detected.slice(-4)}，点「提取首扫」核对时间。`;
+    buttons();
+  }
+};
 
 // 「这些数从哪来」：跳到对应视图并把那张卡片闪一下，一秒钟能自己核对。
 document.addEventListener('click', event => {
@@ -1575,6 +1847,8 @@ byId('tracking-refuse').onclick = () => {
 
 byId('tracking-extract').onclick = async () => {
   clearTracking();
+  const detected = detectOrderFromText(byId('tracking-text').value);
+  if (detected) byId('order').value = detected;
   const input = trackingInput();
   extracting = true;
   buttons();
@@ -1613,13 +1887,17 @@ function offerClose(orderId) {
   const item = (report?.cases || []).find(row => row.order_id === orderId);
   box.replaceChildren();
   if (!item || item.stage !== 'review') { box.hidden = true; return; }
+  const blocked = item.can_close === false;
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = '凭证齐了，核对原件后结案';
-  button.onclick = () => { closeCase(orderId); box.hidden = true; };
+  button.textContent = blocked ? '证据还不够，先补齐' : '凭证齐了，核对原件后结案';
+  button.disabled = blocked;
+  button.onclick = () => { if (!blocked) { closeCase(orderId); box.hidden = true; } };
   const note = document.createElement('p');
   note.className = 'note-line';
-  note.textContent = '结案后这一单不再进待办和明日推送；凭证记录仍可查。';
+  note.textContent = blocked
+    ? `还不能结案：${item.blocked || '证据不够'}（当前 ${item.evidence?.score ?? '—'} 分）。补完再核一次。`
+    : `证据 ${item.evidence?.score ?? '—'} 分 · ${item.evidence?.label || ''}。结案后这一单不再进待办和明日推送；凭证记录仍可查。`;
   box.append(button, note);
   box.hidden = false;
   const confirm = byId('tracking-confirm');
@@ -1706,6 +1984,7 @@ fetch('/api/investigation').then(response => {
 }).then(config => {
   sampleMeta = {name: config.sample_name, window: config.sample_window, products: config.products,
                 source_license: config.sample_license};
+  feishuWired = Boolean(config.feishu_configured);
   modelReady = config.model_ready;
   modelMode = config.model_mode || (modelReady ? 'live' : 'none');
   byId('tracking-example').hidden = modelMode !== 'demo';
@@ -1826,6 +2105,177 @@ async function postImport(body, headers) {
   byId('status').textContent = `导入完成：${result.orders} 笔订单，${result.start} 至 ${result.end}。模型只看到这些字段。`;
 }
 
+
+// ---- 设置与授权：模型、口径、店铺授权、插件、审计 ----
+
+let settingsCache = null;
+
+const PLUGIN_KIND = {profile: '口径', rule: '规则', source: '来源', action: '出口'};
+
+function settingMsg(id, text, tone) {
+  const box = byId(id);
+  if (!box) return;
+  box.textContent = text;
+  box.className = `setting-msg${tone ? ' ' + tone : ''}`;
+}
+
+function paintSettings(data) {
+  settingsCache = data;
+  const model = data.model || {};
+  const demo = model.mode === 'demo';
+  const state = byId('model-state');
+  state.replaceChildren();
+  const dot = document.createElement('span');
+  dot.className = `state-dot${model.configured ? ' on' : ''}`;
+  const words = demo
+    ? `演示模式：模型调用由本地替身接管，不联网。已保存的接口 ${model.host || '—'} · ${model.model || '—'} · 密钥 ${model.key_tail || '未设置'}（${model.key_from || '—'}）。要真跑，启动时去掉 --demo-model。`
+    : model.configured
+      ? `已配置：${model.host} · ${model.model} · 密钥 ${model.key_tail}（${model.key_from}）。页面不会回显完整密钥。`
+      : '还没有配置模型：接口地址、模型名、密钥三项都要有；不配也能用规则模式跑完整个核查。';
+  state.append(dot, document.createTextNode(words));
+
+  if (!byId('model-endpoint').value) byId('model-endpoint').value = model.endpoint || '';
+  if (!byId('model-name').value) byId('model-name').value = model.model || '';
+
+  const profile = data.profile || {};
+  const select = byId('profile');
+  select.replaceChildren();
+  for (const item of data.profiles || []) {
+    select.add(new Option(`${item.title}（${item.version}）`, item.id, false, item.id === profile.id));
+  }
+  byId('profile-note').textContent =
+    `当前：${profile.title || '—'} · 版本 ${profile.version || '—'}。${profile.note || ''}`;
+
+  const oauth = data.oauth || {};
+  const link = byId('oauth-link');
+  const oauthLine = byId('oauth-state');
+  if (oauth.connected) {
+    const mock = oauth.mode === 'mock';
+    oauthLine.textContent = `已连接 ${oauth.provider_name || oauth.provider} · 令牌尾号 …${oauth.token_tail || ''}` +
+      (mock ? ' · 模拟授权（链路真实，令牌不能访问真实店铺）' : '');
+    link.textContent = '重新授权 / 查看连接页';
+  } else {
+    oauthLine.textContent = '还没有连接店铺。连接后可以从店铺后台拉订单，不用手工导表。';
+    link.textContent = '去连接店铺';
+  }
+
+  const plugins = data.plugins || {};
+  const list = byId('plugin-list');
+  list.replaceChildren();
+  for (const item of plugins.items || []) {
+    const li = document.createElement('li');
+    const kind = document.createElement('b');
+    kind.textContent = PLUGIN_KIND[item.kind] || item.kind;
+    const title = document.createElement('span');
+    title.textContent = item.title;
+    const file = document.createElement('code');
+    file.textContent = item.file;
+    li.append(kind, title, file);
+    list.append(li);
+  }
+  byId('plugin-note').textContent =
+    `加载了 ${(plugins.items || []).length} 份声明式插件，读的是 plugins/ 下的 JSON；改完重启生效。`;
+  const rejected = byId('plugin-rejected');
+  if ((plugins.rejected || []).length) {
+    rejected.hidden = false;
+    rejected.textContent = `有 ${plugins.rejected.length} 份没读进来：` +
+      plugins.rejected.map(row => `${row.file}（${row.reason}）`).join('；');
+  } else {
+    rejected.hidden = true;
+  }
+
+  const auditList = byId('audit-list');
+  auditList.replaceChildren();
+  for (const row of data.audit || []) {
+    const li = document.createElement('li');
+    const time = document.createElement('span');
+    time.textContent = row.at || '';
+    const who = document.createElement('span');
+    who.textContent = row.actor || '';
+    const what = document.createElement('span');
+    const label = document.createElement('b');
+    label.textContent = row.action_label || row.action;
+    what.append(label, document.createTextNode(` · ${row.target || ''}`));
+    li.append(time, who, what);
+    auditList.append(li);
+  }
+  if (!(data.audit || []).length) {
+    const li = document.createElement('li');
+    li.textContent = '还没有写操作。结案或补凭证后这里会出现记录。';
+    auditList.append(li);
+  }
+}
+
+async function loadSettings() {
+  try {
+    const response = await fetch('/api/config');
+    const data = await response.json();
+    paintSettings(data);
+  } catch (error) {
+    settingMsg('model-msg', `读配置失败：${error.message}`, 'warn');
+  }
+}
+
+if (byId('actor').value === '') byId('actor').value = actor();
+byId('actor').onchange = event => {
+  const value = setActor(event.target.value);
+  settingMsg('actor-msg', value ? `已记住：${value}。之后的结案与补证都记这个名字。` : '已清空，写操作会记为「本机操作人」。',
+    value ? 'ok' : '');
+};
+
+byId('model-save').onclick = async () => {
+  const payload = {
+    endpoint: byId('model-endpoint').value.trim(),
+    model: byId('model-name').value.trim(),
+    key: byId('model-key').value.trim(),
+    actor: actor(),
+  };
+  try {
+    const response = await fetch('/api/config/model', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '保存失败');
+    byId('model-key').value = '';
+    settingMsg('model-msg', `已写入 ${data.model.file}（权限 600）。密钥只显示尾号：${data.model.key_tail}。`, 'ok');
+    loadSettings();
+  } catch (error) {
+    settingMsg('model-msg', `没有保存：${error.message}`, 'warn');
+  }
+};
+
+byId('model-test').onclick = async () => {
+  settingMsg('model-msg', '正在发一次最小请求…', '');
+  try {
+    const response = await fetch('/api/config/model/test', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({actor: actor()}),
+    });
+    const data = await response.json();
+    settingMsg('model-msg', data.message || (data.ok ? '连通正常。' : '连通失败。'), data.ok ? 'ok' : 'warn');
+  } catch (error) {
+    settingMsg('model-msg', `测试没有发出去：${error.message}`, 'warn');
+  }
+};
+
+byId('profile').onchange = async event => {
+  const id = event.target.value;
+  settingMsg('profile-msg', '正在切换口径…', '');
+  try {
+    const response = await fetch('/api/config/profile', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id, actor: actor()}),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '切换失败');
+    settingMsg('profile-msg', `已切到「${data.profile.title}」。活动页和结案线会按这份口径重算。`, 'ok');
+    if (activityLoaded) loadActivity();
+    loadSettings();
+  } catch (error) {
+    settingMsg('profile-msg', `没有切换：${error.message}`, 'warn');
+    loadSettings();
+  }
+};
+
 byId('file').onchange = async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -1836,6 +2286,7 @@ byId('file').onchange = async event => {
     await postImport(buffer, {
       'Content-Type': /\.(csv|tsv|txt|json)$/i.test(file.name) ? 'text/plain' : 'application/octet-stream',
       'X-File-Name': encodeURIComponent(file.name),
+      'X-Actor': encodeURIComponent(actor()),
     });
   } catch (error) {
     byId('status').textContent = `导入未通过：${error.message}`;
@@ -1866,7 +2317,7 @@ byId('sheet').onchange = async event => {
   try {
     await postImport(lastUpload.buffer, {
       'Content-Type': lastUpload.type, 'X-File-Name': encodeURIComponent(lastUpload.name),
-      'X-Sheet': encodeURIComponent(sheet),
+      'X-Sheet': encodeURIComponent(sheet), 'X-Actor': encodeURIComponent(actor()),
     });
     byId('status').textContent = `已切到工作表「${sheet}」。`;
   } catch (error) {
@@ -1931,6 +2382,19 @@ byId('activity-asks').addEventListener('click', event => {
   loadActivity(chip.dataset.q);
 });
 
+for (const btn of document.querySelectorAll('.nav-group')) {
+  btn.addEventListener('click', () => {
+    const mine = byId(btn.getAttribute('aria-controls'));
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    for (const other of document.querySelectorAll('.nav-group')) {
+      const panel = byId(other.getAttribute('aria-controls'));
+      const on = other === btn && !open;
+      other.setAttribute('aria-expanded', String(on));
+      panel.hidden = !on;
+    }
+  });
+}
+
 for (const box of [byId('activity-question'), byId('question')]) {
   if (!box) continue;
   for (const evt of ['click', 'keydown', 'input']) {
@@ -1943,3 +2407,117 @@ byId('activity-ask').addEventListener('click', () => loadActivity());byId('activ
     loadActivity();
   }
 });
+
+// ---- 活动定稿闭环：执行单 / 模拟写预览 / 推飞书 / 导出 PDF（只读，不真写平台）----
+let decisionPayload = null;
+
+function activityRequest(extra) {
+  return { ...ACTIVITY, question: byId('activity-question').value, manual: [],
+           consent: Boolean(byId('activity-consent') && byId('activity-consent').checked),
+           source: sourceId, ...(extra || {}) };
+}
+
+function renderDecision(data) {
+  decisionPayload = data;
+  const sheet = data.sheet || {};
+  byId('activity-decision-head').textContent = `${sheet.sku || ''} · ${sheet.headline || ''}`;
+  const table = byId('activity-sheet');
+  head(table, ['要改的项', '改成', '说明']);
+  rows(table, sheet.rows || [], (tr, item) => {
+    cell(tr, item.label);
+    cell(tr, item.value);
+    cell(tr, item.note || '', 'sub');
+  });
+  const write = data.write_preview || {};
+  byId('activity-write-disclaimer').textContent = write.disclaimer || '模拟演示 · 未真实写入。';
+  const wtable = byId('activity-write');
+  head(wtable, ['平台字段', '当前', '目标']);
+  rows(wtable, write.rows || [], (tr, item) => {
+    cell(tr, item.label);
+    cell(tr, item.before);
+    cell(tr, item.after);
+  });
+  byId('activity-decision').hidden = false;
+}
+
+byId('activity-finalize').onclick = async () => {
+  const button = byId('activity-finalize');
+  const status = byId('activity-decision-status');
+  button.disabled = true;
+  status.textContent = '正在按这一版生成执行单…';
+  try {
+    const res = await fetch('/api/investigation/activity/decision', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(activityRequest()),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || '生成失败');
+    renderDecision(data);
+    status.textContent = data.configured
+      ? '执行单已生成，可推飞书或导出 PDF。'
+      : '执行单已生成。这台机器未配飞书群地址，推送只生成预览；也可导出 PDF。';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+byId('activity-push').onclick = async () => {
+  const button = byId('activity-push');
+  const status = byId('activity-decision-status');
+  button.disabled = true;
+  status.textContent = '正在推送飞书…';
+  try {
+    const res = await fetch('/api/investigation/activity/decision', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(activityRequest({ send: true })),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || '推送失败');
+    renderDecision(data);
+    status.textContent = data.sent
+      ? '已推送到飞书群（活动执行单）。'
+      : '没有真正发送：未配置飞书群地址。下面是会推送的内容。';
+    if (!data.sent) {
+      const box = document.createElement('pre');
+      box.className = 'feishu-preview';
+      box.textContent = data.preview;
+      status.append(box);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+byId('activity-export').onclick = () => {
+  if (!decisionPayload) return;
+  const sheet = decisionPayload.sheet || {};
+  const write = decisionPayload.write_preview || {};
+  const rowsHtml = (sheet.rows || []).map(r =>
+    `<tr><td>${esc(r.label)}</td><td><b>${esc(r.value)}</b></td><td>${esc(r.note || '')}</td></tr>`).join('');
+  const writeHtml = (write.rows || []).map(r =>
+    `<tr><td>${esc(r.label)}</td><td>${esc(r.before)}</td><td>${esc(r.after)}</td></tr>`).join('');
+  const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<title>活动执行单 · ${esc(sheet.sku || '')}</title>
+<style>body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2129;margin:32px;line-height:1.6}
+h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:22px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #e5e6eb;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#f7f8fa;color:#86909c;font-weight:500}
+.note{color:#86909c;font-size:12px;margin-top:20px;border-top:1px dashed #e5e6eb;padding-top:10px}
+.badge{display:inline-block;background:#fff7e8;color:#ff7d00;border:1px solid #ffe4ba;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:6px}</style></head>
+<body><h1>活动决策执行单 · ${esc(sheet.sku || '')}</h1><p>${esc(sheet.headline || '')}</p>
+<h2>照着填</h2><table><thead><tr><th>要改的项</th><th>改成</th><th>说明</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+<h2><span class="badge">模拟演示 · 未真实写入</span>若接了真店会改哪几项</h2>
+<table><thead><tr><th>平台字段</th><th>当前</th><th>目标</th></tr></thead><tbody>${writeHtml}</tbody></table>
+<p class="note">由盯单按已算出的数整理 · 只读建议，未向任何平台真实写入；上架 / 折扣 / 直播时长请店主本人在平台落地。导出方式：在打印对话框选择「另存为 PDF」。</p>
+<script>window.onload=function(){window.print()}<\/script></body></html>`;
+  const win = window.open('', '_blank');
+  if (!win) { byId('activity-decision-status').textContent = '浏览器拦截了弹出窗口，请允许后重试。'; return; }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+};

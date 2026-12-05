@@ -25,10 +25,15 @@ from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
 from .activity_threshold import evaluate as evaluate_activity, scenario
 from .action_plan import build as build_action_plan
+from . import activity_decision
 from .activity_intent import (answer, apply as apply_intent, describe as describe_intent,
                               missing_inputs, parse as parse_activity, parse_with_model, sku_ranking)
 from .case_state import load as load_case_state, merge as merge_case_state, save as save_case_state
 from . import trace_log
+from . import plugins as store_plugins
+from . import audit as store_audit
+from . import evidence_score
+from . import model_settings
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "frontend/dist/index.html"
 WORKSPACE = ARTIFACT.parents[1] / "src"
@@ -54,6 +59,8 @@ class DemoServer(ThreadingHTTPServer):
         self.imported_state = {"closed": [], "receipts": []}
         self.workspace = Workspace(workspace_path or ARTIFACT.parents[2] / ".true-margin/workspace.sqlite3")
         self.scenarios = {} if investigation_only else load_scenarios()
+        # 插件只在启动时读一遍；改 JSON 后重启即生效，口径 id 每次请求再判。
+        self.plugins = store_plugins.load()
         self.offline_html = html.encode("utf-8")
         live_html = html.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-runtime="python">', 1)
         self.live_html = live_html.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1).encode("utf-8")
@@ -100,6 +107,183 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.server.imported_state = state
         else:
             save_case_state(state)
+
+    def _profile(self):
+        """当前生效的店铺口径。改 plugins/profiles/*.json 或页面切换都走这里。"""
+        return store_plugins.profile(self.server.plugins, store_plugins.active_id())
+
+    def _with_evidence(self, report, store, state):
+        """给每一单算证据强度：齐、源、窗、一致。分数只决定能不能结案/申诉。"""
+        profile = self._profile()
+        config = store_plugins.evidence_config(self.server.plugins, profile)
+        receipts = {}
+        for item in state.get("receipts", []):
+            receipts.setdefault(item.get("order_id"), []).append(item)
+        orders = {row["order_id"]: row for row in report.get("late_orders") or []}
+        items_by_ref = {entry["ref"]: entry.get("items") or []
+                        for entry in report.get("order_evidence") or []}
+        for case in report.get("cases") or []:
+            order = orders.get(case.get("order_id"))
+            if order is None:
+                continue
+            evidence = evidence_score.score(order, items_by_ref.get(case["ref"]) or [],
+                                            receipts.get(case["order_id"], []), config)
+            case["evidence"] = evidence
+            if case["stage"] == "closed":
+                case["can_close"] = False
+                case["blocked"] = "这一单已经结案"
+            elif case["stage"] == "collect":
+                case["can_close"] = False
+                case["blocked"] = "凭证还没齐，先补再核"
+            elif evidence["band"] == "insufficient":
+                case["can_close"] = False
+                case["blocked"] = evidence["gap"]
+            else:
+                case["can_close"] = True
+                case["blocked"] = ""
+        report["evidence_rules"] = {"close_at": config["close_at"], "claim_at": config["claim_at"],
+                                    "weights": config["weights"]}
+        return report
+
+    def _activity_compute(self, request, store, state):
+        """活动页与「生成执行单」共用同一套计算，保证两处数字同源。
+
+        返回完整结果（含 answer / plan / process），或反问 / 不支持时的 common 字典。
+        process 是本轮真实走过的四步，供前端做分步动效；每一步的数都来自下面的计算。
+        """
+        question = str(request.get("question") or "")[:300]
+        names = {row["sku_id"]: row.get("name", row["sku_id"]) for row in store["products"]}
+        picked = request.get("sku") or default_sku(store)
+        if picked and picked not in names:
+            raise InputError("所选商品不在当前数据里。")
+        controls = {key: request.get(key) for key in
+                    ("minutes_after", "discount_after", "packers") if request.get(key) is not None}
+        profile = self._profile()
+        # 口径包里的产能/费率直接进计算：换一份 profile，结论会真的变，不是只换个名字。
+        base = scenario(store, dict(controls, sku=picked,
+                                    **store_plugins.activity_overrides(profile)))
+        rule_intent = parse_activity(question, base, store)
+        intent = rule_intent
+        planner = None
+        by_model = None
+        if not self.server.demo_model and not intent["ask"] and model_config() is not None \
+                and request.get("consent") is True:
+            config = model_config()
+            planner = lambda messages: call_model(config, messages, investigation_mode=True)
+            by_model = parse_with_model(planner, question, base, store)
+            if by_model and by_model["applied"]:
+                intent = by_model
+        manual_focus = {"minutes_after": "duration", "discount_after": "discount",
+                        "packers": "capacity", "sku": "sku"}
+        manual = [key for key in (request.get("manual") or []) if key in manual_focus]
+        for key in manual:
+            value = picked if key == "sku" else controls.get(key)
+            if value is None:
+                continue
+            intent["applied"][key] = value
+            if key not in intent["touched"]:
+                intent["touched"].append(key)
+            if intent.get("ask") and intent["ask"]["field"] == manual_focus[key]:
+                intent["ask"] = None
+            if intent.get("unsupported"):
+                intent["unsupported"] = None
+        if manual and not intent.get("ask"):
+            intent["focus"] = manual_focus[manual[0]] if len(manual) == 1 else "all"
+        params = apply_intent(base, intent)
+        currency = store.get("currency") or "USD"
+        from_question = list(dict.fromkeys(key for key in intent["touched"] + intent.get("mentioned", [])
+                                        if key not in manual))
+        # 「已有几笔要跟」与全店待办、飞书推送是同一个数：
+        # 同一份订单、同一份结案记录，都走 triage 的晚到判定。
+        overview = triage(store, state["closed"])["summary"]
+        common = {"currency": currency, "source": intent["mode"], "manual": manual,
+                  "params": {key: params.get(key) for key in
+                             ("sku", "name", "minutes_before", "minutes_after",
+                              "discount_before", "discount_after", "packers", "units_per_order")},
+                  "understood": describe_intent(params, from_question, currency),
+                  "focus": intent["focus"], "note": intent["note"],
+                  "model_mode": "demo" if self.server.demo_model else
+                                ("live" if planner else "none"),
+                  "profile": {"id": profile["id"], "title": profile["title"],
+                              "version": profile["version"]} if profile else None,
+                  "orders_total": overview["orders"],
+                  "late_total": overview["late"],
+                  "assumptions": missing_inputs(store, params["sku"])}
+        if intent["ask"] or intent["unsupported"]:
+            return dict(common, ask=intent["ask"], unsupported=intent["unsupported"])
+        result = evaluate_activity(params)
+        ranking = sku_ranking(store, params) if intent["focus"] == "sku" else None
+        result["answer"] = answer(result, params, intent, ranking, currency)
+        result.update(common)
+        result["ranking"] = result["answer"].get("ranking")
+        if by_model is not None:
+            rule_params = apply_intent(base, rule_intent)
+            rule_result = evaluate_activity(rule_params)
+            rule_answer = answer(rule_result, rule_params, rule_intent, None, currency)
+            result["compare"] = {
+                "rule": {"applied": dict(rule_intent.get("applied") or {}),
+                         "verdict": rule_answer.get("verdict"), "tone": rule_answer.get("tone")},
+                "model": {"applied": dict(by_model.get("applied") or {}),
+                          "verdict": result["answer"].get("verdict"),
+                          "tone": result["answer"].get("tone")}}
+        plan = build_action_plan(result, params, store, store.get("history_end"))
+        if plan:
+            result["plan"] = plan
+        result["process"] = self._activity_process(result, params, plan)
+        trace_log.add("rule", "activity_threshold",
+                      {"sku": params.get("name") or params.get("sku"),
+                       "minutes_after": params.get("minutes_after"),
+                       "discount_after": params.get("discount_after"),
+                       "packers": params.get("packers")},
+                      {"verdict": (result.get("answer") or {}).get("verdict"),
+                       "threshold_per_hour": result.get("threshold_per_hour"),
+                       "capacity": result.get("capacity"),
+                       "demand": result.get("total_demand")})
+        return result
+
+    @staticmethod
+    def _activity_process(result, params, plan):
+        """本轮真实走过的四步，供前端逐步浮现；不伪造任何未发生的计算。"""
+        threshold = result.get("threshold_per_hour")
+        capacity = result.get("capacity")
+        packers = params.get("packers") or 1
+        name = params.get("name") or params.get("sku") or "这款"
+        hours = f"{float(params.get('minutes_after') or 0) / 60:g}"
+        discount = f"{round(float(params.get('discount_after') or 0) * 100)}%"
+        understand = f"{name} · 播 {hours} 小时 · 折扣 {discount}"
+        threshold_detail = (f"每小时做到 {threshold} 单才回本" if threshold is not None
+                            else "折后每件已是负贡献，先动价格")
+        capacity_detail = (f"{packers} 人打包，接得住 {capacity:.0f} 单"
+                           if capacity is not None else "按打包位核算产能")
+        plan_detail = (plan or {}).get("headline") or "给出今晚的做法"
+        return [
+            {"key": "understand", "label": "听懂问句", "detail": understand},
+            {"key": "threshold", "label": "算门槛", "detail": threshold_detail},
+            {"key": "capacity", "label": "验产能", "detail": capacity_detail},
+            {"key": "plan", "label": "出计划", "detail": plan_detail},
+        ]
+
+    def _settings(self, route):
+        """页面「设置与授权」要的全部状态：模型、飞书、店铺授权、口径、插件、审计。"""
+        profile = self._profile()
+        bundle = self.server.plugins
+        if route == "/api/plugins":
+            return store_plugins.summary(bundle)
+        if route == "/api/audit":
+            return {"items": store_audit.recent(20), "file": str(store_audit.PATH)}
+        webhook = os.environ.get(WEBHOOK_ENV, "")
+        return {
+            "model": model_settings.state(demo=self.server.demo_model),
+            "feishu": {"configured": bool(webhook), "env": WEBHOOK_ENV,
+                       "tail": f"…{webhook[-6:]}" if webhook else ""},
+            "oauth": store_oauth.status(),
+            "profile": {"id": profile["id"], "title": profile["title"],
+                        "version": profile["version"], "note": profile["note"]} if profile else None,
+            "profiles": [{"id": item["id"], "title": item["title"], "version": item["version"]}
+                         for item in store_plugins.of_kind(bundle, "profile")],
+            "plugins": store_plugins.summary(bundle),
+            "audit": store_audit.recent(8),
+        }
 
     def _oauth(self, route):
         query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -159,7 +343,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_header("Location", "/investigation")
             self.end_headers()
         elif self.server.investigation_only and route not in ("/investigation", "/investigation.js", "/api/investigation",
-                                                              "/api/investigation/triage", "/api/investigation/template", "/api/trace"):
+                                                              "/api/investigation/triage", "/api/investigation/template",
+                                                              "/api/trace", "/api/config", "/api/plugins", "/api/audit"):
             self._error(404, "预提交运行包仅提供履约调查。")
         elif route in ("/", "/offline"):
             html = self.server.live_html if route == "/" else self.server.offline_html
@@ -185,19 +370,23 @@ class DemoHandler(BaseHTTPRequestHandler):
                        | {"sample_name": store["name"], "sample_window": [store["history_start"], store["history_end"]],
                           "sample_license": store.get("source_license", ""),
                           "imported": describe(self.server.imported) if self.server.imported else None,
+                          "feishu_configured": bool(os.environ.get(WEBHOOK_ENV)),
                           "model_ready": bool(model_config()) or self.server.demo_model,
                           "model_mode": "demo" if self.server.demo_model else
                                         ("live" if model_config() else "none")})
         elif route == "/api/trace":
             self._json(200, {"trace": trace_log.all()})
             return
+        elif route in ("/api/config", "/api/plugins", "/api/audit"):
+            self._json(200, self._settings(route))
         elif route == "/api/investigation/triage":
             try:
                 _, store, state = self._source(query=query)
+                self._json(200, triage(store, state["closed"], state.get("receipts") or (),
+                                       query.get("start"), query.get("end")))
             except InputError as error:
                 self._error(400, str(error))
-                return
-            self._json(200, triage(store, state["closed"]))
+            return
         elif route == "/api/investigation/template":
             self._send(200, TEMPLATE.encode("utf-8"), "text/csv; charset=utf-8")
         elif route == '/api/readiness/connection':
@@ -215,7 +404,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/tracking",
                         "/api/investigation/clarify", "/api/investigation/feishu",
-                        "/api/investigation/activity")
+                        "/api/investigation/feishu-message",
+                        "/api/investigation/activity", "/api/investigation/activity/decision",
+                        "/api/investigation/reopen",
+                        "/api/config/model", "/api/config/model/test", "/api/config/profile")
         if self.server.investigation_only and self.path not in investigation_paths:
             self._error(404, "预提交运行包仅提供履约调查。")
             return
@@ -238,12 +430,77 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/investigation/import" and binary:
                 filename = urllib.parse.unquote(self.headers.get("X-File-Name") or "")
                 sheet = urllib.parse.unquote(self.headers.get("X-Sheet") or "")
-                store = read_upload(payload, filename, sheet)
+                store = read_upload(payload, filename, sheet,
+                                    aliases=store_plugins.column_aliases(self.server.plugins))
                 self.server.imported = store
                 self.server.imported_state = {"closed": [], "receipts": []}
+                store_audit.record("import", urllib.parse.unquote(self.headers.get("X-Actor") or ""), filename or "上传文件",
+                                   {"orders": len(store["orders"])}, source="imported")
                 self._json(200, describe(store))
                 return
             request = json.loads(payload)
+            if self.path == "/api/config/model":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                saved = model_settings.save(request.get("endpoint"), request.get("model"), request.get("key"))
+                store_audit.record("config", request.get("actor"), saved.get("host") or "模型接口",
+                                   {"model": saved.get("model"), "endpoint": saved.get("host")})
+                self._json(200, {"saved": True, "model": saved})
+                return
+            if self.path == "/api/config/model/test":
+                self._json(200, model_settings.probe(demo=self.server.demo_model))
+                return
+            if self.path == "/api/config/profile":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                wanted = str(request.get("id") or "").strip()
+                known = {item["id"] for item in store_plugins.of_kind(self.server.plugins, "profile")}
+                if wanted not in known:
+                    raise InputError(f"没有这份口径：{wanted or '（空）'}。现有：{'、'.join(sorted(known))}。")
+                store_plugins.set_active(wanted)
+                picked = store_plugins.profile(self.server.plugins, wanted)
+                store_audit.record("profile", request.get("actor"), picked["title"], {"id": wanted})
+                self._json(200, {"profile": {"id": picked["id"], "title": picked["title"],
+                                             "version": picked["version"]}})
+                return
+            if self.path == "/api/investigation/reopen":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                source, _store, saved = self._source(request)
+                order_id = str(request.get("order_id") or "").strip()
+                if order_id not in saved.get("closed", []):
+                    raise InputError("这一单不在已结案里，不用撤销。")
+                after = {"closed": [item for item in saved["closed"] if item != order_id],
+                         "receipts": saved["receipts"]}
+                self._save_state(source, after)
+                store_audit.record("reopen", request.get("actor"), order_id, source=source)
+                self._json(200, {"reopened": order_id, "closed_total": len(after["closed"])})
+                return
+            if self.path == "/api/investigation/feishu-message":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                text = str(request.get("text") or "").strip()
+                if not 0 < len(text) <= 1200:
+                    raise InputError("消息要 1–1200 字。")
+                webhook = os.environ.get(WEBHOOK_ENV)
+                if request.get("send") is not True:
+                    self._json(200, {"sent": False, "configured": bool(webhook)})
+                    return
+                if not webhook:
+                    self._json(200, {"sent": False, "configured": False,
+                                     "reason": "还没配置飞书群机器人：先复制这条消息发到群里。"})
+                    return
+                card = {"config": {"wide_screen_mode": True},
+                        "header": {"template": "orange",
+                                   "title": {"tag": "plain_text", "content": request.get("title")
+                                             or "盯单 · 待补凭证"}},
+                        "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": text}},
+                                     {"tag": "note", "elements": [{
+                                         "tag": "plain_text",
+                                         "content": "由店主在盯单里确认后发送；凭证原件仍需人工核验。"}]}]}
+                send(card, webhook)
+                self._json(200, {"sent": True, "configured": True})
+                return
             if self.path == "/api/investigation/feishu":
                 if not isinstance(request, dict):
                     raise InputError("请求需要 JSON 对象。")
@@ -289,97 +546,41 @@ class DemoHandler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict):
                     raise InputError("请求需要 JSON 对象。")
                 _, store, state = self._source(request)
-                question = str(request.get("question") or "")[:300]
-                names = {row["sku_id"]: row.get("name", row["sku_id"]) for row in store["products"]}
-                picked = request.get("sku") or default_sku(store)
-                if picked and picked not in names:
-                    raise InputError("所选商品不在当前数据里。")
-                controls = {key: request.get(key) for key in
-                            ("minutes_after", "discount_after", "packers") if request.get(key) is not None}
-                base = scenario(store, dict(controls, sku=picked))
-                rule_intent = parse_activity(question, base, store)
-                intent = rule_intent
-                planner = None
-                by_model = None
-                if not self.server.demo_model and not intent["ask"] and model_config() is not None \
-                        and request.get("consent") is True:
-                    config = model_config()
-                    planner = lambda messages: call_model(config, messages, investigation_mode=True)
-                    by_model = parse_with_model(planner, question, base, store)
-                    if by_model and by_model["applied"]:
-                        intent = by_model
-                manual_focus = {"minutes_after": "duration", "discount_after": "discount",
-                                "packers": "capacity", "sku": "sku"}
-                manual = [key for key in (request.get("manual") or []) if key in manual_focus]
-                for key in manual:
-                    value = picked if key == "sku" else controls.get(key)
-                    if value is None:
-                        continue
-                    intent["applied"][key] = value
-                    if key not in intent["touched"]:
-                        intent["touched"].append(key)
-                    if intent.get("ask") and intent["ask"]["field"] == manual_focus[key]:
-                        intent["ask"] = None
-                    if intent.get("unsupported"):
-                        intent["unsupported"] = None
-                if manual and not intent.get("ask"):
-                    intent["focus"] = manual_focus[manual[0]] if len(manual) == 1 else "all"
-                params = apply_intent(base, intent)
-                currency = store.get("currency") or "USD"
-                from_question = list(dict.fromkeys(key for key in intent["touched"] + intent.get("mentioned", [])
-                                                if key not in manual))
-                # 「已有几笔要跟」与全店待办、飞书推送是同一个数：
-                # 同一份订单、同一份结案记录，都走 triage 的晚到判定。
-                overview = triage(store, state["closed"])["summary"]
-                common = {"currency": currency, "source": intent["mode"], "manual": manual,
-                          "params": {key: params.get(key) for key in
-                                     ("sku", "name", "minutes_before", "minutes_after",
-                                      "discount_before", "discount_after", "packers", "units_per_order")},
-                          "understood": describe_intent(params, from_question, currency),
-                          "focus": intent["focus"], "note": intent["note"],
-                          "model_mode": "demo" if self.server.demo_model else
-                                        ("live" if planner else "none"),
-                          "orders_total": overview["orders"],
-                          "late_total": overview["late"],
-                          "assumptions": missing_inputs(store, params["sku"])}
-                if intent["ask"] or intent["unsupported"]:
-                    self._json(200, dict(common, ask=intent["ask"], unsupported=intent["unsupported"]))
-                    return
-                result = evaluate_activity(params)
-                ranking = sku_ranking(store, params) if intent["focus"] == "sku" else None
-                result["answer"] = answer(result, params, intent, ranking, currency)
-                result.update(common)
-                result["ranking"] = result["answer"].get("ranking")
-                if by_model is not None:
-                    rule_params = apply_intent(base, rule_intent)
-                    rule_result = evaluate_activity(rule_params)
-                    rule_answer = answer(rule_result, rule_params, rule_intent, None, currency)
-                    result["compare"] = {
-                        "rule": {"applied": dict(rule_intent.get("applied") or {}),
-                                 "verdict": rule_answer.get("verdict"), "tone": rule_answer.get("tone")},
-                        "model": {"applied": dict(by_model.get("applied") or {}),
-                                  "verdict": result["answer"].get("verdict"),
-                                  "tone": result["answer"].get("tone")}}
-                plan = build_action_plan(result, params, store, store.get("history_end"))
-                if plan:
-                    result["plan"] = plan
-                trace_log.add("rule", "activity_threshold",
-                              {"sku": params.get("name") or params.get("sku"),
-                               "minutes_after": params.get("minutes_after"),
-                               "discount_after": params.get("discount_after"),
-                               "packers": params.get("packers")},
-                              {"verdict": (result.get("answer") or {}).get("verdict"),
-                               "threshold_per_hour": result.get("threshold_per_hour"),
-                               "capacity": result.get("capacity"),
-                               "demand": result.get("total_demand")})
-                self._json(200, result)
+                self._json(200, self._activity_compute(request, store, state))
+                return
+            if self.path == "/api/investigation/activity/decision":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                _, store, state = self._source(request)
+                result = self._activity_compute(request, store, state)
+                if result.get("ask") or result.get("unsupported"):
+                    raise InputError("先把问题补全、得出一个确定结论，再生成执行单。")
+                params = result.get("params") or {}
+                plan = result.get("plan")
+                sample = store.get("name") or "演示样本"
+                sheet = activity_decision.execution_sheet(result, params, plan)
+                write_preview = activity_decision.write_preview(result, params, plan)
+                card = activity_decision.build_card(result, params, plan, sample)
+                webhook = os.environ.get(WEBHOOK_ENV)
+                payload = {"sheet": sheet, "write_preview": write_preview,
+                           "preview": preview(card), "configured": bool(webhook), "sent": False}
+                if request.get("send") is True:
+                    if not webhook:
+                        payload["reason"] = f"尚未配置 {WEBHOOK_ENV}，只生成了预览。"
+                    else:
+                        send(card, webhook)
+                        payload["sent"] = True
+                self._json(200, payload)
                 return
             if self.path == "/api/investigation/import":
                 if not isinstance(request, dict) or not isinstance(request.get("csv"), str):
                     raise InputError("导入需要订单表内容：可以是 CSV 文本，也可以直接上传 CSV / Excel 文件。")
-                store = build_store(request["csv"])
+                store = build_store(request["csv"],
+                                    aliases=store_plugins.column_aliases(self.server.plugins))
                 self.server.imported = store
                 self.server.imported_state = {"closed": [], "receipts": []}
+                store_audit.record("import", request.get("actor"), "粘贴的 CSV",
+                                   {"orders": len(store["orders"])}, source="imported")
                 self._json(200, describe(store))
                 return
             if self.path in ("/api/investigation", "/api/investigation/tracking"):
@@ -388,6 +589,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 source, store, saved = self._source(request)
                 tracking = request if self.path.endswith("/tracking") else request.get("tracking_confirmation")
                 excerpt = None
+                extra_receipts = []
                 if tracking is not None:
                     if not isinstance(tracking, dict):
                         raise InputError("补证确认格式有误。")
@@ -418,6 +620,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "observed_at": excerpt["observed_at"], "source": "粘贴的承运商轨迹",
                         "origin": "demo" if self.server.demo_model else "operator_provided",
                     }
+                    # 补进来的这条凭证要真的落到状态里，否则刷新就没了，证据分也只能算半截。
+                    extra_receipts = [request["supplement"]]
                 planner = None
                 if request.get("use_ai") is True:
                     if self.server.demo_model:
@@ -428,16 +632,25 @@ class DemoHandler(BaseHTTPRequestHandler):
                             raise InputError("开启 AI 调查前，请配置模型并同意发送本轮必要的历史样本字段。")
                         planner = lambda messages: call_tool_model(config, messages, TOOLS)
                 before = saved
-                state = merge_case_state(before, request.get("receipts"), request.get("closed_orders"))
+                state = merge_case_state(before, [*(request.get("receipts") or []), *extra_receipts],
+                                         request.get("closed_orders"))
                 request["receipts"] = state["receipts"]
                 request["closed_orders"] = state["closed"]
                 report = investigate_store(store, request, planner)
+                report = self._with_evidence(report, store, state)
                 if excerpt:
                     report["supplement"]["original_excerpt"] = excerpt["quote"]
                 # 结案按数据源各记各的：演示店落盘（刷新、重启、定时推送都认），
                 # 导入店记在内存（与导入数据同生命周期），互不污染。
                 if state != before:
                     self._save_state(source, state)
+                    actor = str(request.get("actor") or "")[:40]
+                    delta = store_audit.diff(before, state)
+                    for order_id in delta["closed_added"]:
+                        store_audit.record("close", actor, order_id, source=source)
+                    for item in delta["receipts_added"]:
+                        store_audit.record("supplement", actor, item.get("order_id"),
+                                           {"kind": item.get("kind")}, source=source)
             elif self.path == '/api/readiness/evaluate':
                 report = evaluate_readiness(request)
             elif self.path == '/api/readiness/sync':
