@@ -86,12 +86,16 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .ask-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
+.ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
+.ask-row textarea.preset:hover,.ask-row input.preset:hover{border-color:var(--blue);background:#fff}
 .consent{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;margin-top:10px}
 .consent[hidden]{display:none}
 .ask-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}
 button{font:inherit;font-size:13px;padding:7px 16px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
 button:not(:disabled):hover{border-color:var(--blue);background:var(--blue-soft);color:var(--blue-deep)}
-#ask,form.supplement button[type=submit]{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:550}
+#ask,form.supplement button[type=submit],button.primary{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:550}
+button.primary:not(:disabled):hover{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+button.primary:disabled{background:#f2f3f5;border-color:var(--line);color:#a9aeb8}
 #ask{padding:9px 22px;font-size:14px;border-radius:8px}
 #ask:not(:disabled):hover,form.supplement button[type=submit]:not(:disabled):hover{border-color:var(--blue-deep);background:var(--blue-deep);color:#fff}
 button:disabled,#ask:disabled,form.supplement button[type=submit]:disabled{border-color:var(--line);background:#f2f3f5;color:#a9aeb8;cursor:default}
@@ -337,6 +341,10 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 #tracking-confirm{margin-top:12px;padding:7px 18px;border:1px solid var(--blue);background:var(--blue);color:#fff}
 #tracking-confirm:not(:disabled):hover{background:var(--blue-deep);border-color:var(--blue-deep)}
 #tracking-confirm:disabled{border-color:var(--line);background:#fff;color:var(--faint)}
+#close-here{margin-top:12px}
+#close-here button{padding:8px 18px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;font-size:12.5px;cursor:pointer}
+#close-here button:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+#close-here .note-line{margin:8px 0 0;font-size:11.5px;color:var(--faint)}
 .manual{margin-top:0}
 .supplement{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 16px;align-items:end;margin:8px 0 0}
 form.supplement label{display:block;font-size:11px;color:var(--faint);letter-spacing:.05em}
@@ -468,7 +476,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 @media(max-width:620px){.follow{grid-template-columns:1fr}.tri{grid-template-columns:1fr}.tri>div{border-left:0;border-top:1px solid var(--line)}.tri>div:first-child{border-top:0}}
 #evidence tr.more{display:none}#evidence.expanded tr.more{display:table-row}
 #cases .case{display:none}#cases.expanded .case{display:block}
-#cases.expanded .case.more{display:none}#cases.expanded .case.more.on{display:block}
+#cases.expanded .case.more{display:block}
 .more-toggle{display:block;margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:12.5px;cursor:pointer}
 .more-toggle:hover{border-color:#c9c9cf;color:var(--ink)}
 @media (max-width:720px){
@@ -547,7 +555,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h3>问盯单</h3>
       <p class="step-hint">第二步 · 用一句话说你的问题，盯单会确认范围后再查。</p>
       <div class="ask-row">
-        <input id="question" maxlength="300" value="晚到订单下一步该找谁核对什么？" aria-label="你的问题">
+        <input id="question" class="preset" maxlength="300" value="晚到订单下一步该找谁核对什么？" aria-label="你的问题">
         <button id="ask" type="button">发送问题</button>
       </div>
       <div class="asks" id="asks" aria-label="可以这样问">
@@ -571,7 +579,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h2>活动决策</h2>
       <p class="step-hint">说一句打算，盯单算门槛，再看产能接不接得住。</p>
       <div class="ask-row">
-        <textarea id="activity-question" rows="2" maxlength="300"
+        <textarea id="activity-question" class="preset" rows="2" maxlength="300"
                   aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
         <button id="activity-ask" type="button">算一下</button>
       </div>
@@ -709,11 +717,12 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <div class="track-actions">
           <button id="tracking-extract" type="button">提取首扫</button>
           <button id="tracking-refuse" type="button" hidden>试一条不合格的</button>
-          <button id="tracking-example" type="button" hidden>填入演示轨迹</button>
+          <button id="tracking-example" class="link" type="button" hidden>填入演示轨迹</button>
         </div>
         <p id="tracking-status" role="status"></p>
         <div id="tracking-quote"></div>
-        <button id="tracking-confirm" type="button" disabled>确认并记入该单</button>
+        <button id="tracking-confirm" class="primary" type="button" disabled>确认并记入该单</button>
+        <div id="close-here" hidden></div>
       </div>
     </div>
     <details class="quiet manual">

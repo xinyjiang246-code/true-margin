@@ -28,6 +28,7 @@ from .action_plan import build as build_action_plan
 from .activity_intent import (answer, apply as apply_intent, describe as describe_intent,
                               missing_inputs, parse as parse_activity, parse_with_model, sku_ranking)
 from .case_state import load as load_case_state, merge as merge_case_state, save as save_case_state
+from . import trace_log
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "frontend/dist/index.html"
 WORKSPACE = ARTIFACT.parents[1] / "src"
@@ -158,7 +159,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_header("Location", "/investigation")
             self.end_headers()
         elif self.server.investigation_only and route not in ("/investigation", "/investigation.js", "/api/investigation",
-                                                              "/api/investigation/triage", "/api/investigation/template"):
+                                                              "/api/investigation/triage", "/api/investigation/template", "/api/trace"):
             self._error(404, "预提交运行包仅提供履约调查。")
         elif route in ("/", "/offline"):
             html = self.server.live_html if route == "/" else self.server.offline_html
@@ -187,6 +188,9 @@ class DemoHandler(BaseHTTPRequestHandler):
                           "model_ready": bool(model_config()) or self.server.demo_model,
                           "model_mode": "demo" if self.server.demo_model else
                                         ("live" if model_config() else "none")})
+        elif route == "/api/trace":
+            self._json(200, {"trace": trace_log.all()})
+            return
         elif route == "/api/investigation/triage":
             try:
                 _, store, state = self._source(query=query)
@@ -359,6 +363,15 @@ class DemoHandler(BaseHTTPRequestHandler):
                 plan = build_action_plan(result, params, store, store.get("history_end"))
                 if plan:
                     result["plan"] = plan
+                trace_log.add("rule", "activity_threshold",
+                              {"sku": params.get("name") or params.get("sku"),
+                               "minutes_after": params.get("minutes_after"),
+                               "discount_after": params.get("discount_after"),
+                               "packers": params.get("packers")},
+                              {"verdict": (result.get("answer") or {}).get("verdict"),
+                               "threshold_per_hour": result.get("threshold_per_hour"),
+                               "capacity": result.get("capacity"),
+                               "demand": result.get("total_demand")})
                 self._json(200, result)
                 return
             if self.path == "/api/investigation/import":
@@ -451,6 +464,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError, KeyError, TypeError) as error:
             self._error(400, str(error))
             return
+        if isinstance(report, dict):
+            for item in report.get("trace") or []:
+                trace_log.add(item.get("caller") or "rule", item.get("tool") or "tool",
+                              item.get("arguments"), item.get("returns"))
         self._json(200, report)
 
 

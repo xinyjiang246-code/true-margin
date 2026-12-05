@@ -157,41 +157,30 @@ def main(url):
         page.wait_for_timeout(800)
         shot(page, "10-diff-after-supplement")
 
-        # 结案走 UI 同一个接口（凭证＋结案），再用页面复核三处数字。
-        # 卡片在小屏会收起，按钮点不到时不硬点，避免把脚本问题当成产品问题。
+        # 结案：补完凭证就地出现的「凭证齐了，核对原件后结案」，点真按钮而不是直接打接口。
+        page.wait_for_selector("#close-here button", timeout=15000)
+        shot(page, "10a-close-available")
+        page.click("#close-here button")
+        wait_text(page, "#status", "已结案")
+        page.wait_for_timeout(600)
+        shot(page, "10b-closed-inline")
+        findings["close_path"] = f"补证页就地按钮结案，单号 {order_id}"
+
         page.click('.side-nav a[data-panel="results"]')
         page.wait_for_selector("#cases .case", state="attached", timeout=20000)
-        scope = page.evaluate("() => ({sku: document.querySelector('#sku').value, "
-                              "start: document.querySelector('#start').value, end: document.querySelector('#end').value})")
-        rep = page.request.post(url.rstrip("/") + "/api/investigation",
-                                data=json.dumps({**scope, "use_ai": False}),
-                                headers={"Content-Type": "application/json"}).json()
-        offered = set(page.eval_on_selector_all("#order option", "els => els.map(el => el.value)"))
-        ready = [case for case in rep.get("cases", [])
-                 if case["order_id"] in offered and case["total"] - case["received"] <= 1]
-        order_id = ready[0]["order_id"]
-        order = next(row for row in rep["late_orders"] if row["order_id"] == order_id)
-        handoff = order["carrier_handoff_at"]
-        observed = handoff[:10] + "T08:00:00"
-        if observed <= handoff.replace(" ", "T"):
-            observed = order["delivered_at"][:10] + "T08:00:00"
-        findings["triage_badge_before_close"] = (page.inner_text("#badge-triage")
-                                                 if page.locator("#badge-triage").is_visible() else "(hidden)")
-        closed = page.request.post(url.rstrip("/") + "/api/investigation",
-                                           data=json.dumps({**scope, "question": "这批库存清得掉吗",
-                                                            "receipts": [{"order_id": order_id, "kind": "carrier_trace",
-                                                                          "observed_at": observed,
-                                                                          "source": "走查：承运商首扫截图",
-                                                                          "origin": "operator_provided"}],
-                                                            "closed_orders": [order_id]}),
-                                           headers={"Content-Type": "application/json"})
-        findings["close_path"] = f"接口结案 HTTP {closed.status}，单号 {order_id}"
-        page.reload(wait_until="domcontentloaded")
-        wait_text(page, "#status", "完成")
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(1000)
+        visible = lambda: page.eval_on_selector_all(
+            "#cases .case", "els => els.filter(el => el.offsetParent !== null).length")
+        findings["cases_visible_collapsed"] = visible()
+        findings["cases_total"] = page.locator("#cases .case").count()
+        page.click("#cases .cases-toggle")
+        page.wait_for_timeout(500)
+        findings["cases_visible_expanded"] = visible()
+        page.click("#cases .cases-toggle")
+        page.wait_for_timeout(300)
         shot(page, "11-closed-case")
-        findings["triage_badge_after_close"] = (page.inner_text("#badge-triage")
-                                                if page.locator("#badge-triage").is_visible() else "(hidden)")
+        wait_text(page, "#badge-triage", "45")
+        findings["triage_badge_after_close"] = page.inner_text("#badge-triage")
 
         page.click('.side-nav a[data-panel="activity"]')
         wait_not_text(page, "#activity-verdict", "正在算")

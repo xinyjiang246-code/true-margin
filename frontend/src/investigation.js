@@ -307,6 +307,7 @@ function updateView(moveFocus = false) {
     }
   }
   setHeadline(target.dataset.panel);
+  if (target.dataset.panel === 'trace') loadTrace();
   const status = byId('status');
   if (status) status.hidden = target.dataset.panel === 'activity';
   if (target.dataset.panel === 'activity') {
@@ -553,6 +554,14 @@ function traceReturn(row) {
   if (row.tool === 'store_baseline') {
     return `全店晚到率 ${pct(value.store_late_rate)} · 评价 ${value.store_reviews?.average ?? '—'}（${value.store_reviews?.count ?? 0}）`;
   }
+  if (row.tool === 'activity_threshold') {
+    const parts = [value.verdict || '—'];
+    if (value.threshold_per_hour != null) parts.push(`门槛 ${Math.round(value.threshold_per_hour)} 单/小时`);
+    if (value.capacity != null && value.demand != null) {
+      parts.push(`能打 ${Math.round(value.capacity)}、要卖 ${Math.round(value.demand)}`);
+    }
+    return parts.join(' · ');
+  }
   if (row.tool === 'read_order_timeline') {
     return `${shortId(value.order_id)} · ${value.purchased_at?.slice(0, 10) ?? '—'} · 晚 ${value.days_late ?? '—'} 天`;
   }
@@ -562,8 +571,20 @@ function traceReturn(row) {
 const ACTION = {
   scan_orders: '筛订单', sku_overview: '商品汇总', sku_stats: '商品统计',
   store_baseline: '全店基线', read_order_timeline: '读订单时间线', finish: '写结论',
+  activity_threshold: '算活动门槛',
 };
-const ARG = {sku: '商品', start: '下单起', end: '下单止', ref: '订单'};
+const ARG = {sku: '商品', start: '下单起', end: '下单止', ref: '订单',
+  minutes_after: '时长', discount_after: '折扣', packers: '打包'};
+
+async function loadTrace() {
+  try {
+    const res = await fetch('/api/trace');
+    const data = await res.json();
+    renderTrace({trace: data.trace || [], scope: {}});
+  } catch (_) {
+    renderTrace({trace: [], scope: {}});
+  }
+}
 
 function renderTrace(data) {
   const table = byId('trace');
@@ -577,7 +598,10 @@ function renderTrace(data) {
       .map(([key, value]) => {
         const shown = key === 'sku'
           ? (value === '*' ? '全店' : (data.scope.sku_name || value))
-          : key === 'start' || key === 'end' ? String(value).slice(5, 10) : value;
+          : key === 'start' || key === 'end' ? String(value).slice(5, 10)
+          : key === 'minutes_after' ? `${Number(value) / 60} 小时`
+          : key === 'discount_after' && Number(value) <= 1 ? `${Math.round(Number(value) * 100)}%`
+          : key === 'packers' ? `${value} 人` : value;
         return `${ARG[key] || key} ${shown}`;
       })
       .join(' · ');
@@ -937,23 +961,28 @@ function renderCases(data) {
   const peek = document.createElement('button');
   peek.type = 'button';
   peek.className = 'more-toggle cases-toggle';
-  peek.textContent = open
-    ? `看这 ${Math.min(3, cases.length)} 单现在到哪了 · 还有 ${open} 单没收尾`
-    : `看这 ${Math.min(3, cases.length)} 单 · 本轮都已结案`;
+  const peekText = () => {
+    if (box.classList.contains('expanded')) return open ? `收起 · 还有 ${open} 单没收尾` : '收起';
+    const shown = Math.min(3, ranked.length);
+    return open
+      ? `看这 ${shown} 单现在到哪了 · 还有 ${open} 单没收尾`
+      : `看这 ${shown} 单 · 本轮都已结案`;
+  };
+  peek.textContent = open ? '看这 3 单现在到哪了' : '看这 3 单 · 本轮都已结案';
   peek.onclick = () => {
-    const on = box.classList.toggle('expanded');
-    peek.textContent = on
-      ? (open ? `收起 · 还有 ${open} 单没收尾` : '收起')
-      : (open ? `看这 ${Math.min(3, cases.length)} 单现在到哪了 · 还有 ${open} 单没收尾`
-              : `看这 ${Math.min(3, cases.length)} 单 · 本轮都已结案`);
+    box.classList.toggle('expanded');
+    peek.textContent = peekText();
   };
   box.append(label, peek);
 
   const caseValue = new Map(((data.answer || {}).lines || []).map(line => [line.ref, line.value ?? 0]));
+  const rank = item => (item.stage === 'closed' ? 2 : item.stage === 'review' ? 0 : 1);
   const ranked = [...cases].sort((a, b) =>
-    (a.stage === 'closed') - (b.stage === 'closed')
-    || (caseValue.get(b.ref) || 0) - (caseValue.get(a.ref) || 0));
+    rank(a) - rank(b) || (caseValue.get(b.ref) || 0) - (caseValue.get(a.ref) || 0));
   box.classList.remove('expanded');
+  // 有「凭证齐了、等你核验」的单就直接摊开，别把结案按钮藏在折叠里
+  if (ranked.some(item => item.stage === 'review')) box.classList.add('expanded');
+  peek.textContent = peekText();
   let seen = 0;
   for (const item of ranked) {
     seen += 1;
@@ -1468,7 +1497,7 @@ async function run(useAi, supplement = null, trackingConfirmation = null) {
       ? 'is-warn' : 'is-done');
     if (trackingConfirmation) {
       clearTracking();
-      byId('tracking-status').textContent = '已登记这条首扫，回结果页可核对原件后结案。';
+      byId('tracking-status').textContent = '首扫已登记。凭证齐了，核对原件后就在下面结案。';
       setStatus('首扫已登记，原件待核。', 'is-done');
     }
     if (location.hash === startingView && (reviewing || confirmedQuestion || queryIntent === 'volume' || (useAi && result.status === 'ready_for_review'))) {
@@ -1494,6 +1523,7 @@ async function run(useAi, supplement = null, trackingConfirmation = null) {
 
 function clearTracking() {
   trackingDraft = null;
+  if (byId('close-here')) byId('close-here').hidden = true;
   byId('tracking-quote').replaceChildren();
   byId('tracking-confirm').textContent = '确认并记入该单';
   byId('tracking-status').textContent = '';
@@ -1578,14 +1608,36 @@ byId('tracking-extract').onclick = async () => {
     buttons();
   }
 };
-byId('tracking-confirm').onclick = () => {
+function offerClose(orderId) {
+  const box = byId('close-here');
+  const item = (report?.cases || []).find(row => row.order_id === orderId);
+  box.replaceChildren();
+  if (!item || item.stage !== 'review') { box.hidden = true; return; }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = '凭证齐了，核对原件后结案';
+  button.onclick = () => { closeCase(orderId); box.hidden = true; };
+  const note = document.createElement('p');
+  note.className = 'note-line';
+  note.textContent = '结案后这一单不再进待办和明日推送；凭证记录仍可查。';
+  box.append(button, note);
+  box.hidden = false;
+  const confirm = byId('tracking-confirm');
+  confirm.disabled = true;
+  confirm.textContent = '这一单已记入';
+}
+
+byId('tracking-confirm').onclick = async () => {
   if (!trackingDraft || JSON.stringify(trackingDraft.input) !== JSON.stringify(trackingInput())) {
     clearTracking();
     return;
   }
   const {order_id, text} = trackingDraft.input;
   queryIntent = 'late';
-  run(false, null, {order_id, text, quote: trackingDraft.quote, confirmed: true});
+  await run(false, null, {order_id, text, quote: trackingDraft.quote, confirmed: true});
+  // 刚核完原件就留在这一页，就地给出结案入口；跳去结果页反而要多找一次。
+  if (location.hash !== '#evidence-entry') location.hash = '#evidence-entry';
+  offerClose(order_id);
 };
 
 byId('rescan').onclick = () => { resetClarification(); run(false); };
@@ -1867,6 +1919,7 @@ byId('activity-clarify').addEventListener('click', event => {
   const chip = event.target.closest('button[data-text]');
   if (!chip) return;
   byId('activity-question').value = chip.dataset.text;
+  byId('activity-question').classList.remove('preset');
   loadActivity(chip.dataset.text);
 });
 
@@ -1874,9 +1927,16 @@ byId('activity-asks').addEventListener('click', event => {
   const chip = event.target.closest('button[data-q]');
   if (!chip) return;
   byId('activity-question').value = chip.dataset.q;
+  byId('activity-question').classList.remove('preset');
   loadActivity(chip.dataset.q);
 });
 
+for (const box of [byId('activity-question'), byId('question')]) {
+  if (!box) continue;
+  for (const evt of ['click', 'keydown', 'input']) {
+    box.addEventListener(evt, () => box.classList.remove('preset'));
+  }
+}
 byId('activity-ask').addEventListener('click', () => loadActivity());byId('activity-question').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();

@@ -12,10 +12,12 @@
   "nav_trace_click_lands_on": "运行记录 · 每次调用与结果",
   "nav_trace_view_hidden": false,
   "tracking_example_button_says": "已按这一单（SIM000078）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。",
-  "triage_badge_before_close": "46",
-  "close_path": "接口结案 HTTP 200，单号 SIM000113",
+  "close_path": "补证页就地按钮结案，单号 SIM000113",
+  "cases_visible_collapsed": 0,
+  "cases_total": 24,
+  "cases_visible_expanded": 24,
   "triage_badge_after_close": "45",
-  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 43 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 51 件，剩 369 件\n只清 12%，光靠直播还要 9 场",
+  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
   "late_total_activity_vs_triage": [
     45,
     45
