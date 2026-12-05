@@ -426,14 +426,16 @@ function setStatus(text, state = '') {
 
 function setBadge(id, count, hint) {
   const el = byId(id);
-  el.hidden = !count;
-  el.textContent = count > 99 ? '99+' : String(count || '');
-  el.title = count ? hint : '';
+  // 空内容就藏起来：0 或空串时留一个没有数字的红点，看起来像“出错了”。
+  const text = count > 99 ? '99+' : String(count || '');
+  el.textContent = text;
+  el.hidden = !text;
+  el.title = text ? hint : '';
   if (id === 'badge-triage') {
     const group = byId('badge-aftersale');
     if (group) {
-      group.hidden = !count;
-      group.textContent = el.textContent;
+      group.textContent = text;
+      group.hidden = !text;
       group.title = el.title;
     }
   }
@@ -575,8 +577,8 @@ function renderTriage(data) {
   triageData = data;
   storeOrders = stats.orders;
   const full = data.range.start === data.range.data_window[0] && data.range.end === data.range.data_window[1];
-  // 角标和飞书推送说「全店」，只有看全样本时才跟着区间变。
-  if (full) triageLate = stats.late;
+  // 角标和飞书推送说「全店」，不跟着页面区间缩小：区间只改上面那块范围统计。
+  triageLate = stats.late_all ?? stats.late;
   setHeadline(activePanel());
   updateNavMarks();
   byId('triage-scope').textContent = ` ${data.range.start} 至 ${data.range.end}${full ? '' : '（所选区间）'}`;
@@ -644,15 +646,21 @@ function renderTriage(data) {
     const missingCell = cell(tr, String(item.missing), 'num');
     if (item.missing > 0) missingCell.className = 'num hl';
     cell(tr, item.detail, 'col-why');
-    const actionCell = cell(tr, '', 'col-action');
-    actionCell.textContent = item.action;
-    const draft = document.createElement('button');
-    draft.type = 'button';
-    draft.className = 'draft-btn';
-    draft.textContent = '起草飞书消息';
-    draft.onclick = () => openDraft(item);
-    actionCell.append(draft);
+    cell(tr, item.action, 'col-action');
   });
+}
+
+function draftDigest(todos, stats) {
+  const unit = triageData && triageData.currency === 'USD' ? '$' : '元';
+  const lines = todos.map((item, index) => {
+    const needs = (item.needs || []).map(row => `${row.label} ${row.orders} 份`).join('、') || '凭证';
+    const money = item.amount ? `，约 ${unit}${item.amount.toFixed(0)}` : '';
+    return `${index + 1}. ${item.name}：${item.late} 笔晚到，要${needs}${money}`;
+  });
+  return `【待补凭证】今天 ${todos.length} 款商品、${stats.late} 笔晚到单还没登记凭证\n`
+    + lines.join('\n') + '\n'
+    + '请在 48 小时内发我；缺凭证的单先不结案，超时按退款处理。\n'
+    + '—— 一隅收纳 · 盯单';
 }
 
 function draftMessage(item) {
@@ -665,15 +673,16 @@ function draftMessage(item) {
     + '—— 一隅收纳 · 盯单';
 }
 
-function openDraft(item) {
-  draftItem = item;
-  byId('draft-text').value = draftMessage(item);
+function openDraft(text, title) {
+  draftItem = null;
+  byId('draft-text').value = text;
+  byId('draft-title').textContent = title || '发到飞书群';
   const wired = feishuWired;
   byId('draft-send').disabled = !wired;
   byId('draft-send').title = wired ? '' : '还没配置飞书群机器人，先复制发送。';
   byId('draft-status').textContent = wired
     ? '点「确认发送」，群里会收到这张卡。'
-    : '还没接群机器人：先复制这段，粘到飞书群里发。';
+    : '还没接群机器人：点「打开飞书」，我把这段复制好、把飞书叫出来。';
   byId('draft').showModal();
 }
 
@@ -699,15 +708,39 @@ byId('triage-reset').onclick = () => {
 
 byId('draft-close').onclick = () => byId('draft').close();
 
-byId('draft-copy').onclick = async () => {
+byId('triage-draft').onclick = () => {
+  if (!triageData || !triageData.todos || !triageData.todos.length) {
+    byId('triage-hint').hidden = false;
+    byId('triage-hint').textContent = '这段没有要发的待办。';
+    return;
+  }
+  openDraft(draftDigest(triageData.todos, triageData.summary), '发到飞书群 · 今日待补凭证');
+};
+
+byId('draft-open').onclick = async () => {
   const text = byId('draft-text').value;
+  let copied = true;
   try {
     await navigator.clipboard.writeText(text);
   } catch (error) {
-    byId('draft-text').select();
-    document.execCommand('copy');
+    try { byId('draft-text').select(); copied = document.execCommand('copy'); } catch (inner) { copied = false; }
   }
-  byId('draft-status').textContent = '已复制，粘到飞书群里就行。';
+  byId('draft-status').textContent = copied ? '已复制，正在叫飞书…' : '这段没复制成功，先手动选中按 ⌘C。';
+  try {
+    const response = await fetch('/api/investigation/open-feishu', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})});
+    const data = await response.json();
+    if (data.opened) {
+      const where = data.app === 'web' ? '浏览器里的飞书网页版' : '飞书';
+      byId('draft-status').textContent = copied
+        ? `${where}已打开：选中群，⌘V 粘上，回车就发出去了。`
+        : `${where}已打开：这段没自动复制，麻烦手动抄一下。`;
+    } else {
+      byId('draft-status').textContent = data.reason || '没能自动打开飞书，点 Dock 里的图标也一样。';
+    }
+  } catch (error) {
+    byId('draft-status').textContent = copied ? '已复制；飞书没叫起来，点 Dock 图标后 ⌘V。' : error.message;
+  }
 };
 
 byId('draft-send').onclick = async () => {
@@ -719,12 +752,12 @@ byId('draft-send').onclick = async () => {
   try {
     const response = await fetch('/api/investigation/feishu-message', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, send: true, title: draftItem ? `待补凭证 · ${draftItem.name}` : '待补凭证'})});
+      body: JSON.stringify({text, send: true, title: '待补凭证 · 今日待办'})});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error?.message || '发送失败。');
     byId('draft-status').textContent = data.sent
       ? '已发到飞书群，等对方回凭证。'
-      : (data.reason || '还没配置群机器人，先点复制。');
+      : (data.reason || '还没配置群机器人，点「打开飞书」手动发。');
   } catch (error) {
     byId('draft-status').textContent = error.message;
   } finally {
@@ -1825,7 +1858,12 @@ document.addEventListener('click', event => {
 byId('tracking-consent').onchange = buttons;
 for (const id of ['order', 'sku', 'start', 'end']) byId(id).addEventListener('change', clearTracking);
 byId('tracking-example').onclick = () => {
-  const order = (report?.late_orders || [])[0];
+  // 演示优先挑「只差一份首扫」的单：填一条就能核、能结案，角标当场减一。
+  const easy = (report?.cases || []).filter(item => item.stage !== 'closed'
+    && !item.can_close && (item.total - item.received) <= 1 && /首次扫描/.test(item.next || ''));
+  const easyId = easy[0]?.order_id;
+  const late = report?.late_orders || [];
+  const order = late.find(item => item.order_id === easyId) || late[0];
   if (!order) {
     byId('tracking-status').textContent = '当前范围没有晚到订单。换一款，或把日期放宽再试。';
     return;
@@ -1834,8 +1872,9 @@ byId('tracking-example').onclick = () => {
   byId('order').value = order.order_id;
   byId('tracking-text').value = `订单号：${order.order_id}\n${when} 承运商首次扫描（演示记录）`;
   clearTracking();
-  byId('tracking-status').textContent =
-    `已按这一单（${order.order_id}）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。`;
+  byId('tracking-status').textContent = easyId === order.order_id
+    ? `已按这一单（${order.order_id}）填入示例轨迹。这单只差一份首扫，核完就能结案，左侧待办数会当场减一。`
+    : `已按这一单（${order.order_id}）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。`;
 };
 // 演示用：一条只有面单、没有承运商揽收的轨迹。用来现场展示系统会拒绝，而不是编一个答案。
 byId('tracking-refuse').onclick = () => {

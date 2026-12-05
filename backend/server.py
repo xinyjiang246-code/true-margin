@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import subprocess
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +38,25 @@ from . import model_settings
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "frontend/dist/index.html"
 WORKSPACE = ARTIFACT.parents[1] / "src"
+FEISHU_APPS = ("飞书", "Feishu", "Lark")
+FEISHU_APP_ENV = "TRUE_MARGIN_FEISHU_APP"
+
+
+def open_feishu_app():
+    """国内飞书优先，没装再退到 Lark；可用 TRUE_MARGIN_FEISHU_APP 指定。"""
+    wanted = os.environ.get(FEISHU_APP_ENV)
+    if wanted in ("none", "web"):
+        return None
+    if wanted:
+        for folder in ("/Applications", str(Path.home() / "Applications")):
+            if (Path(folder) / f"{wanted}.app").exists():
+                return wanted
+    for name in FEISHU_APPS:
+        for folder in ("/Applications", str(Path.home() / "Applications")):
+            if (Path(folder) / f"{name}.app").exists():
+                return name
+    return None
+
 LOCAL_PAGES = {
     "/workspace": ("workspace.html", "text/html"),
     "/workspace.js": ("workspace.js", "text/javascript"),
@@ -404,7 +424,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/tracking",
                         "/api/investigation/clarify", "/api/investigation/feishu",
-                        "/api/investigation/feishu-message",
+                        "/api/investigation/feishu-message", "/api/investigation/open-feishu",
                         "/api/investigation/activity", "/api/investigation/activity/decision",
                         "/api/investigation/reopen",
                         "/api/config/model", "/api/config/model/test", "/api/config/profile")
@@ -500,6 +520,31 @@ class DemoHandler(BaseHTTPRequestHandler):
                                          "content": "由店主在盯单里确认后发送；凭证原件仍需人工核验。"}]}]}
                 send(card, webhook)
                 self._json(200, {"sent": True, "configured": True})
+                return
+            if self.path == "/api/investigation/open-feishu":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                app = open_feishu_app()
+                web = os.environ.get("TRUE_MARGIN_FEISHU_WEB", "https://www.feishu.cn/messenger/")
+                if request.get("dry_run") is True:
+                    self._json(200, {"opened": False, "app": app, "web": web, "dry_run": True})
+                    return
+                if not app:
+                    try:
+                        subprocess.run(["open", web], check=True, timeout=10)
+                    except (subprocess.SubprocessError, OSError):
+                        self._json(200, {"opened": False, "app": None,
+                                         "reason": "没找到飞书客户端，浏览器也没打开，手动去 feishu.cn 吧。"})
+                        return
+                    self._json(200, {"opened": True, "app": "web", "web": web})
+                    return
+                try:
+                    subprocess.run(["open", "-a", app], check=True, timeout=10)
+                except (subprocess.SubprocessError, OSError):
+                    self._json(200, {"opened": False, "app": app,
+                                     "reason": "系统没让唤起飞书，点 Dock 里的图标也一样。"})
+                    return
+                self._json(200, {"opened": True, "app": app})
                 return
             if self.path == "/api/investigation/feishu":
                 if not isinstance(request, dict):

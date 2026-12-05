@@ -244,7 +244,7 @@ def main(url):
             url.rstrip("/") + "/api/investigation/triage?source=sample").json()["summary"]["orders"]
         open_panel(page, "aftersale", "triage")
         # 等真正换成演示店的数字再读，不然读到的是上一家店留下的文案。
-        findings["triage_ui_after_switch"] = wait_text(page, "#triage-summary", "全店 1185")
+        findings["triage_ui_after_switch"] = wait_text(page, "#triage-summary", "1185 笔订单")
         shot(page, "14-blank-sku-after-switch-back")
 
         open_panel(page, "aftersale", "results")
@@ -267,6 +267,32 @@ def main(url):
         findings["activity_error_verdict"] = page.inner_text("#activity-verdict")
         findings["activity_error_reason"] = page.inner_text("#activity-reason")
         shot(page, "17-activity-error-handled")
+
+        # 设置与授权：模型接口、店铺口径、插件清单、最近写操作都在这一页。
+        open_panel(page, "setup", "settings")
+        page.wait_for_timeout(900)
+        findings["settings_model_mode"] = page.inner_text("#model-state")
+        findings["settings_profile"] = page.evaluate("() => document.querySelector('#profile').value")
+        findings["settings_plugin_count"] = page.locator("#plugin-list li").count()
+        findings["settings_audit_count"] = page.locator("#audit-list li").count()
+        shot(page, "18-settings")
+        page.select_option("#profile", "strict")
+        page.wait_for_timeout(1200)
+        findings["settings_profile_after_switch"] = page.evaluate("() => document.querySelector('#profile').value")
+        shot(page, "18b-settings-strict")
+        strict = page.request.post(url.rstrip("/") + "/api/investigation/activity",
+                                   data={"sku": "", "start": "2026-06-18", "end": "2026-12-05",
+                                         "question": "多播一小时，值不值？", "controls": {}}).json()
+        findings["settings_capacity_after_switch"] = f'{strict["profile"]["id"]} 口径产能 {strict["capacity"]:.0f} 单'
+        open_panel(page, "presale", "activity")
+        page.wait_for_timeout(1500)
+        shot(page, "18c-activity-strict")
+        open_panel(page, "setup", "settings")
+        page.wait_for_timeout(400)
+        page.select_option("#profile", "default")
+        page.wait_for_timeout(800)
+        open_panel(page, "presale", "activity")
+        page.wait_for_timeout(600)
         page.unroute("**/api/investigation/activity")
         del errors[expected:]  # 这一段 500 是故意注入的，不算页面自身报错
         page.click("#activity-ask")

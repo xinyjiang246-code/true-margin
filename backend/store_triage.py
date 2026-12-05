@@ -146,6 +146,11 @@ def triage(store, settled=(), receipts=(), start=None, end=None):
         "p1": sum(1 for row in todos if row["priority"] == "P1"),
         "p2": 0,
         "usable_threshold": USABLE,
+        # 角标说的是「全店」，不能被页面上的日期区间改小：区间只影响上面这块的范围统计。
+        "late_all": sum(1 for row in store["orders"]
+                        if row.get("delivered_at") and row.get("estimated_delivery_at")
+                        and str(row["delivered_at"])[:10] > str(row["estimated_delivery_at"])[:10]
+                        and row["order_id"] not in settled),
         "awaiting": sum(1 for row in rows
                         if row["order_id"] not in settled
                         and row.get("delivered_at") and row.get("estimated_delivery_at")

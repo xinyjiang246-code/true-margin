@@ -13,10 +13,13 @@
   "nav_trace_view_hidden": false,
   "tracking_example_button_says": "已按这一单（SIM000078）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。",
   "close_path": "补证页就地按钮结案，单号 SIM000113",
-  "cases_visible_collapsed": 0,
+  "cases_visible_collapsed": 24,
   "cases_total": 24,
-  "cases_visible_expanded": 24,
+  "cases_visible_expanded": 0,
   "triage_badge_after_close": "45",
+  "undo_visible": true,
+  "badge_after_undo": "46",
+  "badge_after_reclose": "45",
   "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
   "late_total_activity_vs_triage": [
     45,
@@ -30,9 +33,15 @@
     "index": 1
   },
   "triage_after_use_sample": 1185,
-  "triage_ui_after_switch": "全店 1185 笔订单：1172 笔可比较、45 笔晚到、13 笔缺送达日期。有晚到的商品 4 款，样本都够 5 笔；今天要处理 4 款。",
+  "triage_ui_after_switch": "这段里 1185 笔订单：1172 笔可比较、45 笔晚到、13 笔缺送达日期。有晚到的商品 4 款，样本都够 5 笔；今天要处理 4 款。",
   "feishu_preview_head": "没有真正发送：这台机器未配置飞书群地址。下面是会推送的内容 · 演示替身分级。\n今日核查清单 · 12 月 6 日\n\n今天有 4 款要追，共 45 笔晚到订单；其余按本周安排。\n今天先处理（4）\n· 折叠收纳盒·小号 · 晚到 25 笔（最",
   "activity_error_verdict": "这一次没算出来",
   "activity_error_reason": "模拟接口故障。下面的开关还能改，改完再算一次。",
+  "settings_model_mode": "演示模式：模型调用由本地替身接管，不联网。已保存的接口 api.deepseek.com · deepseek-chat · 密钥 …9ad7（配置文件）。要真跑，启动时去掉 --demo-model。",
+  "settings_profile": "default",
+  "settings_plugin_count": 5,
+  "settings_audit_count": 5,
+  "settings_profile_after_switch": "strict",
+  "settings_capacity_after_switch": "{'id': 'strict', 'title': '保守口径 · 新人打包 + 高证据门槛', 'version': '2026-12-06'} 口径产能 27 单",
   "mobile_horizontal_overflow": false
 }

@@ -30,6 +30,7 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 .side-nav .nav-items a:hover{opacity:1;transform:translateX(2px)}
 .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#f53f3f;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .nav-badge[hidden]{display:none}
+.nav-badge:empty{display:none}
 .nav-mark{width:7px;height:7px;border-radius:50%;background:#165dff;margin-left:auto;flex:none}
 .nav-mark[hidden]{display:none}
 .nav-mark.done{background:none;color:#00b42a;font-size:12px;width:auto;height:auto;line-height:1}
@@ -217,6 +218,9 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .bounds{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.85}
 .bounds li{margin:5px 0}
 .bounds b{color:var(--ink);font-weight:600}
+.bounds-card{border-left:2px solid var(--rule)}
+.bounds-card h2{font-size:13px;color:var(--sub)}
+.bounds-card .bounds{font-size:13px}
 .cite{font-size:10.5px;color:var(--blue-deep);font-family:ui-monospace,"SF Mono",Menlo,monospace;margin-left:4px;vertical-align:super}
 #trace th:nth-child(1){width:26px}
 #trace th:nth-child(2){width:52px}
@@ -286,7 +290,7 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .answer{margin:0 0 16px}
 .answer .q{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:11.5px;color:var(--faint)}
 .answer .q b{font-weight:600;color:var(--sub);letter-spacing:.06em}
-.answer .lead{margin:0;font-size:16px;line-height:1.7;color:var(--ink);font-weight:500}
+.answer .lead{margin:0;font-size:19px;line-height:1.65;color:var(--ink);font-weight:600;letter-spacing:-.005em}
 .answer .rows{list-style:none;display:grid;gap:7px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
 .answer .rows li{display:grid;grid-template-columns:56px 1fr;gap:12px;font-size:12.5px;line-height:1.65;color:var(--sub)}
 .answer .rows .ref{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:1px}
@@ -413,7 +417,6 @@ form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inhe
 #triage th:first-child{background:#f7f8fa}
 #triage td{padding:14px 12px}
 #triage td.col-action{min-width:170px}
-#triage .draft-btn{margin-top:7px;font-size:11.5px;padding:3px 9px;border-radius:999px;border-color:var(--blue);color:var(--blue-deep);background:var(--wash);display:block}
 .draft{width:min(520px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
 .draft h2{font-size:16px;margin:0 0 6px}
 .draft .hint{font-size:12px;color:var(--sub);margin:0 0 12px;line-height:1.65}
@@ -802,6 +805,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           <input type="date" id="triage-end" aria-label="结束日期">
           <button id="triage-apply" type="button">看这段</button>
           <button id="triage-reset" type="button" class="ghost">全样本</button>
+          <button id="triage-draft" type="button">发到飞书</button>
         </div>
       </div>
       <p class="note" id="triage-summary"></p>
@@ -817,7 +821,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     <textarea id="draft-text" rows="7" maxlength="1200"></textarea>
     <p class="status" id="draft-status" role="status"></p>
     <div class="actions">
-      <button id="draft-copy" type="button">复制</button>
+      <button id="draft-open" type="button">打开飞书</button>
       <button id="draft-send" type="button">确认发送</button>
       <button id="draft-close" type="button" class="ghost">取消</button>
     </div>
@@ -826,10 +830,10 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   <section class="view" data-view="results" hidden>
     <div class="card">
       <h2>结果与证据<small id="diag-note"></small></h2>
-      <div class="metrics" id="metrics" hidden></div>
       <div class="answer" id="answer" hidden></div>
-      <div class="next" id="next"></div>
       <p class="note" id="verdict"></p>
+      <div class="next" id="next"></div>
+      <div class="metrics" id="metrics" hidden></div>
       <div class="byline">
         <p><b>规则</b><span>判断哪几单晚到、晚几天、缺哪一份凭证</span></p>
         <p><b>盯单</b><span>读物流原文，写该找谁核对什么</span></p>
@@ -843,6 +847,15 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         </div>
       </div>
     </div>
+    <div class="card bounds-card" aria-labelledby="bounds-heading">
+      <h2 id="bounds-heading">这一页能支持到哪</h2>
+      <ul class="bounds">
+        <li><b>能</b>：在所选窗口内，按自然日判断哪几单晚到、各晚几天、缺哪一份凭证。</li>
+        <li><b>不能</b>：不能判断延迟发生在仓库、干线还是末端。样本只有下单、审核、交接、送达四个时点，没有更细的分段。</li>
+        <li><b>不能</b>：不能说明晚到是否影响销量。样本里没有曝光、流量和投放数据。</li>
+        <li><b>待你确认</b>：凭证原件要你自己核对。盯单只按原文摘录，不判断真伪，也不替你结案。</li>
+      </ul>
+    </div>
     <div class="card" aria-labelledby="order-evidence-heading">
       <h2 id="order-evidence-heading">逐单证据<small id="evidence-note"></small></h2>
       <div id="diff"></div>
@@ -855,15 +868,6 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <summary>查看单量、评分与统计口径</summary>
       <div id="monthly"></div>
       <div class="scroll"><table id="hypotheses"></table></div>
-    </details>
-    <details class="quiet">
-      <summary>这一页能支持到哪</summary>
-      <ul class="bounds">
-        <li><b>能</b>：在所选窗口内，按自然日判断哪几单晚到、各晚几天、缺哪一份凭证。</li>
-        <li><b>不能</b>：不能判断延迟发生在仓库、干线还是末端。样本只有下单、审核、交接、送达四个时点，没有更细的分段。</li>
-        <li><b>不能</b>：不能说明晚到是否影响销量。样本里没有曝光、流量和投放数据。</li>
-        <li><b>待你确认</b>：凭证原件要你自己核对。盯单只按原文摘录，不判断真伪，也不替你结案。</li>
-      </ul>
     </details>
   </section>
 
