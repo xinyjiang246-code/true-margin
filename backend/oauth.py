@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent.parent
 STATE_FILE = ROOT / "data" / "oauth-state.json"
 TOKEN_FILE = ROOT / "data" / "oauth-token.json"
+CRED_FILE = ROOT / "data" / "shop-credentials.json"
 STATE_TTL = 600
 
 PROVIDERS = {
@@ -54,6 +55,63 @@ def _write(path, payload):
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2))
     os.chmod(tmp, 0o600)
     os.replace(tmp, path)
+
+
+def _apply_env(provider, record):
+    """把本机保存的凭证放进环境变量，供 configured()/authorize_url()/exchange() 直接用。"""
+    for env, key in zip(PROVIDERS[provider]["env"], ("app_key", "app_secret")):
+        value = (record or {}).get(key)
+        if value:
+            os.environ[env] = value
+
+
+def load_credentials():
+    """启动时把落盘凭证装回环境变量。命令行显式给的 env 优先。"""
+    saved = _read(CRED_FILE)
+    for provider, record in saved.items():
+        if provider not in PROVIDERS:
+            continue
+        for env, key in zip(PROVIDERS[provider]["env"], ("app_key", "app_secret")):
+            value = (record or {}).get(key)
+            if value and not os.environ.get(env):
+                os.environ[env] = value
+
+
+def save_credentials(provider, app_key, app_secret, secret_text, shop):
+    """粘贴式接入：存 App Key/Secret，再用授权码换 token；或直接收 access_token。
+
+    返回 {"mode": "pasted"|"live"|"configured", "token": {...}|None}。
+    """
+    if provider not in PROVIDERS:
+        raise ValueError("不支持这个平台。")
+    saved = _read(CRED_FILE)
+    record = dict(saved.get(provider) or {})
+    for key, value in (("app_key", app_key), ("app_secret", app_secret), ("shop", shop)):
+        if value and str(value).strip():
+            record[key] = str(value).strip()
+    if app_key or app_secret:
+        saved[provider] = record
+        _write(CRED_FILE, saved)
+        _apply_env(provider, record)
+
+    text = str(secret_text or "").strip()
+    if text and len(text) >= 24 and not text.startswith("code-"):
+        # 过去的是一串 token：直接落盘，标成「粘贴接入」，可以马上拉单。
+        token = save_token({"provider": provider, "access_token": text,
+                            "refresh_token": None, "expires_at": None,
+                            "shop_id": record.get("shop", "")}, "pasted")
+        return {"mode": "pasted", "token": token}
+    if text:
+        if not configured(provider):
+            raise ValueError("用授权码换 token 需要先填 App Key 和 App Secret。")
+        token = exchange(provider, text, "")
+        if record.get("shop"):
+            token["shop_id"] = record["shop"]
+        token = save_token(token, "live")
+        return {"mode": "live", "token": token}
+    if configured(provider):
+        return {"mode": "configured", "token": None}
+    raise ValueError("还差一步：填授权码或 access_token，才能完成接入。")
 
 
 def configured(provider):
@@ -160,8 +218,14 @@ def revoke():
 
 def status():
     token = load_token()
+    saved = _read(CRED_FILE)
+    credentials = [{"key": key, "name": PROVIDERS[key]["name"],
+                    "app_key": (saved.get(key) or {}).get("app_key", ""),
+                    "shop": (saved.get(key) or {}).get("shop", ""),
+                    "has_secret": bool((saved.get(key) or {}).get("app_secret"))}
+                   for key in PROVIDERS]
     if not token.get("access_token"):
-        return {"connected": False, "providers": describe()}
+        return {"connected": False, "providers": describe(), "credentials": credentials}
     tail = token["access_token"][-6:]
     expires = token.get("expires_at")
     return {
@@ -175,6 +239,7 @@ def status():
         "expires_at": expires,
         "expired": bool(isinstance(expires, (int, float)) and expires < time.time()),
         "providers": describe(),
+        "credentials": credentials,
     }
 
 
@@ -269,3 +334,6 @@ def result_page(ok, message, token=None):
 <p class="lead">{message}</p>
 <p style="margin-top:20px"><a class="btn" href="/connect">返回重试</a></p></div>"""
     return _render(body)
+
+
+load_credentials()

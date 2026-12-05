@@ -9,6 +9,7 @@ let scopeName = '全店';
 let storeOrders = null;
 let sourceId = 'sample';
 let feishuWired = false;
+let feishuApps = [];
 
 // sku 留空＝交给后端从当前数据源的目录里取；问句里点名了商品再由解析覆盖。
 // 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
@@ -682,7 +683,8 @@ function openDraft(text, title) {
   byId('draft-send').title = wired ? '' : '还没配置飞书群机器人，先复制发送。';
   byId('draft-status').textContent = wired
     ? '点「确认发送」，群里会收到这张卡。'
-    : '还没接群机器人：点「打开飞书」，我把这段复制好、把飞书叫出来。';
+    : '还没接群机器人：点下面的按钮，我把这段复制好、把客户端叫出来。';
+  renderOpeners();
   byId('draft').showModal();
 }
 
@@ -717,7 +719,22 @@ byId('triage-draft').onclick = () => {
   openDraft(draftDigest(triageData.todos, triageData.summary), '发到飞书群 · 今日待补凭证');
 };
 
-byId('draft-open').onclick = async () => {
+const OPEN_LABEL = {'飞书': '打开飞书', 'Feishu': '打开飞书', 'Lark': '打开 Lark'};
+
+function renderOpeners() {
+  const box = byId('draft-openers');
+  box.innerHTML = '';
+  const list = feishuApps.length ? feishuApps : [null];
+  list.forEach(name => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name ? (OPEN_LABEL[name] || `打开 ${name}`) : '打开飞书网页版';
+    button.onclick = () => launchFeishu(name);
+    box.append(button);
+  });
+}
+
+async function launchFeishu(app) {
   const text = byId('draft-text').value;
   let copied = true;
   try {
@@ -728,20 +745,20 @@ byId('draft-open').onclick = async () => {
   byId('draft-status').textContent = copied ? '已复制，正在叫飞书…' : '这段没复制成功，先手动选中按 ⌘C。';
   try {
     const response = await fetch('/api/investigation/open-feishu', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})});
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({app: app || 'web'})});
     const data = await response.json();
     if (data.opened) {
-      const where = data.app === 'web' ? '浏览器里的飞书网页版' : '飞书';
+      const where = data.app === 'web' ? '浏览器里的飞书网页版' : (data.app === 'Lark' ? 'Lark' : '飞书');
       byId('draft-status').textContent = copied
-        ? `${where}已打开：选中群，⌘V 粘上，回车就发出去了。`
-        : `${where}已打开：这段没自动复制，麻烦手动抄一下。`;
+        ? `${where} 已打开：选中群，⌘V 粘上，回车就发出去了。`
+        : `${where} 已打开：这段没自动复制，麻烦手动抄一下。`;
     } else {
       byId('draft-status').textContent = data.reason || '没能自动打开飞书，点 Dock 里的图标也一样。';
     }
   } catch (error) {
     byId('draft-status').textContent = copied ? '已复制；飞书没叫起来，点 Dock 图标后 ⌘V。' : error.message;
   }
-};
+}
 
 byId('draft-send').onclick = async () => {
   const text = byId('draft-text').value.trim();
@@ -1823,6 +1840,43 @@ function trackingInput() {
   return {...selectedScope(), order_id: byId('order').value, text: byId('tracking-text').value};
 }
 
+// 传图 / 拍照：视觉模型只抄原文，读出来先落进输入框让店主核对，不直接拿去结案。
+async function readVoucher(file) {
+  if (!file) return;
+  const hint = byId('track-upload-hint');
+  const pick = byId('track-pick');
+  pick.classList.add('busy');
+  hint.textContent = `正在读「${file.name || '照片'}」…`;
+  try {
+    const response = await fetch('/api/investigation/extract-image', {
+      method: 'POST',
+      headers: {'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || 'photo.jpg')},
+      body: file,
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.message || '没读出来');
+    byId('tracking-text').value = data.raw_text || '';
+    clearTracking();
+    const detected = detectOrderFromText(data.raw_text || '');
+    if (detected) byId('order').value = detected;
+    buttons();
+    const count = (data.events || []).length;
+    hint.textContent = `读出 ${count} 条事件${detected ? `，订单已是 …${detected.slice(-4)}` : ''}。核一遍原文，再点「提取首扫」。`;
+    byId('tracking-status').textContent = '这是模型抄的原文，不是结论；对不上就直接改，或改用粘贴。';
+  } catch (error) {
+    hint.textContent = `没读出来：${String(error.message).replace(/。$/, '')}。可以直接粘贴原文，或换一张更清楚的图。`;
+  } finally {
+    pick.classList.remove('busy');
+    byId('track-file').value = '';
+    byId('track-photo').value = '';
+  }
+}
+
+byId('track-pick').onclick = () => byId('track-file').click();
+byId('track-camera').onclick = () => byId('track-photo').click();
+byId('track-file').onchange = event => readVoucher(event.target.files?.[0]);
+byId('track-photo').onchange = event => readVoucher(event.target.files?.[0]);
+
 // 从粘贴的原文里认出订单号：只要本批晚到订单的完整单号出现在文本里就自动选中，
 // 店主不用先手动选单。长单号优先，避免尾号误匹配。
 function detectOrderFromText(text) {
@@ -2024,6 +2078,7 @@ fetch('/api/investigation').then(response => {
   sampleMeta = {name: config.sample_name, window: config.sample_window, products: config.products,
                 source_license: config.sample_license};
   feishuWired = Boolean(config.feishu_configured);
+  feishuApps = Array.isArray(config.feishu_apps) ? config.feishu_apps : [];
   modelReady = config.model_ready;
   modelMode = config.model_mode || (modelReady ? 'live' : 'none');
   byId('tracking-example').hidden = modelMode !== 'demo';
@@ -2034,6 +2089,7 @@ fetch('/api/investigation').then(response => {
     live: '真模型 · DeepSeek 已接通',
     none: '模型未配置 · 仅本地规则',
   }[modelMode] || '模型未配置 · 仅本地规则';
+  if (config.vision_ready) byId('mode-label').textContent += ' · 传凭证图会调视觉模型';
   byId('mode-label').title = modelMode === 'live'
     ? '本页的澄清、工具调用与结论由已配置的大模型完成；金额与单量仍由本地引擎计算。首次使用请勾选同意框。' : '';
   const consent = byId('consent');
@@ -2176,6 +2232,12 @@ function paintSettings(data) {
   if (!byId('model-endpoint').value) byId('model-endpoint').value = model.endpoint || '';
   if (!byId('model-name').value) byId('model-name').value = model.model || '';
 
+  const vision = data.vision || {};
+  if (!byId('vision-model').value) byId('vision-model').value = vision.model || '';
+  byId('vision-note').textContent = vision.configured
+    ? `视觉模型已就绪：${vision.model}${vision.host ? ` · ${vision.host}` : '（沿用主模型接口）'}。补凭证可以直接传图。`
+    : '补凭证时传的截图、PDF、照片由这个模型抄原文。还没配：填模型名即可，接口和密钥会沿用上面那一组。';
+
   const profile = data.profile || {};
   const select = byId('profile');
   select.replaceChildren();
@@ -2188,14 +2250,23 @@ function paintSettings(data) {
   const oauth = data.oauth || {};
   const link = byId('oauth-link');
   const oauthLine = byId('oauth-state');
+  const saved = (oauth.credentials || []).find(item => item.key === byId('oauth-provider').value) || {};
+  if (!byId('oauth-app-key').value) byId('oauth-app-key').value = saved.app_key || '';
+  if (!byId('oauth-shop').value) byId('oauth-shop').value = saved.shop || '';
   if (oauth.connected) {
     const mock = oauth.mode === 'mock';
-    oauthLine.textContent = `已连接 ${oauth.provider_name || oauth.provider} · 令牌尾号 …${oauth.token_tail || ''}` +
-      (mock ? ' · 模拟授权（链路真实，令牌不能访问真实店铺）' : '');
-    link.textContent = '重新授权 / 查看连接页';
+    const pasted = oauth.mode === 'pasted';
+    oauthLine.textContent = `已接入 ${oauth.provider_name || oauth.provider}` +
+      (oauth.shop_id ? ` · 店铺 ${oauth.shop_id}` : '') +
+      ` · 令牌尾号 …${oauth.token_tail || ''}` +
+      (pasted ? ' · 粘贴接入' : '') + (mock ? ' · 模拟授权（令牌不能访问真实店铺）' : '');
+    link.textContent = '重新走授权流程';
+  } else if (saved.app_key) {
+    oauthLine.textContent = `已存 App Key（…${String(saved.app_key).slice(-4)}），还差授权码或 access_token。`;
+    link.textContent = '走平台授权流程';
   } else {
-    oauthLine.textContent = '还没有连接店铺。连接后可以从店铺后台拉订单，不用手工导表。';
-    link.textContent = '去连接店铺';
+    oauthLine.textContent = '还没有接入店铺。把凭证粘在下面就能接上；接上后直接从店铺后台拉订单。';
+    link.textContent = '走平台授权流程';
   }
 
   const plugins = data.plugins || {};
@@ -2293,6 +2364,73 @@ byId('model-test').onclick = async () => {
     settingMsg('model-msg', data.message || (data.ok ? '连通正常。' : '连通失败。'), data.ok ? 'ok' : 'warn');
   } catch (error) {
     settingMsg('model-msg', `测试没有发出去：${error.message}`, 'warn');
+  }
+};
+
+byId('vision-save').onclick = async () => {
+  const payload = {
+    endpoint: byId('vision-endpoint').value.trim(),
+    model: byId('vision-model').value.trim(),
+    key: byId('vision-key').value.trim(),
+    actor: actor(),
+  };
+  try {
+    const response = await fetch('/api/config/vision', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '保存失败');
+    byId('vision-key').value = '';
+    settingMsg('vision-msg', `视觉模型已保存：${data.vision.model}。补凭证可以传图了。`, 'ok');
+    loadSettings();
+  } catch (error) {
+    settingMsg('vision-msg', `没有保存：${error.message}`, 'warn');
+  }
+};
+
+byId('oauth-provider').onchange = () => loadSettings();
+
+byId('oauth-save').onclick = async () => {
+  const payload = {
+    provider: byId('oauth-provider').value,
+    app_key: byId('oauth-app-key').value.trim(),
+    app_secret: byId('oauth-app-secret').value.trim(),
+    secret_text: byId('oauth-secret-text').value.trim(),
+    shop: byId('oauth-shop').value.trim(),
+    actor: actor(),
+  };
+  if (!payload.secret_text && !payload.app_key) {
+    settingMsg('oauth-msg', '至少贴一样：授权码 / access_token，或 App Key + Secret。', 'warn');
+    return;
+  }
+  settingMsg('oauth-msg', '正在保存并接入…', '');
+  try {
+    const response = await fetch('/api/oauth/credentials', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.saved) throw new Error(data.message || '没有接上');
+    byId('oauth-app-secret').value = '';
+    byId('oauth-secret-text').value = '';
+    const mode = data.mode;
+    settingMsg('oauth-msg', mode === 'pasted'
+      ? '已接入：token 已落盘，可以直接拉订单，重启后仍生效。'
+      : mode === 'live'
+        ? '已接入：用授权码换到了平台 token。'
+        : 'App Key/Secret 已存本机，再贴一次授权码就能完成接入。', 'ok');
+    loadSettings();
+  } catch (error) {
+    settingMsg('oauth-msg', `没有接上：${error.message}`, 'warn');
+  }
+};
+
+byId('oauth-clear').onclick = async () => {
+  try {
+    await fetch('/api/oauth/revoke', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    settingMsg('oauth-msg', '已断开，令牌已删。App Key/Secret 仍留在本机，下次贴授权码即可。', 'ok');
+    loadSettings();
+  } catch (error) {
+    settingMsg('oauth-msg', `断开失败：${error.message}`, 'warn');
   }
 };
 

@@ -202,6 +202,16 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .setting-cell{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 14px;align-items:center;font-size:12.5px}
 .setting-cell label{color:var(--sub)}
 .setting-cell input,.setting-cell select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;background:#fff;color:var(--ink)}
+.setting-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:4px 0 2px}
+.setting-grid .setting-cell{grid-template-columns:1fr;align-items:stretch;gap:5px}
+.setting-grid .setting-cell.wide{grid-column:1/-1}
+.setting-cell textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;
+font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;color:var(--ink);resize:vertical}
+.setting-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.setting-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+.track-upload{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
+.track-upload-hint{font-size:12px;color:var(--sub);line-height:1.6}
+.track-upload button.busy{opacity:.6;pointer-events:none}
 .setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .setting-actions button{padding:7px 14px;font-size:12.5px}
 .setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
@@ -417,6 +427,7 @@ form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inhe
 #triage th:first-child{background:#f7f8fa}
 #triage td{padding:14px 12px}
 #triage td.col-action{min-width:170px}
+.openers{display:inline-flex;gap:6px;flex-wrap:wrap}
 .draft{width:min(520px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
 .draft h2{font-size:16px;margin:0 0 6px}
 .draft .hint{font-size:12px;color:var(--sub);margin:0 0 12px;line-height:1.65}
@@ -654,10 +665,10 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <input id="file" type="file" aria-label="上传订单表" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <a class="pick" href="/api/investigation/template" download="订单模板.csv">下载模板</a>
       <button id="use-sample" type="button" hidden>换回演示样本</button>
-      <a class="pick" id="connect-store" href="/connect" target="_blank" rel="noopener">模拟授权接入店铺</a>
+      <a class="pick" id="connect-store" href="#settings">接入店铺（粘贴授权码）</a>
     </div>
     <p class="source-note" id="source-note">支持 CSV、Excel、TSV 和 JSON。结案记录保存在本机，刷新不丢；切换数据源后，活动页、待办与推送一起换。</p>
-    <p class="source-note">「模拟授权接入」走一遍店铺授权流程演示，不拉真实订单；正式接入需要平台应用资质与备案回调域名，详见连接页说明。</p>
+    <p class="source-note">接入店铺：到「资料与设置 · 店铺授权」把授权码 / access_token 粘进去就能接上，接上后直接拉订单，不用导表。</p>
     <p class="footnote" id="legend">合成数据，仅用于演示，不代表任何真实店铺。</p>
     <p class="source-note" id="mapping" hidden></p>
   </div>
@@ -821,7 +832,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     <textarea id="draft-text" rows="7" maxlength="1200"></textarea>
     <p class="status" id="draft-status" role="status"></p>
     <div class="actions">
-      <button id="draft-open" type="button">打开飞书</button>
+      <span id="draft-openers" class="openers"></span>
       <button id="draft-send" type="button">确认发送</button>
       <button id="draft-close" type="button" class="ghost">取消</button>
     </div>
@@ -876,7 +887,14 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h2>补充凭证</h2>
       <label class="order-picker">晚到订单 <select id="order"></select></label>
       <div class="track">
-        <p class="track-lead">粘贴带完整订单号和首扫时间的原文。请去掉姓名、电话和地址。</p>
+        <p class="track-lead">粘贴带完整订单号和首扫时间的原文，或者直接传凭证图片 / PDF。请去掉姓名、电话和地址。</p>
+        <div class="track-upload">
+          <button id="track-pick" class="pick" type="button">传图片 / PDF</button>
+          <button id="track-camera" class="pick" type="button">拍照</button>
+          <input id="track-file" type="file" accept="image/png,image/jpeg,image/webp,.pdf,application/pdf" hidden>
+          <input id="track-photo" type="file" accept="image/*" capture="environment" hidden>
+          <span class="track-upload-hint" id="track-upload-hint">截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。</span>
+        </div>
         <label>物流轨迹原文<textarea id="tracking-text" rows="4" maxlength="2400" placeholder="订单号：…&#10;日期 时间 快件已揽收 转运中心"></textarea></label>
         <label id="tracking-consent-label" class="consent" hidden><input id="tracking-consent" type="checkbox"> 允许将粘贴的事件原文发送给已配置模型</label>
         <div class="track-actions">
@@ -936,6 +954,27 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     </div>
 
     <div class="card">
+      <h3>视觉模型 · 读凭证图片</h3>
+      <p class="source-note" id="vision-note">补凭证时传的截图、PDF、照片由这个模型抄原文。没填就沿用上面的接口和密钥，只换模型名。</p>
+      <div class="setting-cell">
+        <label for="vision-endpoint">接口地址（可留空）</label>
+        <input id="vision-endpoint" type="text" autocomplete="off" placeholder="留空就用上面模型接口的地址">
+      </div>
+      <div class="setting-cell">
+        <label for="vision-model">视觉模型名</label>
+        <input id="vision-model" type="text" autocomplete="off" placeholder="例如 doubao-vision-pro / gpt-4o-mini">
+      </div>
+      <div class="setting-cell">
+        <label for="vision-key">密钥（可留空）</label>
+        <input id="vision-key" type="password" autocomplete="off" placeholder="留空就用上面模型的密钥">
+      </div>
+      <div class="setting-actions">
+        <button id="vision-save" type="button">保存视觉模型</button>
+      </div>
+      <p class="setting-msg" id="vision-msg" role="status"></p>
+    </div>
+
+    <div class="card">
       <h3>店铺口径</h3>
       <p class="source-note" id="profile-note">这一份决定打包产能、临时工价、退损与证据门槛；换了它，活动页和结案线都会跟着变。</p>
       <div class="setting-cell">
@@ -948,10 +987,39 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     <div class="card">
       <h3>店铺授权</h3>
       <p class="source-note" id="oauth-state">正在读授权状态…</p>
-      <div class="setting-actions">
-        <a class="pick" id="oauth-link" href="/connect" target="_blank" rel="noopener">打开连接页</a>
+      <div class="setting-grid">
+        <div class="setting-cell">
+          <label for="oauth-provider">平台</label>
+          <select id="oauth-provider">
+            <option value="tiktok">TikTok Shop 美国站</option>
+            <option value="douyin">抖音电商（抖店）</option>
+          </select>
+        </div>
+        <div class="setting-cell">
+          <label for="oauth-shop">店铺 ID / Shop Cipher</label>
+          <input id="oauth-shop" type="text" autocomplete="off" placeholder="可留空，接上后再补">
+        </div>
+        <div class="setting-cell">
+          <label for="oauth-app-key">App Key</label>
+          <input id="oauth-app-key" type="text" autocomplete="off" placeholder="开发者后台的 App Key">
+        </div>
+        <div class="setting-cell">
+          <label for="oauth-app-secret">App Secret</label>
+          <input id="oauth-app-secret" type="password" autocomplete="off" placeholder="只写本机，不回显">
+        </div>
+        <div class="setting-cell wide">
+          <label for="oauth-secret-text">授权码 / access_token</label>
+          <textarea id="oauth-secret-text" rows="3" spellcheck="false"
+            placeholder="申请下来后，把授权码或 access_token 直接粘贴到这里。粘完点保存，就接上了。"></textarea>
+        </div>
       </div>
-      <p class="setting-msg">授权走标准的 state → 回调 → 换 token；本机没有平台应用资质时会落到模拟授权，链路真实、令牌是假的，页面会标明。</p>
+      <div class="setting-actions">
+        <button id="oauth-save" type="button">保存并接入</button>
+        <button id="oauth-clear" type="button" class="ghost">断开</button>
+        <a class="pick" id="oauth-link" href="/connect" target="_blank" rel="noopener">走平台授权流程</a>
+      </div>
+      <p class="setting-msg" id="oauth-msg" role="status"></p>
+      <p class="setting-msg">凭证只写本机 data/shop-credentials.json（权限 600），页面只显示令牌尾号。填了授权码就走真实换 token；只贴 access_token 就直接接上，重启后仍生效。</p>
     </div>
 
     <div class="card">

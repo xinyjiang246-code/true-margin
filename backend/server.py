@@ -24,6 +24,7 @@ from .clarify import resolve
 from .feishu_daily import WEBHOOK_ENV, build_card, preview, send, scripted_planner as grading_planner
 from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
+from . import vision_extract
 from .activity_threshold import evaluate as evaluate_activity, scenario
 from .action_plan import build as build_action_plan
 from . import activity_decision
@@ -42,20 +43,25 @@ FEISHU_APPS = ("飞书", "Feishu", "Lark")
 FEISHU_APP_ENV = "TRUE_MARGIN_FEISHU_APP"
 
 
-def open_feishu_app():
-    """国内飞书优先，没装再退到 Lark；可用 TRUE_MARGIN_FEISHU_APP 指定。"""
-    wanted = os.environ.get(FEISHU_APP_ENV)
-    if wanted in ("none", "web"):
-        return None
-    if wanted:
-        for folder in ("/Applications", str(Path.home() / "Applications")):
-            if (Path(folder) / f"{wanted}.app").exists():
-                return wanted
+def installed_feishu_apps():
+    """本机装了的飞书客户端，国内版优先；两个都装就都返回，让用户自己挑。"""
+    found = []
     for name in FEISHU_APPS:
         for folder in ("/Applications", str(Path.home() / "Applications")):
             if (Path(folder) / f"{name}.app").exists():
-                return name
-    return None
+                found.append(name)
+                break
+    return found
+
+
+def open_feishu_app():
+    wanted = os.environ.get(FEISHU_APP_ENV)
+    if wanted in ("none", "web"):
+        return None
+    apps = installed_feishu_apps()
+    if wanted and wanted in apps:
+        return wanted
+    return apps[0] if apps else None
 
 LOCAL_PAGES = {
     "/workspace": ("workspace.html", "text/html"),
@@ -294,6 +300,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         webhook = os.environ.get(WEBHOOK_ENV, "")
         return {
             "model": model_settings.state(demo=self.server.demo_model),
+            "vision": vision_extract.state(),
             "feishu": {"configured": bool(webhook), "env": WEBHOOK_ENV,
                        "tail": f"…{webhook[-6:]}" if webhook else ""},
             "oauth": store_oauth.status(),
@@ -391,7 +398,9 @@ class DemoHandler(BaseHTTPRequestHandler):
                           "sample_license": store.get("source_license", ""),
                           "imported": describe(self.server.imported) if self.server.imported else None,
                           "feishu_configured": bool(os.environ.get(WEBHOOK_ENV)),
+                          "feishu_apps": installed_feishu_apps(),
                           "model_ready": bool(model_config()) or self.server.demo_model,
+                          "vision_ready": bool(vision_extract.config()),
                           "model_mode": "demo" if self.server.demo_model else
                                         ("live" if model_config() else "none")})
         elif route == "/api/trace":
@@ -422,12 +431,34 @@ class DemoHandler(BaseHTTPRequestHandler):
             store_oauth.revoke()
             self._json(200, {"connected": False})
             return
-        investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/tracking",
+        if urllib.parse.urlparse(self.path).path == "/api/oauth/credentials":
+            size = int(self.headers.get("Content-Length", "0") or 0)
+            if not 0 < size <= MAX_BODY:
+                self._error(413, "请求长度无效。")
+                return
+            try:
+                request = json.loads(self.rfile.read(size))
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                result = store_oauth.save_credentials(request.get("provider") or "tiktok",
+                                                      request.get("app_key"), request.get("app_secret"),
+                                                      request.get("secret_text") or request.get("access_token"),
+                                                      request.get("shop"))
+            except (ValueError, InputError) as error:
+                self._json(400, {"saved": False, "message": str(error), "status": store_oauth.status()})
+                return
+            store_audit.record("config", request.get("actor"), "店铺授权（粘贴接入）",
+                               {"mode": result["mode"], "provider": request.get("provider")})
+            self._json(200, {"saved": True, "mode": result["mode"], "status": store_oauth.status()})
+            return
+        investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/extract-image",
+                        "/api/investigation/tracking",
                         "/api/investigation/clarify", "/api/investigation/feishu",
                         "/api/investigation/feishu-message", "/api/investigation/open-feishu",
                         "/api/investigation/activity", "/api/investigation/activity/decision",
                         "/api/investigation/reopen",
-                        "/api/config/model", "/api/config/model/test", "/api/config/profile")
+                        "/api/config/model", "/api/config/model/test", "/api/config/vision",
+                        "/api/config/profile")
         if self.server.investigation_only and self.path not in investigation_paths:
             self._error(404, "预提交运行包仅提供履约调查。")
             return
@@ -436,17 +467,28 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._error(404, "工具不存在。")
             return
         content_type = self.headers.get_content_type()
-        binary = self.path == "/api/investigation/import" and content_type != "application/json"
+        binary = (self.path in ("/api/investigation/import", "/api/investigation/extract-image")
+                  and content_type != "application/json")
         if content_type != "application/json" and not binary:
             self._error(415, "请发送 JSON。")
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            limit = UPLOAD_BODY if self.path in ("/api/workspace/upload", "/api/investigation/import") else MAX_BODY
+            limit = UPLOAD_BODY if self.path in ("/api/workspace/upload", "/api/investigation/import",
+                                                 "/api/investigation/extract-image") else MAX_BODY
             if not 0 < size <= limit:
                 self._error(413, "请求长度无效。")
                 return
             payload = self.rfile.read(size)
+            if self.path == "/api/investigation/extract-image" and binary:
+                filename = urllib.parse.unquote(self.headers.get("X-File-Name") or "")
+                try:
+                    found = vision_extract.extract(payload, filename)
+                except InputError as error:
+                    self._json(400, {"ok": False, "message": str(error)})
+                    return
+                self._json(200, {"ok": True} | found)
+                return
             if self.path == "/api/investigation/import" and binary:
                 filename = urllib.parse.unquote(self.headers.get("X-File-Name") or "")
                 sheet = urllib.parse.unquote(self.headers.get("X-Sheet") or "")
@@ -466,6 +508,14 @@ class DemoHandler(BaseHTTPRequestHandler):
                 store_audit.record("config", request.get("actor"), saved.get("host") or "模型接口",
                                    {"model": saved.get("model"), "endpoint": saved.get("host")})
                 self._json(200, {"saved": True, "model": saved})
+                return
+            if self.path == "/api/config/vision":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                saved = vision_extract.save(request.get("endpoint"), request.get("model"), request.get("key"))
+                store_audit.record("config", request.get("actor"), saved.get("model") or "视觉模型",
+                                   {"kind": "vision", "host": saved.get("host")})
+                self._json(200, {"saved": True, "vision": saved})
                 return
             if self.path == "/api/config/model/test":
                 self._json(200, model_settings.probe(demo=self.server.demo_model))
@@ -524,7 +574,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             if self.path == "/api/investigation/open-feishu":
                 if not isinstance(request, dict):
                     raise InputError("请求需要 JSON 对象。")
-                app = open_feishu_app()
+                wanted_app = str(request.get("app") or "").strip()
+                app = wanted_app if wanted_app in FEISHU_APPS or wanted_app in installed_feishu_apps() else open_feishu_app()
                 web = os.environ.get("TRUE_MARGIN_FEISHU_WEB", "https://www.feishu.cn/messenger/")
                 if request.get("dry_run") is True:
                     self._json(200, {"opened": False, "app": app, "web": web, "dry_run": True})

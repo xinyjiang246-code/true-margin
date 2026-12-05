@@ -1,5 +1,13 @@
 # TRUE MARGIN 进度与待办
 
+## 店铺授权：粘贴授权码直接接入 · 2026-12-06
+
+- 设置页「店铺授权」改成一张可填的表：平台、店铺 ID/Shop Cipher、App Key、App Secret、授权码/access_token。申请下来后粘进去点「保存并接入」即完成，不用改环境变量、不用等回调域名备案。
+- 两条路径：贴的是 access_token → 直接落盘接入（mode=pasted）；贴的是授权码且已填 App Key/Secret → 走平台真实换 token（mode=live）。只有 Key 没有码时状态明说「还差授权码」，不假装已接通。
+- 凭证写 data/shop-credentials.json（600，已加 .gitignore），令牌写 data/oauth-token.json，页面只显示尾号；断开只删令牌、保留 Key。重启时自动把 Key 装回环境变量，接入状态不丢。
+- 数据源页原「模拟授权接入店铺」改为「接入店铺（粘贴授权码）」，直接落到这张表。
+- 新增 tests/test_oauth_credentials.py 5 条；全量 231 条通过，preflight 0 阻断。
+
 ## 第四批：去补跳错页、时间不联动、补凭证手动选单、结果页结论被埋 · 2026-12-06
 
 - 导航 bug：结果页「去补→」原写错锚点 `#supplement-entry`，updateView 找不到就回退到第一个导航（活动页），这就是「补凭证怎么跳到这场做不做」的根因。改为 `#evidence-entry`，点「去补」稳落补充凭证页。

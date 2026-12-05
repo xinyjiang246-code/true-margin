@@ -23,6 +23,7 @@ frontend/node_modules/
 .env.*
 data/oauth-token.json
 data/oauth-state.json
+data/shop-credentials.json
 data/case-state.json
 
 # ---- 打包产物（可由脚本重建）----
