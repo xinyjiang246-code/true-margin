@@ -96,13 +96,17 @@ if ! git commit -q -m "auto: $(date '+%m-%d %H:%M') 自动同步 ${COUNT} 个文
 fi
 log "已提交 $COUNT 个文件：$(git log -1 --pretty=%h)"
 
-# 5. 对齐远端（不覆盖别人的提交）
+# 5. 对齐远端（不覆盖别人的提交；工作区可能刚被别的进程写脏，用 autostash 兜住）
 git fetch -q origin
 if git rev-parse --verify --quiet "origin/$BRANCH" >/dev/null; then
-  if ! git rebase "origin/$BRANCH" >/dev/null 2>&1; then
-    log "变基冲突，已中止，改动保留在本地提交里"
-    git rebase --abort 2>/dev/null
-    notify "与远端冲突，需要你处理一次（见 .git/autosync.log）"
+  if ! git rebase --autostash "origin/$BRANCH" >/dev/null 2>&1; then
+    if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+      log "变基冲突，已中止；本地提交保留，需要人工处理一次"
+      git rebase --abort 2>/dev/null
+      notify "与远端冲突，需要你处理一次（见 .git/autosync.log）"
+    else
+      log "变基没完成（工作区刚被写脏），提交保留在本地，下一轮重试"
+    fi
     exit 1
   fi
 fi

@@ -175,6 +175,10 @@ def main(url):
             page.wait_for_timeout(1500)
         else:
             findings["close_button"] = "没出现"
+            findings["close_probe"] = page.evaluate(
+                "() => ({stages: [...document.querySelectorAll('#cases .case-stage')].map(e => e.textContent),"
+                " buttons: [...document.querySelectorAll('#cases button')].map(e => e.textContent),"
+                " hash: location.hash, hidden: document.querySelector('section[data-view=\"results\"]').hidden})")
         shot(page, "11-closed-case")
         findings["triage_badge_after_close"] = (page.inner_text("#badge-triage")
                                                 if page.locator("#badge-triage").is_visible() else "(hidden)")
