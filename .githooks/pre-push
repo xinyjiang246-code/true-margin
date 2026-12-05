@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# 推送前体检：在提交前检查之外，跑单元测试和前端类型检查。
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/preflight.py --full

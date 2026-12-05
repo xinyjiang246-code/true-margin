@@ -1,0 +1,30 @@
+{
+  "workbook_file": "Online Retail.xlsx",
+  "bytes": 23715344,
+  "sha256": "43465a06f2ccf7c8b5bd2892bc7defb52f97487934fe93b16ae4c3936424676d",
+  "git_blob_sha1": "a58636c3714c4cca4e2e1cfe9a1fcb28af30494e",
+  "expected_git_blob_sha1": "a58636c3714c4cca4e2e1cfe9a1fcb28af30494e",
+  "data_rows": 541909,
+  "sheet": "Online Retail",
+  "columns": [
+    "InvoiceNo",
+    "StockCode",
+    "Description",
+    "Quantity",
+    "InvoiceDate",
+    "UnitPrice",
+    "CustomerID",
+    "Country"
+  ],
+  "canonical_sha256": "85872014ac8982607d6f9dfb22503fe7713bbf93b195a5b397efa02ea88390e2",
+  "csv_canonical_sha256": "85872014ac8982607d6f9dfb22503fe7713bbf93b195a5b397efa02ea88390e2",
+  "canonical_values_and_row_order_equal": true,
+  "pre_text_normalization_workbook_digest": "86f5ce2b1c58402562d94fc78418cfae583f811d2a86778427386ac61093cea1",
+  "normalization_version": "retail-cell-v2",
+  "normalization_notes": [
+    "Description is normalized to string; original data record 420392 stores number 20713 in XLSX and text 20713 in CSV. Original source files were not changed."
+  ],
+  "workbook_zip_crc_verified": true,
+  "verification_script": "scripts/verify_retail_download.py",
+  "verification_script_sha256": "f372feda1bfe4c9d5da74e416f310c2a38d0999dfbdc6791c3abad852fa78c21"
+}

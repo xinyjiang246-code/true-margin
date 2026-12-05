@@ -1,0 +1,124 @@
+{
+  "counts": {
+    "rows": 541909,
+    "cancellation_prefix_rows": 9288,
+    "negative_quantity_rows": 10624,
+    "nonpositive_price_rows": 2517,
+    "exact_duplicate_rows_after_first": 5268
+  },
+  "unique_invoice_identifiers": 25900,
+  "unique_stock_codes": 4070,
+  "country_count": 38,
+  "date_start": "2010-12-01 08:26:00",
+  "date_end": "2011-12-09 12:50:00",
+  "missing_fields": {
+    "Description": 1454,
+    "CustomerID": 135080
+  },
+  "csv_canonical_sha256": "85872014ac8982607d6f9dfb22503fe7713bbf93b195a5b397efa02ea88390e2",
+  "csv_file_sha256": "d07aec9960083af2339975a3f9d3b26313b342dcd9f86cce0b919b1cde639a44",
+  "csv_file_bytes": 45580638,
+  "archive_sha256": "9540b55941f5da4b5d9de26c4785cfc9f988a05be78c2f1a7104be3bc4e92c43",
+  "csv_zip_crc_verified": true,
+  "csv_source_encoding": "latin1",
+  "storage_subset": {
+    "file": "storage-reference-uk.csv",
+    "country": "United Kingdom",
+    "selection": "SKU whose UK description contains STORAGE BAG, STORAGE BOX or STORAGE CUBES; retain all UK rows for those SKU including cancellation and duplicate rows",
+    "source_rows": 2626,
+    "products": [
+      {
+        "stock_code": "21931",
+        "descriptions": [
+          "JUMBO STORAGE BAG SUKI"
+        ],
+        "source_rows": 1160,
+        "positive_sales_invoices": 1130,
+        "positive_sales_units": 12973,
+        "min_positive_unit_price_gbp": "1.65",
+        "max_positive_unit_price_gbp": "5.06"
+      },
+      {
+        "stock_code": "21930",
+        "descriptions": [
+          "JUMBO STORAGE BAG SKULLS"
+        ],
+        "source_rows": 699,
+        "positive_sales_invoices": 684,
+        "positive_sales_units": 5875,
+        "min_positive_unit_price_gbp": "1.65",
+        "max_positive_unit_price_gbp": "4.96"
+      },
+      {
+        "stock_code": "21430",
+        "descriptions": [
+          "SET/3 RED GINGHAM ROSE STORAGE BOX"
+        ],
+        "source_rows": 440,
+        "positive_sales_invoices": 426,
+        "positive_sales_units": 2657,
+        "min_positive_unit_price_gbp": "2.33",
+        "max_positive_unit_price_gbp": "7.62"
+      },
+      {
+        "stock_code": "84078A",
+        "descriptions": [
+          "SET/4 WHITE RETRO STORAGE CUBES "
+        ],
+        "source_rows": 154,
+        "positive_sales_invoices": 146,
+        "positive_sales_units": 375,
+        "min_positive_unit_price_gbp": "34.95",
+        "max_positive_unit_price_gbp": "76.55"
+      },
+      {
+        "stock_code": "21424",
+        "descriptions": [
+          "WOODLAND STORAGE BOX LARGE ",
+          "damages"
+        ],
+        "source_rows": 64,
+        "positive_sales_invoices": 59,
+        "positive_sales_units": 242,
+        "min_positive_unit_price_gbp": "2.55",
+        "max_positive_unit_price_gbp": "6.63"
+      },
+      {
+        "stock_code": "21427",
+        "descriptions": [
+          "SKULLS STORAGE BOX SMALL"
+        ],
+        "source_rows": 41,
+        "positive_sales_invoices": 38,
+        "positive_sales_units": 73,
+        "min_positive_unit_price_gbp": "2.1",
+        "max_positive_unit_price_gbp": "5.06"
+      },
+      {
+        "stock_code": "21426",
+        "descriptions": [
+          "WOODLAND STORAGE BOX SMALL"
+        ],
+        "source_rows": 39,
+        "positive_sales_invoices": 36,
+        "positive_sales_units": 152,
+        "min_positive_unit_price_gbp": "1.85",
+        "max_positive_unit_price_gbp": "4.96"
+      },
+      {
+        "stock_code": "21425",
+        "descriptions": [
+          "SKULLS STORAGE BOX LARGE"
+        ],
+        "source_rows": 29,
+        "positive_sales_invoices": 29,
+        "positive_sales_units": 81,
+        "min_positive_unit_price_gbp": "2.55",
+        "max_positive_unit_price_gbp": "6.77"
+      }
+    ],
+    "sha256": "62db2a652110f1f39077d4df1a68c39602a722d535fdb7b1a8b48b75ac0a72ab",
+    "source_kind": "observed_reference",
+    "currency": "GBP"
+  }
+}

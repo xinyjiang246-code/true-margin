@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>履约调查 · TRUE MARGIN</title>
+<style>
+:root{color-scheme:light;--ink:#233028;--quiet:#526459;--line:#c8d0c7;--paper:#fffefa;--green:#285342}
+*{box-sizing:border-box}body{background:#f8f7f1;color:var(--ink);font:16px/1.6 system-ui;margin:32px auto;max-width:1080px;padding:0 20px}
+header{letter-spacing:.07em;font-size:.8rem;font-weight:750}h1{margin:.9rem 0 .18rem}h2,h3{line-height:1.35}p{overflow-wrap:anywhere}
+.intro,.quiet,small{color:var(--quiet)}.layout{display:grid;grid-template-columns:minmax(240px,315px) minmax(0,1fr);gap:24px;align-items:start;margin:24px 0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}.panel h2:first-child{margin-top:0}
+label{display:block;margin:.65rem 0}input,select,button{font:inherit;padding:.38rem .62rem;max-width:100%}
+input:not([type=checkbox]),select,textarea{width:100%;border:1px solid #a5b5a9;border-radius:5px;background:white}
+textarea{font:inherit;padding:.38rem .62rem;resize:vertical}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem}
+button{color:white;background:var(--green);border:1px solid var(--green);border-radius:5px;cursor:pointer}
+button.secondary{background:transparent;color:var(--green)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #886332;outline-offset:3px}
+small{display:block}article{padding:.65rem 0;overflow-wrap:anywhere}a{color:var(--green)}summary{cursor:pointer;font-weight:650}
+.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:.8rem 0}.callout{background:#eef3eb;border-radius:6px;padding:12px 14px}
+.callout h3{margin:.15rem 0}.callout p{margin:.35rem 0}.evidence,.tools,.history{border-top:1px solid var(--line);margin-top:1rem;padding-top:.7rem}
+[hidden]{display:none!important}@media(max-width:690px){.layout{display:block}.panel+.panel{margin-top:16px}}
+</style>
+<script src="/investigation.js" defer></script>
+</head>
+<body>
+<header>TRUE MARGIN</header>
+<main>
+<h1>小店履约调查</h1>
+<p class="intro">核对晚到订单的交接与送达记录，找出下一步该查什么。</p>
+<div class="layout">
+<section class="panel" aria-labelledby="case-title">
+<h2 id="case-title">本次调查</h2>
+<p id="lead" class="callout">正在读取历史样本。</p>
+<label>想先查什么？ <textarea id="question" rows="2" maxlength="300" placeholder="可选，例如：晚到的订单都及时交接了吗？"></textarea></label>
+<button id="investigate" type="button" disabled>开始调查</button>
+<p id="status" role="status" class="quiet"></p>
+<fieldset id="model-permission" hidden>
+<legend>开始前确认</legend>
+<label><input type="checkbox" id="consent"> 允许将调查问题及本轮必要的样本字段发送给已配置模型</label>
+</fieldset>
+<details id="filters">
+<summary>调整调查范围</summary>
+<form id="scope">
+<label>商品 <select id="sku"><option value="">全店样本</option></select></label>
+<label>下单日期从 <input type="date" id="start" required></label>
+<label>到 <input type="date" id="end" required></label>
+<button id="scan" class="secondary" disabled>更新筛查</button>
+</form>
+</details>
+<div class="history"><p id="saved" class="quiet"></p><button id="restore" class="secondary" disabled>打开上次调查</button></div>
+</section>
+<section class="panel" aria-labelledby="ledger-title">
+<h2 id="ledger-title">调查台账</h2>
+<div id="findings" aria-live="polite"></div>
+<div class="actions">
+<button id="save" class="secondary" disabled>保存调查单</button>
+<button id="export" class="secondary" disabled>导出 HTML</button>
+</div>
+<section id="review" class="evidence" hidden>
+<h3>补充凭证</h3>
+<form id="supplement">
+<label>晚到订单 <select id="order" required></select></label>
+<label>记录类型 <select id="kind"><option value="handoff_receipt">仓库交接回执</option><option value="carrier_trace">承运商首次扫描</option></select></label>
+<label>事件时间（与历史记录同一当地时间） <input id="observed" type="datetime-local" step="1" required></label>
+<label>记录来源 <input id="source" maxlength="120" required placeholder="填写凭证出处"></label>
+<label><input type="checkbox" id="demo-evidence" checked> 标记为演示记录</label>
+<button id="example" class="secondary" type="button">填入演示交接回执</button>
+<button id="recheck">补证并重新检查</button>
+</form>
+<div id="comparison" aria-live="polite"></div>
+</section>
+</section>
+</div>
+<footer><small>Olist 巴西历史样本 · 2018 年 6–8 月</small></footer>
+</main>
+</body>
+</html>

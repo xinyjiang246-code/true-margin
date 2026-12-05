@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小T · TikTok Shop 广告归因助手</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #F4F6F9; color: #1F2329; height: 100vh; overflow: hidden; }
+  .app { display: flex; height: 100vh; max-width: 1440px; margin: 0 auto; background: #fff; box-shadow: 0 0 40px rgba(0,0,0,.06); }
+
+  /* 左侧会话栏 */
+  .sidebar { width: 268px; flex-shrink: 0; border-right: 1px solid #E8EBF0; background: #FAFBFD; display: flex; flex-direction: column; }
+  .brand { padding: 20px 18px 16px; border-bottom: 1px solid #E8EBF0; }
+  .brand-row { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #25F4EE, #FE2C55); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; }
+  .brand-name { font-size: 15px; font-weight: 600; }
+  .brand-sub { font-size: 11px; color: #8A9099; margin-top: 2px; }
+  .side-label { font-size: 11px; color: #9AA0A8; padding: 16px 18px 8px; letter-spacing: .5px; }
+  .conv-list { flex: 1; overflow-y: auto; padding: 0 10px; }
+  .conv { padding: 11px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 3px; display: flex; gap: 9px; align-items: flex-start; }
+  .conv:hover { background: #EFF2F7; }
+  .conv.active { background: #E8F4FF; }
+  .conv-ico { width: 20px; height: 20px; border-radius: 5px; background: #E5EAF2; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; color: #5A6472; }
+  .conv.active .conv-ico { background: #D1E9FF; color: #1565C0; }
+  .conv-txt { min-width: 0; }
+  .conv-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv-desc { font-size: 11px; color: #9AA0A8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-foot { padding: 14px 18px; border-top: 1px solid #E8EBF0; font-size: 11px; color: #9AA0A8; line-height: 1.6; }
+
+  /* 右侧对话区 */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { height: 62px; flex-shrink: 0; border-bottom: 1px solid #E8EBF0; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .topbar-title { font-size: 15px; font-weight: 600; }
+  .topbar-meta { font-size: 12px; color: #8A9099; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; background: #E8F5E9; color: #2E7D32; font-size: 11px; margin-left: 10px; }
+  .messages { flex: 1; overflow-y: auto; padding: 26px 32px; scroll-behavior: smooth; }
+  .msg { display: flex; gap: 12px; margin-bottom: 22px; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg.user { flex-direction: row-reverse; }
+  .msg .av { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+  .msg.agent .av { background: linear-gradient(135deg, #25F4EE, #FE2C55); color: #fff; }
+  .msg.user .av { background: #E5EAF2; color: #5A6472; }
+  .bubble { max-width: 76%; font-size: 14px; line-height: 1.7; padding: 12px 16px; border-radius: 10px; word-break: break-word; }
+  .msg.agent .bubble { background: #F5F7FA; border: 1px solid #ECEFF4; border-top-left-radius: 3px; }
+  .msg.user .bubble { background: #1565C0; color: #fff; border-top-right-radius: 3px; }
+  .bubble strong { color: #0D47A1; }
+  .msg.user .bubble strong { color: #fff; }
+
+  /* 工具调用卡片 */
+  .toolcard { max-width: 82%; border: 1px solid #D7DEE8; border-radius: 10px; overflow: hidden; background: #fff; font-size: 13px; }
+  .tool-head { padding: 9px 14px; background: #F0F4FA; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .tool-head .dot { width: 7px; height: 7px; border-radius: 50%; background: #1D9E75; }
+  .tool-head .dot.err { background: #E24B4A; }
+  .tool-name { font-family: ui-monospace, Menlo, monospace; font-weight: 600; color: #185FA5; font-size: 12px; }
+  .tool-status { margin-left: auto; font-size: 11px; color: #8A9099; }
+  .tool-body { display: none; padding: 12px 14px; border-top: 1px solid #ECEFF4; }
+  .toolcard.open .tool-body { display: block; }
+  .tool-lbl { font-size: 11px; color: #8A9099; margin: 6px 0 4px; letter-spacing: .3px; }
+  .tool-body pre { background: #F7F9FC; border: 1px solid #ECEFF4; border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.6; overflow-x: auto; color: #374151; white-space: pre-wrap; }
+  .tool-body pre.err { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+
+  /* 结论卡片 */
+  .resultcard { max-width: 84%; border: 1px solid #C9D9EC; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 3px 14px rgba(21,101,192,.08); }
+  .rc-head { padding: 13px 18px; background: linear-gradient(100deg, #0D47A1, #1565C0); color: #fff; display: flex; align-items: center; gap: 10px; }
+  .rc-head .t { font-size: 14px; font-weight: 600; }
+  .rc-head .risk { margin-left: auto; font-size: 11px; background: rgba(255,255,255,.18); padding: 3px 9px; border-radius: 12px; }
+  .rc-body { padding: 6px 18px 16px; }
+  .rc-row { padding: 11px 0; border-bottom: 1px dashed #E8EBF0; }
+  .rc-row:last-child { border-bottom: none; }
+  .rc-k { font-size: 11px; color: #1565C0; font-weight: 600; margin-bottom: 5px; letter-spacing: .3px; }
+  .rc-cn { font-size: 13.5px; line-height: 1.65; color: #1F2329; }
+  .rc-en { font-size: 11.5px; line-height: 1.5; color: #8A9099; margin-top: 3px; font-style: italic; }
+  .rc-warn .rc-k { color: #B45309; }
+  .rc-warn .rc-cn { color: #92400E; }
+  .rc-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { padding: 8px 15px; border-radius: 7px; font-size: 12.5px; cursor: pointer; border: 1px solid #D7DEE8; background: #fff; color: #374151; }
+  .btn.primary { background: #1565C0; border-color: #1565C0; color: #fff; }
+  .btn:hover { opacity: .88; }
+
+  /* 快捷回复 */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; max-width: 76%; margin-top: 8px; }
+  .chip { padding: 7px 13px; border: 1px solid #1565C0; color: #1565C0; border-radius: 16px; font-size: 12.5px; cursor: pointer; background: #fff; }
+  .chip:hover { background: #E8F4FF; }
+
+  /* 输入区 */
+  .input-area { flex-shrink: 0; border-top: 1px solid #E8EBF0; padding: 16px 24px 20px; background: #fff; }
+  .input-box { display: flex; gap: 10px; align-items: center; border: 1px solid #D7DEE8; border-radius: 10px; padding: 7px 8px 7px 15px; }
+  .input-box:focus-within { border-color: #1565C0; box-shadow: 0 0 0 3px rgba(21,101,192,.08); }
+  #inp { flex: 1; border: none; outline: none; font-size: 14px; font-family: inherit; }
+  #send { padding: 9px 20px; background: #1565C0; color: #fff; border: none; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  #send:hover { background: #0D47A1; }
+  .hint { font-size: 11px; color: #9AA0A8; margin-top: 9px; }
+
+  /* 执行预览弹窗 */
+  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal-mask.show { display: flex; }
+  .modal { width: 460px; max-width: 92vw; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .modal-h { padding: 18px 22px; border-bottom: 1px solid #E8EBF0; font-size: 15px; font-weight: 600; }
+  .modal-b { padding: 20px 22px; font-size: 13px; line-height: 1.8; }
+  .modal-b .step { padding: 8px 0; border-bottom: 1px dashed #E8EBF0; }
+  .modal-b .note { margin-top: 14px; padding: 10px 12px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 7px; color: #92400E; font-size: 12px; }
+  .modal-f { padding: 14px 22px; border-top: 1px solid #E8EBF0; display: flex; justify-content: flex-end; gap: 9px; }
+  .typing { display: flex; gap: 4px; padding: 4px 0; }
+  .typing i { width: 5px; height: 5px; background: #9AA0A8; border-radius: 50%; animation: blink 1s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,60%,100% { opacity: .25; } 30% { opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-row">
+        <div class="avatar">T</div>
+        <div>
+          <div class="brand-name">小T · 广告归因助手</div>
+          <div class="brand-sub">TikTok Shop 中小卖家版</div>
+        </div>
+      </div>
+    </div>
+    <div class="side-label">演示场景</div>
+    <div class="conv-list" id="convList"></div>
+    <div class="side-foot">Demo 环境 · 所有数据为模拟<br>不连接真实广告账户</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <span class="topbar-title" id="title">广告 ROAS 高，为什么没多赚钱</span>
+        <span class="badge">场景 1 · 核心链路</span>
+      </div>
+      <div class="topbar-meta">时区 Shanghai · 数据截至 2026-11-23</div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="input-area">
+      <div class="input-box">
+        <input id="inp" placeholder="输入你的问题，或点击左侧场景…" autocomplete="off">
+        <button id="send">发送</button>
+      </div>
+      <div class="hint">提示：点击工具卡片可展开查看调用参数与返回结果 · 结论卡片上中文下英文</div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-mask" id="modal">
+  <div class="modal">
+    <div class="modal-h">拟执行清单 · 需你确认</div>
+    <div class="modal-b" id="modalBody"></div>
+    <div class="modal-f">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn primary" onclick="closeModal()">确认（演示）</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const $ = id => document.getElementById(id);
+const msgs = $('messages');
+
+function scroll() { msgs.scrollTop = msgs.scrollHeight; }
+
+function addAgent(html, delay = 420) {
+  return (async () => {
+    await sleep(delay);
+    const d = document.createElement('div');
+    d.className = 'msg agent';
+    d.innerHTML = '<div class="av">T</div><div class="bubble">' + html + '</div>';
+    msgs.appendChild(d); scroll();
+  })();
+}
+function addUser(text, delay = 200) {
+  return (async () => {
+    await sleep(delay);
+    const d = document.createElement('div');
+    d.className = 'msg user';
+    d.innerHTML = '<div class="av">我</div><div class="bubble">' + text + '</div>';
+    msgs.appendChild(d); scroll();
+  })();
+}
+function addTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg agent'; d.id = 'typing';
+  d.innerHTML = '<div class="av">T</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>';
+  msgs.appendChild(d); scroll();
+}
+function rmTyping() { const t = $('typing'); if (t) t.remove(); }
+
+function addTool(name, params, result, delay = 520, isErr = false) {
+  return (async () => {
+    await sleep(delay);
+    const d = document.createElement('div');
+    d.className = 'msg agent';
+    const p = JSON.stringify(params, null, 2);
+    d.innerHTML = `<div class="av">T</div><div class="toolcard">
+      <div class="tool-head" onclick="this.parentNode.classList.toggle('open')">
+        <span class="dot ${isErr ? 'err' : ''}"></span>
+        <span class="tool-name">${name}</span>
+        <span class="tool-status">${isErr ? '失败 · 已触发兜底' : '成功 · 点击展开'} ▾</span>
+      </div>
+      <div class="tool-body">
+        <div class="tool-lbl">调用参数 PARAMETERS</div>
+        <pre>${p}</pre>
+        <div class="tool-lbl">返回结果 RESULT</div>
+        <pre class="${isErr ? 'err' : ''}">${result}</pre>
+      </div>
+    </div>`;
+    msgs.appendChild(d); scroll();
+  })();
+}
+
+function addChips(question, options, onPick) {
+  const d = document.createElement('div');
+  d.className = 'msg agent';
+  let chips = options.map((o,i) => `<span class="chip" data-i="${i}">${o.label}</span>`).join('');
+  d.innerHTML = `<div class="av">T</div><div><div class="bubble">${question}</div><div class="chips">${chips}</div></div>`;
+  msgs.appendChild(d); scroll();
+  d.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+    const i = +c.dataset.i;
+    d.querySelectorAll('.chip').forEach(x => x.remove());
+    addUser(options[i].label, 80);
+    onPick(options[i].value);
+  });
+}
+
+function addCard(data) {
+  const d = document.createElement('div');
+  d.className = 'msg agent';
+  const row = (k, cn, en, warn) => `<div class="rc-row ${warn ? 'rc-warn' : ''}">
+      <div class="rc-k">${k}</div><div class="rc-cn">${cn}</div><div class="rc-en">${en}</div></div>`;
+  d.innerHTML = `<div class="av">T</div><div class="resultcard">
+    <div class="rc-head"><span class="t">${data.title}</span><span class="risk">${data.risk}</span></div>
+    <div class="rc-body">
+      ${row('1 · 保护规则 GUARDRAIL', data.guard, data.guardEn, false)}
+      ${row('2 · 问题 PROBLEM', data.problem, data.problemEn, false)}
+      ${row('3 · 核查证据 EVIDENCE', data.evidence, data.evidenceEn, false)}
+      ${row('4 · 主因与排除 CAUSE & EXCLUSION', data.cause, data.causeEn, false)}
+      ${row('5 · 数据缺口 DATA GAP', data.gap, data.gapEn, true)}
+      ${row('6 · 动作清单 ACTIONS', data.actions, data.actionsEn, false)}
+      ${row('7 · 授权边界 HUMAN APPROVAL', data.approval, data.approvalEn, false)}
+      <div class="rc-actions">
+        <button class="btn primary" onclick="openModal()">同意建议</button>
+        <button class="btn" onclick="addAgent('已忽略本次建议。如需重新分析，告诉我新的时间窗或商品即可。', 300)">忽略</button>
+      </div>
+    </div>
+  </div>`;
+  msgs.appendChild(d); scroll();
+}
+
+function openModal() {
+  $('modalBody').innerHTML = `
+    <div class="step">① 暂停 GMV Max – Cat Tree US 的预算扩张（当前 $120/天）</div>
+    <div class="step">② 设置 2 周开关对照：W+1 停投，W+2 恢复，比较全店净订单</div>
+    <div class="step">③ 按到手毛利倒推 CPA 上限：$15.0 / 单</div>
+    <div class="note">演示环境：以上仅为拟执行清单，不会连接真实 TikTok Shop 账户，也不会产生任何实际改动。真实系统中需人工审核后执行。</div>`;
+  $('modal').classList.add('show');
+}
+function closeModal() { $('modal').classList.remove('show'); }
+
+/* ============ 场景定义 ============ */
+const scenarios = [
+  { id: 'main', icon: '1', title: '广告 ROAS 高，为什么没多赚钱', desc: '核心链路 · 归因幻觉', tag: '场景 1 · 核心链路' },
+  { id: 'vague', icon: '2', title: '诉求模糊：生意不太好', desc: '澄清能力演示', tag: '场景 2 · 澄清' },
+  { id: 'nodata', icon: '3', title: '数据不足的 SKU', desc: '标记未知不编造', tag: '场景 3 · 数据边界' },
+  { id: 'fail', icon: '4', title: '工具调用失败', desc: '兜底与降级', tag: '场景 4 · 工具异常' },
+  { id: 'change', icon: '5', title: '数据变化后结论改变', desc: '同一问题不同答案', tag: '场景 5 · 数据敏感' }
+];
+
+let current = 'main';
+function renderList() {
+  $('convList').innerHTML = scenarios.map(s =>
+    `<div class="conv ${s.id===current?'active':''}" onclick="run('${s.id}')">
+      <div class="conv-ico">${s.icon}</div>
+      <div class="conv-txt"><div class="conv-title">${s.title}</div><div class="conv-desc">${s.desc}</div></div>
+    </div>`).join('');
+}
+
+async function reset(title, tag) {
+  msgs.innerHTML = '';
+  $('title').textContent = title;
+  document.querySelector('.badge').textContent = tag;
+  current = tag.split('·')[1] ? scenarios.find(s => s.tag === tag)?.id || current : current;
+  renderList();
+}
+
+/* 场景 1：核心链路 */
+async function runMain() {
+  await reset('广告 ROAS 高，为什么没多赚钱', scenarios[0].tag); current='main'; renderList();
+  await addUser('我这个月广告面板 ROAS 5.0，看着挺好，但账户里好像没多赚到钱，怎么回事？');
+  await addAgent('我先确认两件事，避免误判。<br>① 看哪段时间？② 是全部商品，还是某个具体 SKU？');
+  addChips('请选择分析范围：', [
+    { label: '最近 4 周 · 全部 SKU', value: 'all' },
+    { label: '最近 4 周 · 猫爬架 Cat Tree', value: 'cat' }
+  ], async () => {
+    addTyping();
+    await addAgent('好，我先拉取广告报表和全店订单做交叉核对。', 500); rmTyping();
+    await addTool('tiktok_ads.get_campaign_report',
+      { marketplace: 'US', range: 'W1-W4', campaign: 'GMV Max - Cat Tree US', metrics: ['spend','attributed_orders','roas','ctr','cvr'] },
+      `{\n  "spend": 4200.0,\n  "attributed_orders": 210,\n  "panel_roas": 5.2,\n  "ctr": 0.034,\n  "cvr": 0.026,\n  "note": "归因口径含自然流量订单"\n}`);
+    await addTool('shop.get_store_orders',
+      { marketplace: 'US', range: 'W0-W4', sku: 'CT-001', group_by: 'week' },
+      `{\n  "W0_未投": { "total": 180, "organic": 180 },\n  "W1_投":   { "total": 195, "organic": 75, "ad_attributed": 120 },\n  "W2_投":   { "total": 198, "organic": 73, "ad_attributed": 125 },\n  "W3_投":   { "total": 191, "organic": 70, "ad_attributed": 121 },\n  "W4_停投": { "total": 190, "organic": 190 },\n  "增量结论": "投放期周均 195 单 vs 停投 190 单 ≈ +5 单/周"\n}`);
+    await addTool('shop.get_sku_cost',
+      { sku: 'CT-001', marketplace: 'US' },
+      `{\n  "price": 39.99,\n  "platform_fee": 3.20,\n  "creator_commission": 6.00,\n  "shipping_packaging": 7.50,\n  "refund_loss": 4.00,\n  "ad_cost_per_order": 20.00,\n  "contribution_per_order": -0.71\n}`);
+    addTyping();
+    await addAgent('三张表对完了，有个反直觉的结论：<strong>面板 ROAS 5.2，但每单到手是负的。</strong>下面是完整结论卡片。', 500); rmTyping();
+    await sleep(250);
+    addCard({
+      title: '广告归因结论卡 · Cat Tree US',
+      risk: '高风险 HIGH',
+      guard: '按固定规则，不自动改预算、不承诺效果；仅输出诊断与建议。',
+      guardEn: 'Per guardrail: no automatic budget change, no guaranteed outcome. Diagnosis only.',
+      problem: '面板 ROAS 5.2，但全店周均只多 5 单；每单到手贡献 −$0.71。',
+      problemEn: 'Panel ROAS 5.2, yet store orders grew only ~5/week. Contribution per order is −$0.71.',
+      evidence: '花费 $4,200 / 归因 210 单（来源：广告报表 W1–W4）；投放期 195 单 vs 停投 190 单（来源：全店订单）；到手 −$0.71（来源：成本表）。',
+      evidenceEn: 'Spend $4,200 / 210 attributed orders (ad report); 195 vs 190 orders/week (store orders); −$0.71 contribution (cost table).',
+      cause: '主因：归因幻觉——面板把自然订单算进广告贡献。已排除「素材变差」（CTR 3.4% 未跌）与「商品转化问题」（CVR 2.6% 正常）。',
+      causeEn: 'Cause: attribution illusion — organic orders counted as ad-driven. Ruled out creative fatigue (CTR 3.4% stable) and CVR issue (2.6% normal).',
+      gap: '缺第三方归因工具交叉验证；开关对照仅 1 轮，置信度：中。',
+      gapEn: 'No third-party attribution cross-check; only one on/off cycle. Confidence: medium.',
+      actions: '① 暂停扩量，别加预算 ② 做 2 周开关对照测真实增量 ③ 按到手毛利倒推 CPA 上限 $15/单。',
+      actionsEn: '1) Pause scaling. 2) Run a 2-week on/off test. 3) Reset CPA ceiling to $15/order.',
+      approval: '点「同意建议」仅生成拟执行清单，不连接真实账户。',
+      approvalEn: 'Approval produces a preview checklist only; no live account changes.'
+    });
+  });
+}
+
+/* 场景 2：诉求模糊 */
+async function runVague() {
+  await reset('诉求模糊：生意不太好', scenarios[1].tag); current='vague'; renderList();
+  await addUser('最近生意不太好，你帮我看看？');
+  await addAgent('可以，但"不太好"可能指好几件事。我需要你选一个方向，才能取对数据。');
+  addChips('你想看的是哪一类问题？', [
+    { label: '广告投放效果', value: 'ad' },
+    { label: '商品转化下滑', value: 'cvr' },
+    { label: '退款率变高', value: 'refund' }
+  ], async (v) => {
+    await addAgent(`明白了，看<strong>${v==='ad'?'广告投放效果':v==='cvr'?'商品转化':'退款率'}</strong>。还需要时间窗：最近 4 周可以吗？`);
+    addChips('确认时间窗：', [
+      { label: '最近 4 周，可以', value: 'yes' },
+      { label: '改成最近 8 周', value: '8w' }
+    ], async () => {
+      addTyping();
+      await addAgent('已收到。这就是"诉求模糊 → 澄清 → 再分析"的完整链路；实际分析会按你选的方向调用对应工具。', 600); rmTyping();
+      await addAgent('如果把"生意不太好"直接当成广告问题去查，很容易给出错误建议——这是本场景要证明的第一件事。', 400);
+    });
+  });
+}
+
+/* 场景 3：数据不足 */
+async function runNoData() {
+  await reset('数据不足的 SKU', scenarios[2].tag); current='nodata'; renderList();
+  await addUser('帮我看一下新品「Foldable Dog Ramp」最近 4 周的广告 ROAS 怎么样？');
+  await addTool('shop.get_sku_cost',
+    { sku: 'DR-009', marketplace: 'US', range: 'W1-W4' },
+    `{\n  "error": "SKU_NOT_FOUND",\n  "message": "该 SKU 在 W1-W4 无广告投放记录",\n  "available_skus": ["CT-001", "CT-002", "MT-004"]\n}`);
+  await addAgent('查了一下，这个 SKU 在最近 4 周<strong>没有广告投放数据</strong>，只有商品卡自然流量记录。<br><br>我不会给它编一个 ROAS。可选做法：');
+  addChips('怎么处理？', [
+    { label: '看它已有的自然流量数据', value: 'organic' },
+    { label: '换成有投放的 SKU 分析', value: 'other' }
+  ], async (v) => {
+    await addAgent(v === 'organic'
+      ? '已切到自然流量口径：该 SKU 近 4 周曝光 12,400、点击 380（CTR 3.1%），无广告花费。因此"广告 ROAS"这个问题本身不成立。'
+      : '已切到 CT-001（猫爬架），它有完整投放数据，可以走标准归因流程。', 450);
+    await addAgent('这正是设计原则：<strong>遇到缺失数据，明确标记未知，而不是补一个看起来合理的数字。</strong>', 400);
+  });
+}
+
+/* 场景 4：工具失败 */
+async function runFail() {
+  await reset('工具调用失败', scenarios[3].tag); current='fail'; renderList();
+  await addUser('查一下猫爬架最近 4 周的广告花费和全店订单对比');
+  await addTool('tiktok_ads.get_campaign_report',
+    { marketplace: 'US', range: 'W1-W4', campaign: 'GMV Max - Cat Tree US' },
+    `{\n  "error": "AD_API_TIMEOUT",\n  "http_status": 504,\n  "message": "上游广告接口超时（模拟）",\n  "retry": "1/2"\n}`, 520, true);
+  await addAgent('广告接口超时了。我按兜底规则重试一次，如果还失败就改用已缓存的数据并标注来源。', 450);
+  await addTool('tiktok_ads.get_campaign_report',
+    { marketplace: 'US', range: 'W1-W4', campaign: 'GMV Max - Cat Tree US', source: 'cache', cached_at: '2026-11-23' },
+    `{\n  "spend": 4200.0,\n  "attributed_orders": 210,\n  "panel_roas": 5.2,\n  "source": "cached_snapshot",\n  "freshness": "2 days ago"\n}`);
+  await addAgent('重试成功，但用的是<strong>2 天前的缓存快照</strong>。结论可以出，但证据链里会把"数据新鲜度"列为缺口——这是工具失败场景下该有的诚实。', 480);
+}
+
+/* 场景 5：数据变化 */
+async function runChange() {
+  await reset('数据变化后结论改变', scenarios[4].tag); current='change'; renderList();
+  await addUser('猫爬架广告 ROAS 5.2，要不要继续加预算？');
+  await addTool('shop.get_store_orders',
+    { dataset: 'A', range: 'W1-W4', sku: 'CT-001' },
+    `{\n  "dataset": "A · 原始",\n  "投放期周均订单": 195,\n  "停投期周均订单": 190,\n  "增量": "+5 单/周"\n}`);
+  await addAgent('<strong>基于数据集 A：</strong>增量几乎为零，面板 ROAS 5.2 主要来自自然订单被计入归因。<span style="color:#B45309">建议：暂停扩量，先做开关对照。</span>', 500);
+  await addAgent('现在我把数据换一组，看结论会不会变。', 500);
+  addChips('切换到数据集 B（同一问题、不同数据）：', [
+    { label: '切换：投放期订单明显增长', value: 'b' }
+  ], async () => {
+    await addTool('shop.get_store_orders',
+      { dataset: 'B', range: 'W1-W4', sku: 'CT-001' },
+      `{\n  "dataset": "B · 修正后",\n  "投放期周均订单": 246,\n  "停投期周均订单": 180,\n  "增量": "+66 单/周",\n  "note": "补录了 W3 站外活动带来的真实新增订单"\n}`);
+    await addAgent('<strong>基于数据集 B：</strong>投放期比停投期多 66 单/周，真实增量成立。<span style="color:#2E7D32">建议：可小步加预算，同时监控边际 CPA。</span>', 520);
+    await addAgent('同一个问题、两个结论——因为数据变了，判断跟着变。这正是赛题要求 3 里"体现数据变化后助手如何调整判断"的演示。', 450);
+  });
+}
+
+async function run(id) {
+  const map = { main: runMain, vague: runVague, nodata: runNoData, fail: runFail, change: runChange };
+  await (map[id] || runMain)();
+}
+
+$('send').onclick = () => {
+  const v = $('inp').value.trim(); if (!v) return;
+  $('inp').value = '';
+  msgs.innerHTML = '';
+  addUser(v, 50);
+  addAgent('收到。这是演示环境，我用核心场景的标准链路演示：先澄清范围，再调工具交叉验证，最后给结论卡片。<br>如果你要看其他场景，点左侧列表即可。', 500);
+  setTimeout(() => addChips('你想直接开始哪个演示？', [
+    { label: '广告 ROAS 归因（完整链路）', value: 'main' },
+    { label: '数据变化 → 结论改变', value: 'change' }
+  ], v2 => run(v2)), 900);
+};
+$('inp').onkeydown = e => { if (e.key === 'Enter') $('send').click(); };
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+
+renderList();
+runMain();
+</script>
+</body>
+</html>

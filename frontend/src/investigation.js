@@ -1,0 +1,1782 @@
+'use strict';
+
+const byId = id => document.getElementById(id);
+const LAST = 'true-margin:investigation2';
+const navLinks = [...document.querySelectorAll('.side-nav [data-panel]')];
+const views = [...document.querySelectorAll('[data-view]')];
+let scopeName = '全店';
+let storeOrders = null;
+let sourceId = 'sample';
+
+// sku 留空＝交给后端从当前数据源的目录里取；问句里点名了商品再由解析覆盖。
+// 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
+const ACTIVITY = { minutes_after: 180, discount_after: 0.18, packers: 1, sku: '' };
+let activityLoaded = false;
+
+function paintSeg() {
+  for (const seg of document.querySelectorAll('#activity-controls .seg')) {
+    const key = seg.dataset.key;
+    for (const btn of seg.querySelectorAll('button')) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.value) === ACTIVITY[key]));
+    }
+  }
+}
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g,
+  char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+// 每一次请求带序号：切数据源或连点两下时，只让最后一次的结果落到页面上，
+// 否则上一家店的数字会盖住这一家店的。
+let activitySeq = 0;
+
+async function loadActivity(question, manual) {
+  const verdict = byId('activity-verdict');
+  if (!verdict) return;
+  const q = question ?? byId('activity-question').value;
+  const seq = ++activitySeq;
+  verdict.textContent = '正在算';
+  verdict.dataset.tone = 'muted';
+  try {
+    const response = await fetch('/api/investigation/activity', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...ACTIVITY, question: q, manual: manual || [],
+                             consent: Boolean(byId('consent') && byId('consent').checked),
+                             source: sourceId })
+    });
+    const data = await response.json();
+    if (seq !== activitySeq) return;
+    if (!response.ok) throw new Error(data.error?.message || '接口没有返回结果');
+    renderActivity(data);
+  } catch (error) {
+    if (seq !== activitySeq) return;
+    verdict.textContent = '这一次没算出来';
+    verdict.dataset.tone = 'muted';
+    byId('activity-reason').textContent = `${error.message}。下面的开关还能改，改完再算一次。`;
+    clearActivityResult();
+  }
+}
+
+function clearActivityResult() {
+  for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
+                    'activity-detail']) byId(id).innerHTML = '';
+  for (const id of ['activity-ranking', 'activity-notes']) byId(id).hidden = true;
+  byId('activity-note').textContent = '';
+}
+
+function renderUnderstood(d) {
+  const box = byId('activity-understood');
+  const items = Array.isArray(d.understood) ? d.understood : [];
+  if (!items.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = items.map(item =>
+    `<span data-from="${item.from ? 1 : 0}" title="${item.from ? '来自你的问句' : '沿用当前设置'}">` +
+    `${esc(item.key)} <b>${esc(item.value)}</b></span>`).join('');
+}
+
+function renderActivity(d) {
+  const unit = d.currency === 'USD' ? '$' : '元';
+  const verdict = byId('activity-verdict');
+  const clarify = byId('activity-clarify');
+  const p = d.params || {};
+  for (const key of ['minutes_after', 'discount_after', 'packers', 'sku']) {
+    if (p[key] !== undefined) ACTIVITY[key] = p[key];
+  }
+  paintSeg();
+
+  const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
+  byId('activity-read').textContent = (Array.isArray(d.manual) && d.manual.length)
+    ? `这一轮按你刚改的${d.manual.map(key => manualNames[key] || key).join('、')}算，问句只作背景。`
+    : d.source === 'model'
+      ? '这句问话由模型解析成参数；模型只提参数，钱和单量仍由计算器算。'
+      : '这句问话在本地解析成参数（不联网）；下面的开关和它是同一组数，改哪个都算同一笔账。';
+  byId('activity-read').hidden = false;
+
+  const options = (list) => (list || []).map(option =>
+    `<button type="button" class="ask-chip" data-text="${esc(option.text)}">${esc(option.label)}</button>`).join('');
+
+  if (d.ask) {
+    verdict.textContent = '还差一个数';
+    verdict.dataset.tone = 'muted';
+    byId('activity-reason').textContent = d.ask.question;
+    byId('activity-read').hidden = true;
+    byId('activity-understood').hidden = true;
+    clarify.hidden = false;
+    clarify.innerHTML = options(d.ask.options);
+    clearActivityResult();
+    return;
+  }
+  if (d.unsupported) {
+    verdict.textContent = '这个算不了';
+    verdict.dataset.tone = 'muted';
+    byId('activity-reason').textContent =
+      `${d.unsupported.reason}。我能算的是多播多久、折扣多深、几个人打包，还有主推哪一款。`;
+    byId('activity-read').hidden = true;
+    byId('activity-understood').hidden = true;
+    clarify.hidden = false;
+    clarify.innerHTML = options(d.unsupported.offers);
+    clearActivityResult();
+    return;
+  }
+  clarify.hidden = true;
+  clarify.innerHTML = '';
+  renderUnderstood(d);
+
+  verdict.textContent = d.answer.verdict || '';
+  verdict.dataset.tone = d.answer.tone || 'muted';
+  byId('activity-reason').textContent = d.answer.lead || '';
+
+  const cards = d.answer.cards || [];
+  byId('activity-tri').innerHTML = cards.map((card, index) =>
+    `<div${index === 0 ? ' class="lead"' : ''}><small>${esc(card.label)}</small>` +
+    `<b>${esc(card.value)}</b><em>${esc(card.note)}</em></div>`).join('');
+
+  const ranking = d.answer.ranking;
+  const board = byId('activity-ranking');
+  if (Array.isArray(ranking) && ranking.length) {
+    board.hidden = false;
+    board.innerHTML = '<table><thead><tr><th>款</th><th>每单净贡献</th><th>近 8 周周销</th><th>每周贡献</th></tr></thead><tbody>'
+      + ranking.map(row => `<tr><td>${esc(row.name)}</td>`
+        + `<td class="num">${row.unit < 0 ? '-' : ''}${unit}${Math.abs(row.unit).toFixed(2)}</td>`
+        + `<td class="num">${row.weekly} 件</td>`
+        + `<td class="num">${row.value < 0 ? '-' : ''}${unit}${Math.abs(row.value).toFixed(0)}</td></tr>`).join('')
+      + '</tbody></table>';
+  } else {
+    board.hidden = true;
+    board.innerHTML = '';
+  }
+
+  const notes = [...(d.answer.notes || [])];
+  const missing = Array.isArray(d.assumptions) ? d.assumptions : [];
+  if (missing.length) {
+    notes.push(`你的订单表里没有${missing.join('、')}，这几项用的是示例参数，结论只作方向参考。`);
+  }
+  const list = byId('activity-notes');
+  list.hidden = notes.length === 0;
+  list.innerHTML = notes.map(text => `<li>${esc(text)}</li>`).join('');
+  if (missing.length && list.lastElementChild) list.lastElementChild.className = 'warn';
+
+  const late = d.after_sales || {};
+  const stock = d.stock || {};
+  if (late.late_orders !== undefined && stock.units_sold !== undefined) {
+    const lateNote = late.late_orders > 0
+      ? `你得多花 ${late.extra_minutes} 分钟跟单；全店 ${d.orders_total || 0} 笔里已有 ${d.late_total || 0} 笔要跟 →`
+      : '近半年没有晚到记录';
+    byId('activity-follow').innerHTML = `
+      <a href="#triage"><small>这场之后要跟的单</small>
+        <b>约 ${Math.round(late.late_orders)} 单会晚到</b>
+        <em>${lateNote}</em></a>
+      <div><small>库存还压着</small>
+        <b>这场清 ${stock.units_sold} 件，剩 ${stock.remaining} 件</b>
+        <em>只清 ${Math.round(stock.cleared_ratio * 100)}%，光靠直播还要 ${stock.sessions_needed} 场</em></div>`;
+  } else {
+    byId('activity-follow').innerHTML = '';
+  }
+
+  const rows = [];
+  if (p.name || p.sku) {
+    const net = typeof d.net_price_before === 'number' && typeof p.discount_before === 'number'
+      ? `，${(p.discount_before * 100).toFixed(0)}% 折后 ${unit}${d.net_price_before.toFixed(2)}` : '';
+    rows.push(['商品', `${p.name || p.sku}${net}`]);
+  }
+  if (p.minutes_before != null && p.minutes_after != null) {
+    rows.push(['场次', `${(p.minutes_before / 60).toFixed(0)} 小时 → ${(p.minutes_after / 60).toFixed(0)} 小时`]);
+  }
+  if (p.discount_before != null && p.discount_after != null) {
+    rows.push(['折扣', `${(p.discount_before * 100).toFixed(0)}% → ${(p.discount_after * 100).toFixed(0)}%`]);
+  }
+  if (typeof d.unit_contribution_after === 'number') {
+    rows.push(['每单净贡献', `${unit}${d.unit_contribution_after.toFixed(2)}（原来 ${unit}${(d.unit_contribution_before || 0).toFixed(2)}）`]);
+  }
+  if (typeof d.added_fixed === 'number') rows.push(['追加固定成本', `${unit}${d.added_fixed.toFixed(0)}`]);
+  if (typeof d.baseline_loss === 'number') {
+    rows.push(['原有订单少赚', d.baseline_loss > 0 ? `${unit}${d.baseline_loss.toFixed(0)}` : '无，折扣没变']);
+  }
+  if (late.late_orders !== undefined) {
+    rows.push(['晚到推算', `近半年晚到率 ${((late.late_rate || 0) * 100).toFixed(1)}%，每单按 ${late.minutes_each || 0} 分钟算`
+      + (late.extra_minutes ? `，合计 ${late.extra_minutes} 分钟；这是你的时间，不占打包位` : '')]);
+  }
+  if (stock.units_sold !== undefined) {
+    rows.push(['这场预计件数', `${Math.round((d.total_demand || 0) * (p.units_per_order || 1))} 件，其中这款 ${stock.units_sold} 件`]);
+    rows.push(['库存推算', stock.weeks_to_clear
+      ? `按近 8 周周销算，清完要 ${stock.weeks_to_clear} 周` : '没有足够的销量记录']);
+  }
+  rows.push(['打包口径', '只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算']);
+  rows.push(['没算进去', '少一个出镜主播对成交的影响、临时工上手慢，都偏乐观']);
+  if (Array.isArray(d.blockers)) rows.push(['卡在哪', d.blockers.length ? d.blockers.join('、') : '没有卡点']);
+  byId('activity-detail').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  byId('activity-note').textContent =
+    '费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。';
+}
+
+function activePanel() {
+  const link = document.querySelector('.side-nav a[aria-current="page"]');
+  return link ? link.dataset.panel : 'activity';
+}
+
+function setHeadline(panel) {
+  const hash = '#' + (panel || (location.hash || '#activity').slice(1));
+  byId('headline').textContent = hash === '#triage'
+    ? `全店待办${storeOrders ? ` · ${storeOrders} 笔订单` : ''}`
+    : hash === '#activity'
+      ? '活动决策 · 这场直播值不值得做'
+      : hash === '#trace'
+        ? '运行记录 · 每次调用与结果'
+        : `晚到订单核查 · ${scopeName}`;
+}
+
+function updateView(moveFocus = false) {
+  const target = navLinks.find(link => link.hash === location.hash) || navLinks[0];
+  for (const link of navLinks) {
+    if (link === target) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  for (const view of views) {
+    view.hidden = view.dataset.view !== target.dataset.panel;
+    if (!view.hidden && moveFocus) {
+      const heading = view.querySelector('h2');
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }
+  setHeadline(target.dataset.panel);
+  const status = byId('status');
+  if (status) status.hidden = target.dataset.panel === 'activity';
+  if (target.dataset.panel === 'activity') {
+    const first = !activityLoaded;
+    activityLoaded = true;
+    if (first) paintSeg();
+    loadActivity();
+  }
+}
+
+window.addEventListener('hashchange', () => updateView(true));
+updateView();
+
+const welcome = byId('welcome');
+const welcomeKey = 'true-margin:welcome-v1';
+
+function showWelcome() {
+  if (!welcome.open && typeof welcome.showModal === 'function') welcome.showModal();
+}
+
+byId('show-welcome').onclick = showWelcome;
+byId('welcome-skip').onclick = () => welcome.close();
+byId('welcome-start').onclick = () => {
+  welcome.close();
+  if (!location.hash) history.replaceState(null, '', '#activity');
+  if (location.hash === '#activity') byId('activity-question').focus();
+};
+welcome.addEventListener('close', () => {
+  try { localStorage.setItem(welcomeKey, '1'); } catch { /* storage may be unavailable */ }
+});
+if (!location.hash || location.hash === '#investigate') {
+  let seen = false;
+  try { seen = localStorage.getItem(welcomeKey) === '1'; } catch { /* show guide if storage is unavailable */ }
+  if (!seen) showWelcome();
+}
+
+let modelReady = false;
+let modelMode = 'none';
+let sampleMeta = null;
+let triageLate = 0;
+
+function setStatus(text, state = '') {
+  const el = byId('status');
+  el.textContent = text;
+  el.className = state;
+}
+
+function setBadge(id, count, hint) {
+  const el = byId(id);
+  el.hidden = !count;
+  el.textContent = count > 99 ? '99+' : String(count || '');
+  el.title = count ? hint : '';
+}
+
+function updateNavMarks(spinning = false) {
+  // 徽标＝当前数据源全店未结案的晚到笔数，和活动页「已有 N 笔要跟」、
+  // 飞书推送「共 N 笔」同一个数（都来自后端 triage）。查单笔的范围进度
+  // 在结果页自己的「还有 N 单没收尾」里看，不混进这个徽标。
+  setBadge('badge-triage', triageLate, `全店还有 ${triageLate} 笔晚到订单要跟`);
+  setBadge('badge-results', 0);
+  setBadge('badge-supplement', 0);
+  const trace = byId('mark-trace');
+  trace.hidden = !(report?.trace || []).some(row => row.caller === 'model');
+  trace.title = trace.hidden ? '' : '本轮已有模型调用记录';
+  const investigate = byId('mark-investigate');
+  investigate.hidden = !spinning;
+  investigate.classList.toggle('busy', spinning);
+}
+const consentGiven = () => modelMode === 'demo' || byId('consent').checked;
+let report = null;
+let previous = null;
+let busy = false;
+let queuedRun = null;
+let extracting = false;
+let trackingDraft = null;
+let closedOrders = [];
+let receipts = [];
+const DEFAULT_QUESTION = '晚到订单下一步该找谁核对什么？';
+let lastQuestion = DEFAULT_QUESTION;
+let clarificationHistory = [];
+let confirmedQuestion = null;
+let queryIntent = 'late';
+let queryLens = 'general';
+
+const KIND = {carrier_trace: '承运商首次扫描', handoff_receipt: '仓库交接回执'};
+const CHECK = {carrier_trace: '调取交接后的运输轨迹', handoff_receipt: '核对仓库交接回执',
+  delivery_promise: '核对预计送达日期的来源', verify_supplement: '核对补充凭证原件',
+  collect_more_orders: '扩大观察样本'};
+
+const pct = value => value === null || value === undefined ? '—' : `${(value * 100).toFixed(value * 100 >= 10 ? 0 : 1)}%`;
+const lateTone = days => days <= 3 ? {ink: '#a8710a', hue: '#f7ba1e'}
+  : days <= 7 ? {ink: '#d25f00', hue: '#ff7d00'}
+  : days <= 14 ? {ink: '#b93a00', hue: '#f77234'}
+  : {ink: '#cb2634', hue: '#f53f3f'};
+
+function chip(kind, text) {
+  const span = document.createElement('span');
+  span.className = `chip chip-${kind}`;
+  span.textContent = text;
+  return span;
+}
+
+function statusCell(tr, text) {
+  const td = cell(tr, '', 'sub');
+  if (/待补/.test(text)) td.append(chip('missing', text));
+  else if (/已收到/.test(text)) td.append(chip('unverified', text));
+  else td.textContent = text;
+  return td;
+}
+const minute = ts => ts ? ts.slice(11, 16) : '—';
+const day = ts => ts ? ts.slice(5, 10) : '—';
+const shortId = id => id ? `…${id.slice(-4)}` : '—';
+const handoffOffset = minutes => minutes == null ? '' : minutes === 0 ? '与交接时间同分钟'
+  : `交接${minutes < 0 ? '前' : '后'} ${Math.abs(minutes)} 分钟`;
+
+function cell(row, text, className) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  if (className) td.className = className;
+  row.append(td);
+  return td;
+}
+
+function head(table, labels, numeric = []) {
+  const tr = document.createElement('tr');
+  labels.forEach((label, index) => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    if (numeric.includes(index)) th.className = 'num';
+    tr.append(th);
+  });
+  table.replaceChildren(tr);
+  return tr;
+}
+
+function rows(table, items, builder) {
+  for (const item of items) {
+    const tr = document.createElement('tr');
+    builder(tr, item);
+    table.append(tr);
+  }
+}
+
+let triageSeq = 0;
+
+async function loadTriage() {
+  const src = sourceId;
+  const seq = ++triageSeq;
+  try {
+    const response = await fetch(`/api/investigation/triage?source=${encodeURIComponent(src)}`,
+      {cache: 'no-store'});
+    const data = await response.json();
+    if (seq !== triageSeq) return;
+    if (!response.ok) throw new Error('无法读取全店待办。');
+    renderTriage(data);
+  } catch (error) {
+    if (seq !== triageSeq) return;
+    byId('triage-summary').textContent = error.message;
+  }
+}
+
+function renderTriage(data) {
+  const unit = data.currency === 'USD' ? '$' : '元';
+  const stats = data.summary;
+  storeOrders = stats.orders;
+  triageLate = stats.late;
+  setHeadline(activePanel());
+  updateNavMarks();
+  byId('triage-scope').textContent = `${data.range.start} 至 ${data.range.end}`;
+  byId('triage-summary').textContent =
+    `全店 ${stats.orders} 笔订单：${stats.comparable} 笔可比较、${stats.late} 笔晚到、${stats.missing} 笔缺送达日期。`
+    + (stats.skus_usable === stats.skus_with_late
+        ? `有晚到的商品 ${stats.skus_with_late} 款，样本都够 ${stats.usable_threshold} 笔；今天要处理 ${stats.p1} 款。`
+        : `有晚到的商品 ${stats.skus_with_late} 款，其中样本够 ${stats.usable_threshold} 笔的 ${stats.skus_usable} 款；今天要处理 ${stats.p1} 款。`);
+  byId('triage-range').textContent =
+    `口径：预计与实际送达日期都在才进晚到率；来源「${data.range.sample_name || '演示样本'}」，只在本机计算。`;
+  byId('triage-limits').textContent = `这部分不判断：${data.limits.join('；')}。`;
+  const table = byId('triage');
+  head(table, ['商品', '样本', '可比较', '晚到', '涉及金额', '缺送达', '为什么要处理', '下一步']);
+  rows(table, data.todos, (tr, item) => {
+    tr.className = 'pri-1';
+    const nameCell = cell(tr, '');
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'linklike';
+    link.textContent = item.name;
+    link.onclick = () => {
+      byId('sku').value = item.sku;
+      location.hash = 'investigate';
+      byId('rescan').click();
+    };
+    nameCell.append(link);
+    const state = document.createElement('span');
+    if (item.late) {
+      state.className = 'row-state warn';
+      state.textContent = `${item.late} 单待补凭证`;
+    } else if (item.missing) {
+      state.className = 'row-state info';
+      state.textContent = `${item.missing} 单待补日期`;
+    } else {
+      state.className = 'row-state done';
+      state.textContent = '记录已齐';
+    }
+    nameCell.append(state);
+    if (item.thin) {
+      const tag = document.createElement('span');
+      tag.className = 'tag tag-muted';
+      tag.textContent = '样本不足 5 笔';
+      nameCell.append(tag);
+    }
+    cell(tr, `${item.orders} 笔`, 'num');
+    cell(tr, String(item.comparable), 'num');
+    const lateCell = cell(tr, String(item.late), 'num');
+    if (item.late > 0) lateCell.className = 'num hl';
+    const moneyCell = cell(tr, item.amount ? `${unit}${item.amount.toFixed(0)}` : '—', 'num amount-cell');
+    if (item.amount >= 200) moneyCell.className = 'num amount-cell strong';
+    const missingCell = cell(tr, String(item.missing), 'num');
+    if (item.missing > 0) missingCell.className = 'num hl';
+    cell(tr, item.detail, 'col-why');
+    cell(tr, item.action, 'col-action');
+  });
+}
+
+function renderDialogue(data) {
+  const stats = data.summary;
+  byId('dialogue').textContent = stats.orders
+    ? `${stats.orders} 笔订单 · ${stats.late} 笔已知晚到 · ${stats.missing_delivery_dates} 笔缺送达日期`
+    : '这个范围内没有订单。';
+}
+
+function traceReturn(row) {
+  const value = row.returns || {};
+  if (row.tool === 'scan_orders') {
+    return `${value.orders} 笔 · 可比较 ${value.comparable} · 晚到 ${value.late} · 缺 ${value.missing_delivery_dates}`;
+  }
+  if (row.tool === 'sku_overview') {
+    const monthly = (value.monthly || []).map(item => item.orders).join('→');
+    return `月单量 ${monthly} · 晚到率 ${pct(value.late_rate)} · 评价 ${value.reviews?.average ?? '—'}（${value.reviews?.count ?? 0}）`;
+  }
+  if (row.tool === 'sku_stats') {
+    const monthly = (value.monthly || []).map(item => item.orders).join('→');
+    return `月单量 ${monthly} · 晚到率 ${pct(value.late_rate)} · 评价 ${value.reviews?.average ?? '—'}（${value.reviews?.count ?? 0}）`;
+  }
+  if (row.tool === 'store_baseline') {
+    return `全店晚到率 ${pct(value.store_late_rate)} · 评价 ${value.store_reviews?.average ?? '—'}（${value.store_reviews?.count ?? 0}）`;
+  }
+  if (row.tool === 'read_order_timeline') {
+    return `${shortId(value.order_id)} · ${value.purchased_at?.slice(0, 10) ?? '—'} · 晚 ${value.days_late ?? '—'} 天`;
+  }
+  return '—';
+}
+
+const ACTION = {
+  scan_orders: '筛订单', sku_overview: '商品汇总', sku_stats: '商品统计',
+  store_baseline: '全店基线', read_order_timeline: '读订单时间线', finish: '写结论',
+};
+const ARG = {sku: '商品', start: '下单起', end: '下单止', ref: '订单'};
+
+function renderTrace(data) {
+  const table = byId('trace');
+  head(table, ['#', '谁来取', '做了什么', '取的什么', '看到了什么']);
+  rows(table, data.trace || [], (tr, item) => {
+    cell(tr, String((data.trace || []).indexOf(item) + 1), 'num');
+    cell(tr, item.caller === 'model' ? '模型' : '本地');
+    const action = cell(tr, ACTION[item.tool] || '取数', 'num');
+    action.title = item.tool;
+    const params = Object.entries(item.arguments || {})
+      .map(([key, value]) => {
+        const shown = key === 'sku'
+          ? (value === '*' ? '全店' : (data.scope.sku_name || value))
+          : key === 'start' || key === 'end' ? String(value).slice(5, 10) : value;
+        return `${ARG[key] || key} ${shown}`;
+      })
+      .join(' · ');
+    cell(tr, params || '全店', 'num sub params');
+    cell(tr, traceReturn(item));
+  });
+  const empty = byId('trace-empty');
+  if (empty) empty.hidden = (data.trace || []).length > 0;
+}
+
+function renderMonthly(overview, partialMonth) {
+  const box = byId('monthly');
+  const monthly = (overview?.monthly || []);
+  if (!monthly.length) { box.replaceChildren(); return; }
+  const top = Math.max(...monthly.map(item => item.orders));
+  const list = document.createElement('div');
+  list.className = 'bars';
+  const heading = document.createElement('span');
+  heading.className = 'label';
+  heading.textContent = partialMonth
+    ? '所选日期内各月订单数 · 含不完整月份，不作整月比较'
+    : '所选日期内各月订单数';
+  list.append(heading);
+  for (const item of monthly) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const label = document.createElement('span');
+    label.textContent = item.month;
+    const track = document.createElement('span');
+    track.className = 'track';
+    const fill = document.createElement('span');
+    fill.className = 'fill';
+    fill.style.width = `${(item.orders / top) * 100}%`;
+    track.append(fill);
+    const count = document.createElement('span');
+    count.className = 'n';
+    count.textContent = String(item.orders);
+    bar.append(label, track, count);
+    list.append(bar);
+  }
+  box.replaceChildren(list);
+}
+
+function renderDiagnosis(data) {
+  const view = data.overview || {};
+  const stats = data.summary;
+  const monthly = view.monthly || [];
+  const missing = stats.missing_delivery_dates;
+  const evidence = data.evidence_state;
+  const delivery = evidence?.delivery ?? (!stats.orders ? 'no_orders' : !stats.comparable ? 'no_comparable'
+    : stats.late ? 'late_observed' : missing ? 'no_late_in_partial_records' : 'no_late_observed');
+  const suggestedChecks = evidence?.next_evidence ?? [
+    ...(missing > 0 ? ['collect_delivery_dates'] : []),
+    ...(stats.late > 0 ? ['inspect_late_order_timelines'] : []),
+  ];
+  const missingDates = suggestedChecks.includes('collect_delivery_dates');
+  const inspectLate = suggestedChecks.includes('inspect_late_order_timelines');
+  renderMonthly(view, evidence?.partial_calendar_month);
+
+  const table = byId('hypotheses');
+  head(table, ['检查项', '口径', '本期数字', '能支持什么判断']);
+  const items = [];
+  if (monthly.length >= 2) {
+    const first = monthly[0];
+    const last = monthly[monthly.length - 1];
+    items.push({
+      claim: '单量变化',
+      rule: '按所选日期内各月实际记录计数，不折成整月环比',
+      evidence: `${first.month} ${first.orders} 笔，${last.month} ${last.orders} 笔；本期共 ${stats.orders} 单`,
+      verdict: '观察到的单量', tone: 'verdict-unknown'});
+  }
+  const missingNote = missing > 0 ? `；另 ${missing} 笔缺送达日期` : '';
+  const storeRate = data.scope.sku && view.store_late_rate != null
+    ? `；同期全店 ${pct(view.store_late_rate)}` : '';
+  if (delivery === 'no_orders' || delivery === 'no_comparable') {
+    items.push({
+      claim: '送达时效',
+      rule: '预计与实际送达日期都在才进分母，缺日期的单列',
+      evidence: `没有可比较的送达记录${missingNote}`,
+      verdict: '无法判断', tone: 'verdict-unknown'});
+  } else {
+    items.push({
+      claim: '送达时效',
+      rule: '预计与实际送达日期都在才进分母；实际晚于预计才计晚到',
+      evidence: `晚到 ${stats.late}/${stats.comparable} 笔（${pct(view.late_rate)}）${storeRate}${missingNote}`,
+      verdict: stats.late ? '存在晚到，原因待查' : '已知记录未见晚到',
+      tone: stats.late ? 'verdict-part' : 'verdict-unknown'});
+  }
+  const reviews = view.reviews || {};
+  const storeAverage = view.store_reviews?.average ?? null;
+  if (reviews.count && reviews.average != null) {
+    const canCompare = !!data.scope.sku && storeAverage !== null;
+    const lower = canCompare && reviews.average < storeAverage;
+    items.push({
+      claim: '已收录评价',
+      rule: '只描述样本内评价；低于同期全店称本期偏低，不称下滑',
+      evidence: `${reviews.count} 条评价，均分 ${reviews.average}，${reviews.low} 条 ≤3 分${canCompare ? `；同期全店均分 ${storeAverage}（${view.store_reviews.count} 条）` : ''}`,
+      verdict: canCompare ? (lower ? '本期均分低于全店' : '本期均分未低于全店') : '仅描述当前样本',
+      tone: lower ? 'verdict-part' : 'verdict-unknown'});
+  } else {
+    items.push({claim: '已收录评价', rule: '只描述样本内评价，不外推',
+      evidence: '所选订单没有可用评价', verdict: '无法判断', tone: 'verdict-unknown'});
+  }
+  rows(table, items, (tr, item) => {
+    cell(tr, item.claim);
+    cell(tr, item.rule || '', 'sub');
+    cell(tr, item.evidence, 'sub');
+    const verdict = cell(tr, item.verdict, `judge ${item.tone}`);
+    verdict.textContent = item.verdict;
+  });
+
+  let verdictText;
+  if (delivery === 'no_orders') {
+    verdictText = '所选范围内没有订单记录，无法判断。';
+  } else if (delivery === 'no_comparable') {
+    verdictText = `${stats.orders} 笔订单中，没有一笔同时具备预计和实际送达日期，无法判断是否晚到。`;
+  } else if (delivery === 'no_late_in_partial_records' || delivery === 'no_late_observed') {
+    verdictText = `${stats.comparable} 笔可比较订单未发现晚到${missingNote}。现有记录不支持「履约没问题」这个结论。`;
+  } else {
+    verdictText = `${stats.comparable} 笔可比较订单中有 ${stats.late} 笔晚到${missingNote}。延迟发生在哪一段仍待核对。`;
+  }
+  if (stats.comparable > 0 && stats.comparable < 5) {
+    verdictText += `这个窗口只有 ${stats.comparable} 笔可比较订单，够看到现象，不够支撑结论。`;
+  }
+  const verdict = byId('verdict');
+  verdict.className = data.answer ? 'note dim' : 'note';
+  verdict.replaceChildren();
+  if (data.diagnosis && !data.unverified_figures?.length) {
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = `模型结论 · 引用 ${(data.cites || []).join('、') || '无'}`;
+    const text = document.createElement('span');
+    text.textContent = data.diagnosis;
+    verdict.append(label, text);
+  } else if (data.rejected_diagnosis || data.unverified_figures?.length) {
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = '模型结论未通过数字校验，已隐藏';
+    const text = document.createElement('span');
+    text.textContent = `${verdictText} 本轮证据与待核项仍可查看，也可重新核查。`;
+    verdict.append(label, text);
+  } else {
+    verdict.textContent = verdictText;
+  }
+  renderNext(data, {delivery, missing, missingDates, inspectLate, stats});
+}
+
+function renderNext(data, ctx) {
+  const box = byId('next');
+  const {delivery, missing, missingDates, inspectLate, stats} = ctx;
+  const plain = text => ({text, hl: false});
+  const steps = [];
+  if (delivery === 'no_orders') {
+    steps.push({head: '先确认商品、日期与数据覆盖', parts: [plain('当前筛选范围内没有任何订单记录')]});
+  } else if (delivery === 'no_comparable') {
+    steps.push({head: `核对 ${stats.orders} 笔订单的预计与实际送达日期`, parts: [plain('目前每笔至少缺一项，无法判断是否晚到')]});
+  } else {
+    if (missingDates) {
+      steps.push({head: `核对 ${missing} 笔缺送达日期的订单`, parts: [plain('预计和实际日期都齐全且可比较时，才纳入晚到率分母')]});
+    }
+    if (inspectLate && stats.late) {
+      const valueOf = new Map(((data.answer || {}).lines || []).map(line => [line.ref, line.value ?? 0]));
+      const orders = new Map((data.late_orders || []).map(order => [order.ref, order]));
+      const closedRefs = new Set((data.cases || []).filter(item => item.stage === 'closed').map(item => item.ref));
+      for (const evidence of data.order_evidence || []) {
+        if (closedRefs.has(evidence.ref)) continue;
+        const order = orders.get(evidence.ref);
+        const parts = [
+          ...evidence.items.filter(item => item.status === 'received_unverified')
+            .map(item => ({text: `找${item.contact}核对${item.label}原件`, hl: true})),
+          ...evidence.items.filter(item => item.status === 'missing')
+            .map(item => ({text: `找${item.contact}调取${item.label}`, hl: false})),
+        ];
+        if (parts.length) steps.push({head: `${evidence.ref} ${shortId(order?.order_id)}`, parts,
+          value: valueOf.get(evidence.ref) || 0,
+          tone: order?.days_late > 0 ? lateTone(order.days_late) : null});
+      }
+    }
+  }
+  box.replaceChildren();
+  if (!steps.length) return;
+  const notes = steps.filter(step => !step.value);
+  const work = steps.filter(step => step.value).sort((a, b) => b.value - a.value);
+  const shown = [...notes, ...work.slice(0, 3)];
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = `今天先做 ${shown.length} 件`;
+  const list = document.createElement('ol');
+  const paint = (span, part, tone) => {
+    span.textContent = part.text;
+    if (part.hl) {
+      span.className = 'sev';
+      span.style.color = tone ? tone.ink : '#d25f00';
+    }
+    return span;
+  };
+  for (const step of shown) {
+    const li = document.createElement('li');
+    const strong = document.createElement('b');
+    strong.textContent = step.head;
+    li.append(strong);
+    if (step.parts.length === 1) {
+      li.append(document.createTextNode(' — '));
+      li.append(paint(document.createElement('span'), step.parts[0], step.tone));
+    } else {
+      const sub = document.createElement('ul');
+      sub.className = 'steps';
+      for (const part of step.parts) {
+        const row = document.createElement('li');
+        row.append(paint(document.createElement('span'), part, step.tone));
+        sub.append(row);
+      }
+      li.append(sub);
+    }
+    list.append(li);
+  }
+  box.append(label, list);
+  if (steps.length > shown.length) {
+    const rest = document.createElement('p');
+    rest.className = 'limit';
+    rest.textContent = `另外 ${steps.length - shown.length} 件在下面的逐单证据里，金额大的排在前面。`;
+    box.append(rest);
+  }
+}
+
+function supplementLine(data, order) {
+  const record = data.supplement;
+  if (!record || record.order_id !== order.order_id) return '缺';
+  return `${KIND[record.kind] || record.kind} ${supplementMoment(record)}`;
+}
+
+function supplementMoment(record) {
+  const when = record.observed_at.replace('T', ' ').slice(5, 16);
+  const offset = handoffOffset(record.minutes_from_historical_handoff);
+  return when + (offset ? `（${offset}）` : '');
+}
+
+function renderEvidence(data) {
+  const table = byId('evidence');
+  const late = data.late_orders || [];
+  const evidenceByRef = new Map((data.order_evidence || []).map(entry => [entry.ref, entry.items]));
+  byId('evidence-note').textContent = late.length ? '' : '当前没有可列出的晚到订单';
+  head(table, ['订单', '下单', '审核通过', '交接承运商', '补充凭证', '预计送达', '实际送达', '晚到'], [7]);
+  const maxLate = Math.max(0, ...late.map(order => order.days_late ?? 0));
+  const valueOf = new Map(((data.answer || {}).lines || []).map(line => [line.ref, line.value ?? 0]));
+  const ordered = [...late].sort((a, b) => (valueOf.get(b.ref) || 0) - (valueOf.get(a.ref) || 0));
+  const closedRefs = new Set((data.cases || []).filter(item => item.stage === 'closed').map(item => item.ref));
+  table.classList.remove('expanded');
+  let rank = 0;
+  rows(table, ordered, (tr, order) => {
+    rank += 1;
+    if (rank > 3) tr.className = 'more';
+    cell(tr, shortId(order.order_id), 'num');
+    cell(tr, day(order.order_date), 'num');
+    cell(tr, `${day(order.approved_at)} ${minute(order.approved_at)}`, 'num');
+    cell(tr, `${day(order.carrier_handoff_at)} ${minute(order.carrier_handoff_at)}`, 'num');
+    const suppCell = cell(tr, '', 'num');
+    const record = data.supplement;
+    const items = evidenceByRef.get(order.ref) || [];
+    const received = items.filter(item => item.status === 'received_unverified').length;
+    if (closedRefs.has(order.ref)) {
+      suppCell.append(chip('done', '已结案'));
+    } else if (!record || record.order_id !== order.order_id) {
+      suppCell.append(chip('missing', '缺'));
+    } else {
+      suppCell.append(chip('unverified', '原件待核'));
+      const detail = document.createElement('span');
+      detail.className = 'sup-detail';
+      detail.textContent = `${KIND[record.kind] || record.kind} ${supplementMoment(record)}`;
+      suppCell.append(detail);
+    }
+    if (items.length) {
+      const progress = document.createElement('span');
+      progress.className = received ? 'sup-progress done' : 'sup-progress';
+      progress.textContent = closedRefs.has(order.ref)
+        ? `凭 ${received}/${items.length} 项结案` : `${received}/${items.length} 项已收到`;
+      suppCell.append(progress);
+    }
+    cell(tr, day(order.estimated_delivery_at), 'num');
+    cell(tr, day(order.delivered_at), 'num');
+    const lateCell = cell(tr, order.days_late === null ? '—' : `${order.days_late} 天`, 'num');
+    if (order.days_late > 0) {
+      const tone = lateTone(order.days_late);
+      lateCell.className = 'num sev';
+      lateCell.style.color = tone.ink;
+      const bar = document.createElement('span');
+      bar.className = 'sev-bar';
+      bar.style.width = `${Math.max(14, (order.days_late / maxLate) * 100)}%`;
+      bar.style.background = `linear-gradient(90deg, #ffe4ba, ${tone.hue})`;
+      lateCell.append(bar);
+      if (late.length > 1 && order.days_late === maxLate) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = '最久';
+        tag.style.color = tone.ink;
+        tag.style.borderColor = tone.hue;
+        lateCell.append(document.createTextNode(' '), tag);
+      }
+    }
+  });
+
+  const moreBtn = byId('evidence-more');
+  if (moreBtn) {
+    const extra = Math.max(0, late.length - 3);
+    moreBtn.hidden = !extra;
+    moreBtn.dataset.label = `展开其余 ${extra} 笔`;
+    moreBtn.textContent = moreBtn.dataset.label;
+    moreBtn.onclick = () => {
+      const on = table.classList.toggle('expanded');
+      moreBtn.textContent = on ? '收起' : moreBtn.dataset.label;
+    };
+  }
+
+  renderCases(data);
+
+
+  const checks = byId('checks');  if (data.status === 'ready_for_review' && data.checks?.length) {
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = '模型建议的核对项';
+    const list = document.createElement('ul');
+    list.className = 'checks';
+    for (const check of data.checks) {
+      const li = document.createElement('li');
+      li.textContent = `${check.label} — ${check.refs.map(ref => ref).join('、')}`;
+      list.append(li);
+    }
+    checks.replaceChildren(label, list);
+  } else if (data.status === 'not_requested') {
+    checks.replaceChildren();
+  } else {
+    checks.replaceChildren();
+  }
+}
+
+const evidenceStatus = status => status === 'received_unverified' ? '已收到，原件待核' : '待补';
+
+const PIPELINE = [
+  ['发现晚到', '规则'],
+  ['补齐凭证', '你'],
+  ['核验原件', '你'],
+  ['结案', '你'],
+];
+
+function countCases(cases) {
+  return {collect: cases.filter(item => item.stage === 'collect').length,
+    review: cases.filter(item => item.stage === 'review').length,
+    closed: cases.filter(item => item.stage === 'closed').length};
+}
+
+function renderCases(data) {
+  const box = byId('cases');
+  box.replaceChildren();
+  const cases = data.cases || [];
+  if (!cases.length) return;
+  const late = new Map((data.late_orders || []).map(order => [order.ref, order]));
+  const evidence = new Map((data.order_evidence || []).map(entry => [entry.ref, entry.items]));
+
+  const label = document.createElement('span');
+  label.className = 'label';
+  const open = cases.filter(item => item.stage !== 'closed').length;
+  label.textContent = open
+    ? `这件事到哪了 · 还有 ${open} 单没收尾`
+    : '这件事到哪了 · 本轮晚到单都已结案';
+  box.append(label);
+
+  const caseValue = new Map(((data.answer || {}).lines || []).map(line => [line.ref, line.value ?? 0]));
+  const ranked = [...cases].sort((a, b) =>
+    (a.stage === 'closed') - (b.stage === 'closed')
+    || (caseValue.get(b.ref) || 0) - (caseValue.get(a.ref) || 0));
+  box.classList.remove('expanded');
+  let seen = 0;
+  for (const item of ranked) {
+    seen += 1;
+    const order = late.get(item.ref);
+    const closed = item.stage === 'closed';
+    const card = document.createElement('div');
+    card.className = closed ? 'case done' : 'case';
+    if (seen > 3) card.classList.add('more');
+
+    const head = document.createElement('div');
+    head.className = 'case-head';
+    const name = document.createElement('b');
+    name.textContent = `${item.ref} ${shortId(item.order_id)}`;
+    head.append(name);
+    if (order?.days_late > 0) {
+      const tone = lateTone(order.days_late);
+      const lateSpan = document.createElement('span');
+      lateSpan.className = 'case-late';
+      lateSpan.style.color = tone.ink;
+      lateSpan.textContent = `晚 ${order.days_late} 天`;
+      head.append(lateSpan);
+    }
+    const stage = document.createElement('span');
+    stage.className = 'case-stage';
+    stage.textContent = closed ? '已结案' : item.stage === 'review' ? '等你核验原件' : '等你收凭证';
+    head.append(stage);
+
+    const steps = document.createElement('ol');
+    steps.className = 'pipeline';
+    PIPELINE.forEach(([text, owner], index) => {
+      const li = document.createElement('li');
+      li.className = index < item.reached ? 'done' : index === item.reached ? 'now' : '';
+      const dot = document.createElement('i');
+      const span = document.createElement('span');
+      span.textContent = text;
+      const who = document.createElement('em');
+      who.textContent = owner;
+      li.append(dot, span, who);
+      steps.append(li);
+    });
+
+    const chips = document.createElement('div');
+    chips.className = 'case-items';
+    for (const doc of evidence.get(item.ref) || []) {
+      const got = doc.status === 'received_unverified';
+      if (closed && !got) chips.append(chip('missing', `${doc.label} · 结案时未收`));
+      else if (closed) chips.append(chip('done', `${doc.label} · 已核验`));
+      else chips.append(chip(got ? 'unverified' : 'missing',
+        got ? `${doc.label} · 已收到，原件待核` : `${doc.label} · 待补（找${doc.contact}）`));
+    }
+    if (closed) {
+      const cover = document.createElement('span');
+      cover.className = 'sup-progress done';
+      cover.style.margin = '0 0 0 2px';
+      cover.textContent = `凭 ${item.received}/${item.total} 项结案`;
+      chips.append(cover);
+    }
+
+    const next = document.createElement('p');
+    next.className = 'case-next';
+    const whom = document.createElement('b');
+    whom.textContent = closed ? '下一步：' : `下一步（${item.owner}）：`;
+    next.append(whom, document.createTextNode(item.next));
+
+    card.append(head, steps, chips, next);
+
+    if (!closed) {
+      const actions = document.createElement('div');
+      actions.className = 'case-actions';
+      if (item.stage === 'review') {
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '已核对原件，结案';
+        close.onclick = () => closeCase(item.order_id);
+        actions.append(close);
+        const note = document.createElement('p');
+        note.className = 'note-line';
+        note.textContent = '结案后这一单不再进待办和明日推送，凭证记录仍可查。';
+        actions.append(note);
+      } else {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.textContent = `去补这单的凭证（还缺 ${item.total - item.received} 项）`;
+        go.onclick = () => {
+          byId('order').value = item.order_id;
+          clearTracking();
+          location.hash = 'evidence-entry';
+          updateView();
+        };
+        actions.append(go);
+      }
+      card.append(actions);
+    }
+    box.append(card);
+  }
+  if (cases.length > 3) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'more-toggle';
+    toggle.dataset.label = `展开其余 ${cases.length - 3} 单`;
+    toggle.textContent = toggle.dataset.label;
+    toggle.onclick = () => {
+      const on = box.classList.toggle('expanded');
+      toggle.textContent = on ? '收起' : toggle.dataset.label;
+    };
+    box.append(toggle);
+  }
+}
+
+function closeCase(orderId) {
+  const target = (report?.cases || []).find(item => item.order_id === orderId);
+  if (!target || target.stage === 'closed') return;
+  if (!closedOrders.includes(orderId)) closedOrders.push(orderId);
+  target.stage = 'closed';
+  target.reached = PIPELINE.length;
+  target.next = '已结案，明天的待办不再列出这一单';
+  report.case_counts = countCases(report.cases);
+  render(report);
+  setStatus('已结案，这一单不会再进待办。', 'is-done');
+  syncClose(orderId);
+}
+
+async function syncClose(orderId) {
+  try {
+    const response = await fetch('/api/investigation', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...selectedScope(), question: lastQuestion, use_ai: false,
+        consent: consentGiven(), receipts, closed_orders: closedOrders}),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || '结案没有生效');
+    report.cases = result.cases;
+    report.case_counts = result.case_counts;
+    report.order_evidence = result.order_evidence;
+    render(report);
+    loadTriage();
+  } catch (error) {
+    closedOrders = closedOrders.filter(id => id !== orderId);
+    const back = (report?.cases || []).find(item => item.order_id === orderId);
+    if (back) {
+      back.stage = 'review';
+      back.reached = 2;
+      back.next = '核对已收到的原件，与订单对得上就结案';
+    }
+    if (report) report.case_counts = countCases(report.cases);
+    render(report);
+    setStatus(`结案没有生效：${error.message}`, 'is-warn');
+  }
+}
+
+function renderDiff(data) {
+  const box = byId('diff');
+  if (!previous || !data.supplement) { box.replaceChildren(); return; }
+  const record = data.supplement;
+  const before = new Map((previous.order_evidence || []).map(entry =>
+    [entry.ref, new Map(entry.items.map(item => [item.kind, item.status]))]));
+  const orders = new Map((data.late_orders || []).map(order => [order.ref, order.order_id]));
+
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = '本轮待办变化';
+  box.replaceChildren(label);
+
+  const table = document.createElement('table');
+  head(table, ['订单', '凭证', '补证前', '补证后']);
+  const diffRows = [];
+  for (const entry of data.order_evidence || []) {
+    const beforeItems = before.get(entry.ref);
+    if (!beforeItems) continue;
+    const changed = entry.items.filter(item => beforeItems.get(item.kind) !== item.status);
+    if (changed.length) {
+      for (const item of entry.items) {
+        const prior = beforeItems.get(item.kind);
+        diffRows.push({ref: entry.ref, label: item.label,
+          before: evidenceStatus(prior), after: evidenceStatus(item.status),
+          changed: prior !== item.status});
+      }
+    } else {
+      diffRows.push({ref: entry.ref, label: `${entry.items.length} 项凭证`,
+        before: '均待补', after: '无变化', changed: false});
+    }
+  }
+  rows(table, diffRows, (tr, row) => {
+    if (row.changed) tr.className = 'hi';
+    cell(tr, `${row.ref} ${shortId(orders.get(row.ref))}`, 'num');
+    cell(tr, row.label);
+    statusCell(tr, row.before);
+    statusCell(tr, row.after);
+  });
+  box.append(table);
+
+  if (record.original_excerpt) {
+    const source = document.createElement('p');
+    source.className = 'sub';
+    source.append('已确认摘录：');
+    const mark = document.createElement('mark');
+    mark.textContent = record.original_excerpt;
+    source.append(mark);
+    box.append(source);
+  }
+}
+
+function renderMetrics(data) {
+  const box = byId('metrics');
+  const m = data.summary;
+  if (!m) { box.hidden = true; return; }
+  const store = data.overview || {};
+  const lateRate = m.comparable ? m.late / m.comparable : null;
+  const storeRate = store.store_late_rate;
+  const missing = (data.order_evidence || []).reduce(
+    (n, row) => n + row.items.filter(item => item.status === 'missing').length, 0);
+  const longest = (data.late_orders || []).reduce((n, row) => Math.max(n, row.days_late || 0), 0);
+  const rateNote = lateRate === null ? '没有可比订单'
+    : storeRate ? `同期全店 ${(storeRate * 100).toFixed(1)}%`
+    : '全店口径缺数据';
+  const thin = m.orders < 5;
+  const cards = [
+    {k: '本期订单', v: m.orders,
+     s: thin ? '样本太少，只能描述，不能下结论' : `可比较 ${m.comparable} 笔`},
+    {k: '晚到', v: m.late,
+     s: m.late ? '这几笔要逐单要凭证' : (thin ? '没有晚到不等于没问题' : '这一期没有晚到'), hot: m.late > 0},
+    {k: '晚到率', v: lateRate === null ? '—' : `${(lateRate * 100).toFixed(0)}`,
+     unit: lateRate === null ? '' : '%', s: rateNote, hot: !!(lateRate && storeRate && lateRate > storeRate * 1.5)},
+    {k: '缺送达日期', v: m.missing_delivery_dates, s: m.missing_delivery_dates ? '进不了晚到判断，先补日期' : '每笔都有日期'},
+    {k: '待补凭证', v: missing, s: missing ? '今天要做的就是这些' : '凭证已齐', hot: missing > 0},
+    {k: '最久晚到', v: longest, unit: '天', s: longest ? '排第一优先' : '—'},
+  ];
+  box.hidden = false;
+  box.replaceChildren(...cards.map(card => {
+    const cell = document.createElement('div');
+    if (card.hot) cell.className = 'hot';
+    const k = document.createElement('p'); k.className = 'k'; k.textContent = card.k;
+    const v = document.createElement('p'); v.className = 'v'; v.textContent = card.v;
+    if (card.unit) { const u = document.createElement('i'); u.textContent = card.unit; v.append(u); }
+    const note = document.createElement('p'); note.className = 's'; note.textContent = card.s;
+    cell.append(k, v, note);
+    return cell;
+  }));
+}
+
+function renderAnswer(data) {
+  const box = byId('answer');
+  const a = data.answer;
+  if (!a) { box.hidden = true; return; }
+  const unit = data.currency === 'USD' ? '$' : '元';
+  box.hidden = false;
+  box.replaceChildren();
+  const q = document.createElement('p');
+  q.className = 'q';
+  const tag = document.createElement('b');
+  tag.textContent = '你问的';
+  const qt = document.createElement('span');
+  qt.textContent = a.question || '（没写问题，按默认口径）';
+  q.append(tag, qt);
+  const lead = document.createElement('p');
+  lead.className = 'lead';
+  lead.textContent = a.lead;
+  box.append(q, lead);
+  if (a.lines && a.lines.length) {
+    const list = document.createElement('ul');
+    list.className = 'rows';
+    const rankedLines = [...a.lines].sort((x, y) => (y.value ?? 0) - (x.value ?? 0));
+    for (const row of rankedLines.slice(0, 3)) {
+      const li = document.createElement('li');
+      const ref = document.createElement('span');
+      ref.className = 'ref';
+      ref.textContent = `…${row.short}`;
+      const body = document.createElement('span');
+      const head = document.createElement('b');
+      head.textContent = row.value != null ? `${unit}${row.value.toFixed(2)}` : '金额缺失';
+      body.append(head);
+      body.append(document.createTextNode(row.days_late ? `，晚 ${row.days_late} 天` : '，缺送达日期'));
+      body.append(document.createTextNode(row.missing.length
+        ? `，缺 ${row.missing.join('、')}` : '，凭证已齐'));
+      if (row.advice) {
+        const tip = document.createElement('span');
+        tip.className = 'tip';
+        tip.textContent = row.advice;
+        body.append(tip);
+      }
+      li.append(ref, body);
+      list.append(li);
+    }
+    if (a.lines.length > 3) {
+      const rest = document.createElement('p');
+      rest.className = 'limit';
+      rest.textContent = `另外 ${a.lines.length - 3} 单看下面的逐单证据。`;
+      list.append(rest);
+    }
+    box.append(list);
+  }
+  if (a.limits) {
+    const limit = document.createElement('p');
+    limit.className = 'limit';
+    limit.textContent = a.limits;
+    box.append(limit);
+  }
+}
+
+function render(data) {
+  renderMetrics(data);
+  renderAnswer(data);
+  renderDialogue(data);
+  renderTrace(data);
+  const narration = data.narration || [];
+  byId('narration').hidden = !narration.length;
+  byId('narration-lines').replaceChildren(...narration.map(text => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    return li;
+  }));
+  renderDiagnosis(data);
+  renderDiff(data);
+  renderEvidence(data);
+  updateNavMarks();
+  byId('period').textContent = `${data.scope.start} — ${data.scope.end}`;
+  scopeName = data.scope.sku_name || data.scope.sku || '全店';
+  setHeadline(activePanel());
+  byId('stamp').textContent = '口径：晚到按自然日，商品与全店同窗口比较';
+  byId('tech').textContent = `口径版本 ${data.rule_version} · 数据指纹 ${data.snapshot_sha256.slice(0, 8)}`;
+  const select = byId('order');
+  const keep = data.supplement?.order_id || select.value;
+  select.replaceChildren();
+  for (const order of data.late_orders || []) {
+    const when = `${Number(order.order_date.slice(5, 7))} 月 ${Number(order.order_date.slice(8, 10))} 日下单`;
+    const late = order.days_late != null ? ` · 晚 ${order.days_late} 天` : '';
+    select.add(new Option(`${when}${late}（单号尾号 ${order.order_id.slice(-4)}）`, order.order_id));
+  }
+  if ([...select.options].some(option => option.value === keep)) select.value = keep;
+}
+
+function buttons() {
+  byId('rescan').disabled = busy;
+  byId('new-question').disabled = busy;
+  byId('ask').disabled = busy || !modelReady || !consentGiven() || !report;
+  byId('supplement').querySelector('button').disabled = busy || !report?.late_orders?.length;
+  byId('tracking-extract').disabled = busy || extracting || !modelReady || !byId('order').value
+    || (modelMode === 'live' && !byId('tracking-consent').checked);
+  byId('tracking-confirm').disabled = busy || extracting || !trackingDraft;
+}
+
+function selectedScope() {
+  return {sku: byId('sku').value, start: byId('start').value, end: byId('end').value, source: sourceId};
+}
+
+function resetClarification() {
+  clarificationHistory = [];
+  confirmedQuestion = null;
+  queryIntent = 'late';
+  byId('clarification-history').replaceChildren();
+  byId('clarify').replaceChildren();
+  byId('clarify').hidden = true;
+}
+
+function clarificationButton(box, label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = action;
+  box.append(button);
+}
+
+async function clarifyQuestion(replay = null) {
+  if (busy) return;
+  const note = byId('clarify');
+  const scopeKey = JSON.stringify(selectedScope());
+  const question = byId('question').value.trim();
+  const request = replay || {...selectedScope(), question, history: clarificationHistory,
+    consent: consentGiven()};
+  note.hidden = false;
+  note.textContent = '正在理解问题和范围…';
+  busy = true;
+  confirmedQuestion = null;
+  buttons();
+  try {
+    const response = await fetch('/api/investigation/clarify', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(request),
+    });
+    const result = await response.json();
+    if (scopeKey !== JSON.stringify(selectedScope()) || question !== byId('question').value.trim()) {
+      note.textContent = '范围或问题已改变，请重新发送。';
+      return;
+    }
+    if (!response.ok) throw new Error(result.error?.message || '无法理解问题，请重试或手动筛查。');
+    note.replaceChildren();
+    const text = document.createElement('p');
+    text.textContent = result.message;
+    note.append(text);
+    const actions = document.createElement('div');
+    actions.className = 'clarify-actions';
+    note.append(actions);
+    if (result.kind === 'time_reference') {
+      clarificationButton(actions, '按数据截止日理解月份', () =>
+        clarifyQuestion({...request, time_reference: 'data_end'}));
+      clarificationButton(actions, '按今天理解月份', () =>
+        clarifyQuestion({...request, time_reference: 'today'}));
+    } else {
+      clarificationHistory = [...request.history,
+        {role: 'user', content: request.question}, {role: 'assistant', content: result.message}].slice(-8);
+      const transcript = byId('clarification-history');
+      transcript.replaceChildren();
+      const shown = clarificationHistory.slice(0, -1);
+      for (const turn of shown) {
+        const line = document.createElement('p');
+        line.textContent = `${turn.role === 'user' ? '你' : '盯单'}：${turn.content}`;
+        transcript.append(line);
+      }
+      if (result.status === 'proposal') {
+        const proposal = document.createElement('p');
+        const name = [...byId('sku').options].find(option => option.value === result.scope.sku)?.textContent || '全店';
+        proposal.textContent = `${result.label || (result.intent === 'volume' ? '查看单量' : '核查晚到')} · ${name} · ${result.scope.start} 至 ${result.scope.end}`;
+        if (result.time_reference) proposal.textContent += result.time_reference === 'data_end'
+          ? '（按数据截止日理解月份）' : '（按今天理解月份）';
+        if (result.outside_data) proposal.textContent += `。所选日期超出数据覆盖 ${result.data_window.join(' 至 ')}，查不到的部分按缺数据处理。`;
+        note.append(proposal);
+        const originalScope = scopeKey;
+        clarificationButton(actions, '确认范围并查询', () => {
+          if (busy || originalScope !== JSON.stringify(selectedScope()) || question !== byId('question').value.trim()) {
+            note.textContent = '范围或问题已改变，请重新发送。';
+            return;
+          }
+          byId('sku').value = result.scope.sku;
+          byId('start').value = result.scope.start;
+          byId('end').value = result.scope.end;
+          clearTracking();
+          confirmedQuestion = (request.question || '').slice(-300);
+          queryIntent = result.intent;
+          queryLens = result.lens || 'general';
+          const sameScope = report && ['sku', 'start', 'end'].every(key =>
+            (report.scope[key] || '') === result.scope[key]);
+          const supplement = sameScope && result.intent === 'late' && report.supplement
+            ? pick(report.supplement) : null;
+          run(result.intent === 'late', supplement);
+        });
+      } else {
+        for (const candidate of result.candidates || []) {
+          clarificationButton(actions, candidate.label, () => {
+            byId('question').value = `我指的是 ${candidate.label}（${candidate.id}）`;
+            clarifyQuestion();
+          });
+        }
+        for (const option of result.options || []) {
+          clarificationButton(actions, option.label, () => {
+            queryIntent = option.id;
+            run(option.id === 'late');
+          });
+        }
+        if (result.kind === 'product') byId('sku').focus();
+        const hint = document.createElement('p');
+        hint.textContent = '可在问题框继续补充，再点「发送问题」。';
+        note.append(hint);
+      }
+    }
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = '查看本次理解的输入与返回';
+    const raw = document.createElement('pre');
+    raw.style.whiteSpace = 'pre-wrap';
+    raw.textContent = JSON.stringify(result.trace, null, 2);
+    details.append(summary, raw);
+    note.append(details);
+  } catch (error) {
+    note.textContent = `${error.message}。本次未执行调查，可重试或使用「重新筛查」。`;
+  } finally {
+    busy = false;
+    buttons();
+  }
+}
+
+async function run(useAi, supplement = null, trackingConfirmation = null) {
+  lastQuestion = confirmedQuestion || byId('question').value.trim() || lastQuestion;
+  // 换数据源或连发两次时不要互相丢请求：排队再跑一轮，而不是直接丢掉。
+  if (busy) { queuedRun = [useAi, supplement, trackingConfirmation]; return; }
+  const scope = selectedScope();
+  const startingView = location.hash;
+  const reviewing = supplement || trackingConfirmation;
+  const prior = reviewing ? (previous || report) : null;
+  busy = true;
+  buttons();
+  updateNavMarks(true);
+  if (useAi) setStatus('模型正在逐单读取时间线…', 'is-busy');
+  else setStatus('正在筛查订单…', 'is-busy');
+  try {
+    const response = await fetch('/api/investigation', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...scope, question: lastQuestion, supplement, use_ai: useAi, consent: consentGiven(),
+        tracking_confirmation: trackingConfirmation, receipts, closed_orders: closedOrders,
+        lens: queryLens}),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || '请求失败');
+    previous = reviewing ? prior : null;
+    report = result;
+    if (result.supplement) {
+      const record = result.supplement;
+      const known = receipts.some(item => item.order_id === record.order_id && item.kind === record.kind);
+      if (!known) receipts.push({order_id: record.order_id, kind: record.kind,
+        observed_at: record.observed_at, source: record.source, origin: record.origin});
+    }
+    render(result);
+    if (queryIntent === 'volume' && !reviewing) {
+      byId('verdict').textContent = '下方展示所选日期内的订单数量。单量变化的原因还需要同期访客、成交和活动数据。';
+      byId('monthly').closest('details').open = true;
+    }
+    const labels = {
+      not_requested: '筛查完成。',
+      ready_for_review: modelMode === 'demo' ? '演示核查完成，未联网。' : '模型核查完成。',
+      model_error: `模型调用中断：${result.model_error}`,
+      invalid_plan: '模型未给出可核验步骤，本轮不采纳。',
+    };
+    setStatus(labels[result.status] || '已更新。', result.status === 'model_error' || result.status === 'invalid_plan'
+      ? 'is-warn' : 'is-done');
+    if (trackingConfirmation) {
+      clearTracking();
+      byId('tracking-status').textContent = '已登记这条首扫，回结果页可核对原件后结案。';
+      setStatus('首扫已登记，原件待核。', 'is-done');
+    }
+    if (location.hash === startingView && (reviewing || confirmedQuestion || queryIntent === 'volume' || (useAi && result.status === 'ready_for_review'))) {
+      location.hash = 'results';
+      updateView();
+    }
+  } catch (error) {
+    const raw = error.message || '';
+    const message = /Expecting value|JSON|Unexpected token/.test(raw)
+      ? '这一次没跑通，数据没有更新。换用「重新筛查」或再发一次问题。'
+      : raw;
+    setStatus(message, 'is-warn');
+    if (trackingConfirmation) byId('tracking-status').textContent = message;
+  } finally {
+    busy = false;
+    buttons();
+    updateNavMarks();
+    const next = queuedRun;
+    queuedRun = null;
+    if (next) run(...next);
+  }
+}
+
+function clearTracking() {
+  trackingDraft = null;
+  byId('tracking-quote').replaceChildren();
+  byId('tracking-confirm').textContent = '确认并记入该单';
+  byId('tracking-status').textContent = '';
+  buttons();
+}
+
+function trackingInput() {
+  return {...selectedScope(), order_id: byId('order').value, text: byId('tracking-text').value};
+}
+
+byId('tracking-text').oninput = clearTracking;
+byId('tracking-consent').onchange = buttons;
+for (const id of ['order', 'sku', 'start', 'end']) byId(id).addEventListener('change', clearTracking);
+byId('tracking-example').onclick = () => {
+  const order = (report?.late_orders || [])[0];
+  if (!order) {
+    byId('tracking-status').textContent = '当前范围没有晚到订单。换一款，或把日期放宽再试。';
+    return;
+  }
+  const when = String(order.carrier_handoff_at || order.order_date || '').slice(0, 19);
+  byId('order').value = order.order_id;
+  byId('tracking-text').value = `订单号：${order.order_id}\n${when} 承运商首次扫描（演示记录）`;
+  clearTracking();
+};
+byId('tracking-extract').onclick = async () => {
+  clearTracking();
+  const input = trackingInput();
+  extracting = true;
+  buttons();
+  byId('tracking-status').textContent = '正在核对轨迹原文…';
+  try {
+    const response = await fetch('/api/investigation/tracking', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...input, consent: byId('tracking-consent').checked}),
+    });
+    const result = await response.json();
+    if (JSON.stringify(input) !== JSON.stringify(trackingInput())) return;
+    if (!response.ok) throw new Error(result.error?.message || '无法提取轨迹。');
+    byId('tracking-status').textContent = (result.mode === 'demo' ? '本地脚本演示。' : '') + result.message;
+    if (result.status !== 'ready') return;
+    trackingDraft = {input, quote: result.quote};
+    const box = byId('tracking-quote');
+    const cap = document.createElement('p');
+    cap.className = 'quote-cap';
+    cap.textContent = `订单 ${result.order_id.slice(-4)}，事件时间 ${result.observed_at.replace('T', ' ')}。支持这条判断的原文：`;
+    const link = document.createElement('p');
+    link.className = 'quote-line';
+    link.textContent = result.order_quote;
+    const mark = document.createElement('mark');
+    mark.textContent = result.quote;
+    box.replaceChildren(cap, link, mark);
+    byId('tracking-confirm').textContent = `确认并记入 …${result.order_id.slice(-4)}`;
+  } catch (error) {
+    byId('tracking-status').textContent = error.message;
+  } finally {
+    extracting = false;
+    buttons();
+  }
+};
+byId('tracking-confirm').onclick = () => {
+  if (!trackingDraft || JSON.stringify(trackingDraft.input) !== JSON.stringify(trackingInput())) {
+    clearTracking();
+    return;
+  }
+  const {order_id, text} = trackingDraft.input;
+  queryIntent = 'late';
+  run(false, null, {order_id, text, quote: trackingDraft.quote, confirmed: true});
+};
+
+byId('rescan').onclick = () => { resetClarification(); run(false); };
+byId('new-question').onclick = resetClarification;
+byId('question').addEventListener('input', () => { confirmedQuestion = null; });
+byId('consent').onchange = () => { byId('activity-consent').checked = byId('consent').checked; buttons(); };
+byId('activity-consent').onchange = event => {
+  byId('consent').checked = event.target.checked;
+  buttons();
+  loadActivity();
+};
+byId('ask').onclick = () => clarifyQuestion();
+for (const chip of byId('asks').querySelectorAll('button[data-q]')) {
+  chip.onclick = () => {
+    byId('question').value = chip.dataset.q;
+    confirmedQuestion = null;
+    clarifyQuestion();
+  };
+}
+byId('supplement').onsubmit = event => {
+  event.preventDefault();
+  if (!report) return;
+  queryIntent = 'late';
+  run(modelReady && consentGiven(), {
+    order_id: byId('order').value, kind: byId('kind').value, observed_at: byId('observed').value,
+    source: byId('source').value, origin: byId('origin').value,
+  });
+};
+function pick(record) {
+  const {order_id, kind, observed_at, source, origin} = record;
+  return {order_id, kind, observed_at, source, origin};
+}
+
+byId('push-feishu').onclick = async () => {
+  const button = byId('push-feishu');
+  const note = byId('feishu-status');
+  const useAi = modelReady && consentGiven();
+  button.disabled = true;
+  note.textContent = useAi ? '助手正在排先后顺序…' : '正在整理今日清单…';
+  try {
+    const response = await fetch('/api/investigation/feishu', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({source: sourceId, use_ai: useAi, consent: consentGiven(), send: true}),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || '生成失败');
+    const source = {ai: '助手分级', demo: '演示替身分级', fallback: '分级未过校验，已按规则排序',
+      rule: '规则排序'}[result.grading] || '规则排序';
+    note.textContent = result.sent
+      ? `已推送到飞书群 · ${source}。`
+      : `没有真正发送：这台机器未配置飞书群地址。下面是会推送的内容 · ${source}。`;
+    const box = document.createElement('pre');
+    box.className = 'feishu-preview';
+    box.textContent = result.preview;
+    note.append(box);
+  } catch (error) {
+    note.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+fetch('/api/investigation').then(response => {
+  if (!response.ok) throw new Error('无法加载样本。');
+  return response.json();
+}).then(config => {
+  sampleMeta = {name: config.sample_name, window: config.sample_window, products: config.products,
+                source_license: config.sample_license};
+  modelReady = config.model_ready;
+  modelMode = config.model_mode || (modelReady ? 'live' : 'none');
+  byId('tracking-example').hidden = modelMode !== 'demo';
+  byId('tracking-consent-label').hidden = modelMode !== 'live';
+  byId('mode-label').textContent = {
+    demo: '演示模式 · 本地计算，不联网',
+    live: '模型已配置 · 调用需勾选同意',
+    none: '模型未配置 · 仅本地规则',
+  }[modelMode] || '模型未配置 · 仅本地规则';
+  const consent = byId('consent');
+  consent.closest('label').hidden = modelMode === 'demo';
+  consent.checked = modelMode === 'demo';
+  byId('activity-consent').checked = consent.checked;
+  byId('activity-consent-label').hidden = modelMode !== 'live';
+  byId('start').value = config.history_start;
+  byId('end').value = config.history_end;
+  const select = byId('sku');
+  const enough = [], thin = [];
+  for (const product of config.products) {
+    ((product.orders || 0) >= 5 ? enough : thin).push(product);
+  }
+  enough.sort((a, b) => (b.orders || 0) - (a.orders || 0));
+  thin.sort((a, b) => (b.orders || 0) - (a.orders || 0));
+  const group = (label, list) => {
+    if (!list.length) return;
+    const box = document.createElement('optgroup');
+    box.label = label;
+    for (const product of list) {
+      const name = product.name || product.sku_id;
+      box.append(new Option(`${name}（${product.orders || 0} 单）`, product.sku_id));
+    }
+    select.append(box);
+  };
+  group(`可单独判断 · 样本 ≥5 单（${enough.length} 款）`, enough);
+  group(`样本不足 · 只做全店参考（${thin.length} 款）`, thin);
+  select.add(new Option('全店（推荐先看这个）', ''), 0);
+  byId('sku').value = firstSku(sampleMeta);
+  byId('question').value = DEFAULT_QUESTION;
+  const saved = JSON.parse(localStorage.getItem(LAST) || 'null');
+  if (saved?.report?.scope) {
+    byId('sku').value = saved.report.scope.sku;
+    byId('start').value = saved.report.scope.start;
+    byId('end').value = saved.report.scope.end;
+  }
+  renderSource();
+  buttons();
+  loadTriage();
+  run(false);
+}).catch(error => { byId('status').textContent = error.message; });
+
+function firstSku(meta) {
+  const list = meta?.products || meta?.skus || [];
+  return list.length ? (list[0].sku_id || '') : '';
+}
+
+function renderSource() {
+  const name = byId('source-name');
+  const note = byId('source-note');
+  const back = byId('use-sample');
+  if (sourceId === 'imported' && importedMeta) {
+    byId('legend').textContent = '店主提供，来源未核验。';
+    name.textContent = `本店导入 · ${importedMeta.orders} 笔 · ${importedMeta.products} 个商品`;
+    note.textContent = '导入数据与它的结案记录只在本机内存，关闭服务后清空。切换数据源后，活动页、待办与推送一起换。';
+    back.hidden = false;
+  } else {
+    byId('legend').textContent = sampleMeta?.source_license
+      || '合成数据，仅用于演示，不代表任何真实店铺。';
+    name.textContent = `${sampleMeta?.name || '演示样本'} · 合成数据`;
+    note.textContent = '支持 CSV、Excel、TSV 和 JSON。结案记录保存在本机，刷新不丢；切换数据源后，活动页、待办与推送一起换。';
+    back.hidden = true;
+  }
+}
+
+byId('choose-file').onclick = () => byId('file').click();
+
+let importedMeta = null;
+
+function applyScope(meta) {
+  const select = byId('sku');
+  select.replaceChildren();
+  select.add(new Option('全店', ''));
+  const skus = meta.skus || (meta.products || []).map(item => item.sku_id);
+  const names = meta.product_names || {};
+  for (const sku of skus) select.add(new Option(names[sku] || sku, sku));
+  byId('start').value = meta.start || meta.window?.[0];
+  byId('end').value = meta.end || meta.window?.[1];
+}
+
+async function postImport(body, headers) {
+  byId('status').textContent = '正在校验订单表…';
+  const response = await fetch('/api/investigation/import', {
+    method: 'POST', headers: headers || {'Content-Type': 'application/json'}, body,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error?.message || '导入失败');
+  importedMeta = result;
+  sourceId = 'imported';
+  // 结案与凭证跟着数据源走：服务端按源各记各的，本地缓存清掉上一份的，
+  // 活动页商品也清空，让后端从新目录里取，不带着旧店的 SKU 去请求。
+  closedOrders = [];
+  receipts = [];
+  ACTIVITY.sku = '';
+  resetClarification();
+  applyScope(result);
+  renderSource();
+  renderMapping();
+  renderSheets();
+  await run(false);
+  loadTriage();
+  byId('status').textContent = `导入完成：${result.orders} 笔订单，${result.start} 至 ${result.end}。模型只看到这些字段。`;
+}
+
+byId('file').onchange = async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const buffer = await file.arrayBuffer();
+    lastUpload = {buffer, name: file.name,
+      type: /\.(csv|tsv|txt|json)$/i.test(file.name) ? 'text/plain' : 'application/octet-stream'};
+    await postImport(buffer, {
+      'Content-Type': /\.(csv|tsv|txt|json)$/i.test(file.name) ? 'text/plain' : 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    });
+  } catch (error) {
+    byId('status').textContent = `导入未通过：${error.message}`;
+  } finally {
+    event.target.value = '';
+  }
+};
+
+let lastUpload = null;
+
+const LABEL = {order_id: '订单号', sku_id: '商品', product_name: '商品名称（只用于显示）', purchased_at: '下单时间', approved_at: '审核/付款',
+  carrier_handoff_at: '交接承运商', estimated_delivery_at: '预计送达', delivered_at: '实际送达',
+  review_score: '评分', review_at: '评价时间'};
+
+function renderSheets() {
+  const wrap = byId('sheet-wrap');
+  const select = byId('sheet');
+  const sheets = importedMeta?.sheets || [];
+  if (sourceId !== 'imported' || sheets.length < 2) { wrap.hidden = true; return; }
+  select.replaceChildren();
+  for (const name of sheets) select.add(new Option(name, name, false, name === importedMeta.sheet));
+  wrap.hidden = false;
+}
+
+byId('sheet').onchange = async event => {
+  if (!lastUpload) return;
+  const sheet = event.target.value;
+  try {
+    await postImport(lastUpload.buffer, {
+      'Content-Type': lastUpload.type, 'X-File-Name': encodeURIComponent(lastUpload.name),
+      'X-Sheet': encodeURIComponent(sheet),
+    });
+    byId('status').textContent = `已切到工作表「${sheet}」。`;
+  } catch (error) {
+    byId('status').textContent = `这个工作表读不了：${error.message}`;
+  }
+};
+
+function renderMapping() {
+  const line = byId('mapping');
+  if (sourceId !== 'imported' || !importedMeta) { line.hidden = true; line.textContent = ''; return; }
+  const pairs = Object.entries(importedMeta.columns || {}).map(([column, header]) => `${header}→${LABEL[column] || column}`);
+  const ignored = importedMeta.ignored || [];
+  line.textContent = `读到 ${pairs.length} 列：${pairs.join('、')}` +
+    (ignored.length ? `；另有 ${ignored.length} 列没用上：${ignored.join('、')}。判断只用认出的列。` : '。判断只用这些列。');
+  line.hidden = false;
+}
+
+byId('use-sample').onclick = () => {
+  resetClarification();
+  sourceId = 'sample';
+  closedOrders = [];
+  receipts = [];
+  ACTIVITY.sku = '';
+  applyScope(sampleMeta);
+  byId('sku').value = firstSku(sampleMeta);
+  byId('question').value = DEFAULT_QUESTION;
+  byId('status').textContent = '已换回演示样本。';
+  lastUpload = null;
+  renderSource();
+  renderMapping();
+  renderSheets();
+  run(false);
+  loadTriage();
+};
+
+
+byId('activity-controls').addEventListener('click', event => {
+  const button = event.target.closest('button[data-value]');
+  if (!button) return;
+  const key = button.closest('.seg').dataset.key;
+  ACTIVITY[key] = Number(button.dataset.value);
+  paintSeg();
+  loadActivity(undefined, [key]);
+});
+
+byId('activity-clarify').addEventListener('click', event => {
+  const chip = event.target.closest('button[data-text]');
+  if (!chip) return;
+  byId('activity-question').value = chip.dataset.text;
+  loadActivity(chip.dataset.text);
+});
+
+byId('activity-asks').addEventListener('click', event => {
+  const chip = event.target.closest('button[data-q]');
+  if (!chip) return;
+  byId('activity-question').value = chip.dataset.q;
+  loadActivity(chip.dataset.q);
+});
+
+byId('activity-ask').addEventListener('click', () => loadActivity());byId('activity-question').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    loadActivity();
+  }
+});

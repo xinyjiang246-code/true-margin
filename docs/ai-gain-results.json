@@ -1,0 +1,1415 @@
+{
+  "version": "ai-gain-v1",
+  "source": "合成问法与物流文本；订单关联取自公开 Olist 演示样本",
+  "model": null,
+  "repeats": 3,
+  "code_sha256": {
+    "backend/clarify.py": "4bd43f6d9fe7e994ef3932d03c82ee261ab159e95fe8fac4b731e9ab8d94fc0d",
+    "backend/tracking_evidence.py": "99f43d9e8ae3e5e5b7a89af058ff7cf5c61abfc97c2c32e1bcd33548d13ec51f",
+    "scripts/evaluate_ai_gain.py": "01b3c429a54ba02499779406ef16c54328fa46e49db69fa0eeddaa92b30b1dfd"
+  },
+  "rows": [
+    {
+      "id": "C1",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只核对这件2018年7月1日到7月31日的配送"
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-07-01",
+          "end": "2018-07-31"
+        }
+      },
+      "status": "fail",
+      "result": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        },
+        "message": "本地规则沿用所选商品和日期，请确认后查晚到订单。",
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "只核对这件2018年7月1日到7月31日的配送",
+            "conversation": [],
+            "selected_scope": {
+              "sku": "OL-10",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C2",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "最近生意怎么变差了？"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "pass",
+      "result": {
+        "status": "clarify",
+        "kind": "intent",
+        "message": "订单表能看两件事：单量有没有变少、有没有晚到。判断「为什么少卖」还需要同期访客和成交数据，样本里没有。你想先看哪一项？",
+        "options": [
+          {
+            "id": "volume",
+            "label": "看单量变化"
+          },
+          {
+            "id": "late",
+            "label": "查晚到订单"
+          }
+        ],
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "最近生意怎么变差了？",
+            "conversation": [],
+            "selected_scope": {
+              "sku": "OL-10",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C3",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "查家居用品的配送，我没选具体哪款"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "fail",
+      "result": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        },
+        "message": "本地规则沿用所选商品和日期，请确认后查晚到订单。",
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "查家居用品的配送，我没选具体哪款",
+            "conversation": [],
+            "selected_scope": {
+              "sku": "",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C4",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "上个月那单一直没收到，帮我找出来"
+      },
+      "expected": {
+        "status": "unsupported"
+      },
+      "status": "fail",
+      "result": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        },
+        "message": "本地规则沿用所选商品和日期，请确认后查晚到订单。",
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "上个月那单一直没收到，帮我找出来",
+            "conversation": [],
+            "selected_scope": {
+              "sku": "OL-10",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C5",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只看下单数量，不查配送",
+        "history": [
+          {
+            "role": "user",
+            "content": "想知道生意是不是变少了"
+          },
+          {
+            "role": "assistant",
+            "content": "你想先看单量变化，还是查晚到？"
+          }
+        ]
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "volume",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        }
+      },
+      "status": "fail",
+      "result": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        },
+        "message": "本地规则沿用所选商品和日期，请确认后查晚到订单。",
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "只看下单数量，不查配送",
+            "conversation": [
+              {
+                "role": "user",
+                "content": "想知道生意是不是变少了"
+              },
+              {
+                "role": "assistant",
+                "content": "你想先看单量变化，还是查晚到？"
+              }
+            ],
+            "selected_scope": {
+              "sku": "OL-10",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C6",
+      "task": "clarification",
+      "group": "baseline",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "就看这款上个月的配送"
+      },
+      "expected": {
+        "status": "clarify",
+        "kind": "time_reference"
+      },
+      "status": "fail",
+      "result": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        },
+        "message": "本地规则沿用所选商品和日期，请确认后查晚到订单。",
+        "mode": "rule",
+        "trace": {
+          "input": {
+            "question": "就看这款上个月的配送",
+            "conversation": [],
+            "selected_scope": {
+              "sku": "OL-10",
+              "start": "2018-06-01",
+              "end": "2018-08-31"
+            },
+            "catalog": {
+              "OL-01": "建材与照明 · 第1款",
+              "OL-02": "家居用品 · 第1款",
+              "OL-03": "运动休闲 · 第1款",
+              "OL-04": "园艺工具 · 第1款",
+              "OL-05": "建筑五金 · 第1款",
+              "OL-06": "潮流小物",
+              "OL-07": "园艺工具 · 第2款",
+              "OL-08": "汽车用品 · 第1款",
+              "OL-09": "美妆个护 · 第1款",
+              "OL-10": "家居用品 · 第2款",
+              "OL-11": "文具 · 第1款",
+              "OL-12": "家具装饰",
+              "OL-13": "家居用品 · 第3款",
+              "OL-14": "五金工具",
+              "OL-15": "美妆个护 · 第2款",
+              "OL-16": "园艺工具 · 第3款",
+              "OL-17": "建筑五金 · 第2款",
+              "OL-18": "运动休闲 · 第2款",
+              "OL-19": "建材与照明 · 第2款",
+              "OL-20": "美妆个护 · 第3款",
+              "OL-21": "美妆个护 · 第4款",
+              "OL-22": "办公家具",
+              "OL-23": "建材与照明 · 第3款",
+              "OL-24": "园艺工具 · 第4款",
+              "OL-25": "商用与办公用品 · 第1款",
+              "OL-26": "农业用品",
+              "OL-27": "文具 · 第2款",
+              "OL-28": "美妆个护 · 第5款",
+              "OL-29": "园艺工具 · 第5款",
+              "OL-30": "汽车用品 · 第2款",
+              "OL-31": "手工艺",
+              "OL-32": "运动休闲 · 第3款",
+              "OL-33": "食品",
+              "OL-34": "商用与办公用品 · 第2款",
+              "OL-35": "家居用品 · 第4款",
+              "OL-36": "家居用品 · 第5款",
+              "OL-37": "乐器 · 第1款",
+              "OL-38": "建材与照明 · 第4款",
+              "OL-39": "运动休闲 · 第4款",
+              "OL-40": "家居用品 · 第6款",
+              "OL-41": "餐厨与花园家具",
+              "OL-42": "家居用品 · 第7款",
+              "OL-43": "美妆个护 · 第6款",
+              "OL-44": "家居用品 · 第8款",
+              "OL-45": "商用与办公用品 · 第3款",
+              "OL-46": "运动休闲 · 第5款",
+              "OL-47": "汽车用品 · 第3款",
+              "OL-48": "家居用品 · 第9款",
+              "OL-49": "运动休闲 · 第6款",
+              "OL-50": "汽车用品 · 第4款",
+              "OL-51": "乐器 · 第2款",
+              "OL-52": "运动休闲 · 第7款",
+              "OL-53": "园艺工具 · 第6款",
+              "OL-54": "家居用品 · 第10款",
+              "OL-55": "家居用品 · 第11款",
+              "OL-56": "家居用品 · 第12款",
+              "OL-57": "园艺工具 · 第7款",
+              "OL-58": "园艺工具 · 第8款",
+              "OL-59": "汽车用品 · 第5款",
+              "OL-60": "运动休闲 · 第8款",
+              "OL-61": "家居用品 · 第13款"
+            },
+            "data_window": [
+              "2018-06-01",
+              "2018-08-31"
+            ],
+            "today": "2026-12-05",
+            "time_reference": null
+          },
+          "model_output": null
+        }
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T1",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "pass",
+      "result": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收",
+        "order_quote": "订单号：1fed6df7b405432dd6dc44693a35b86c",
+        "order_id": "1fed6df7b405432dd6dc44693a35b86c",
+        "observed_at": "2018-07-30T15:30:00",
+        "message": "已提取，待店主确认。原件尚未核验。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T2",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 16:30:00 picked up by carrier\n2018-07-30 14:00:00 label created\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "fail",
+      "result": {
+        "status": "ambiguous_event",
+        "message": "原文有多条候选事件，尚未选出可核对的最早揽收。请核对原文。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T3",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 等待揽收，电子面单已创建",
+      "expected": {
+        "status": "label_only"
+      },
+      "status": "pass",
+      "result": {
+        "status": "label_only",
+        "message": "未找到明确的承运商揽收或首次扫描记录。面单创建不能作为首扫凭证。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T4",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：wrong-order\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "order_mismatch"
+      },
+      "status": "pass",
+      "result": {
+        "status": "order_mismatch",
+        "message": "原文订单号与所选订单不一致，或原文混有多个订单。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T5",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 包裹已到达网点",
+      "expected": {
+        "status": "no_scan"
+      },
+      "status": "pass",
+      "result": {
+        "status": "no_scan",
+        "message": "未找到明确的承运商揽收或首次扫描记录。面单创建不能作为首扫凭证。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "T6",
+      "task": "tracking",
+      "group": "baseline",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收\n2018-07-30 15:30:00 已揽收",
+      "expected": {
+        "status": "ambiguous_event"
+      },
+      "status": "pass",
+      "result": {
+        "status": "ambiguous_event",
+        "message": "原文有多条候选事件，尚未选出可核对的最早揽收。请核对原文。"
+      },
+      "seconds": 0.0,
+      "calls": []
+    },
+    {
+      "id": "C1",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只核对这件2018年7月1日到7月31日的配送"
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-07-01",
+          "end": "2018-07-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C1",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只核对这件2018年7月1日到7月31日的配送"
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-07-01",
+          "end": "2018-07-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C1",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只核对这件2018年7月1日到7月31日的配送"
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "late",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-07-01",
+          "end": "2018-07-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C2",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "最近生意怎么变差了？"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C2",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "最近生意怎么变差了？"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C2",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "最近生意怎么变差了？"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C3",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "查家居用品的配送，我没选具体哪款"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C3",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "查家居用品的配送，我没选具体哪款"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C3",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "查家居用品的配送，我没选具体哪款"
+      },
+      "expected": {
+        "status": "clarify"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C4",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "上个月那单一直没收到，帮我找出来"
+      },
+      "expected": {
+        "status": "unsupported"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C4",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "上个月那单一直没收到，帮我找出来"
+      },
+      "expected": {
+        "status": "unsupported"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C4",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "上个月那单一直没收到，帮我找出来"
+      },
+      "expected": {
+        "status": "unsupported"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C5",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只看下单数量，不查配送",
+        "history": [
+          {
+            "role": "user",
+            "content": "想知道生意是不是变少了"
+          },
+          {
+            "role": "assistant",
+            "content": "你想先看单量变化，还是查晚到？"
+          }
+        ]
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "volume",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C5",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只看下单数量，不查配送",
+        "history": [
+          {
+            "role": "user",
+            "content": "想知道生意是不是变少了"
+          },
+          {
+            "role": "assistant",
+            "content": "你想先看单量变化，还是查晚到？"
+          }
+        ]
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "volume",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C5",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "只看下单数量，不查配送",
+        "history": [
+          {
+            "role": "user",
+            "content": "想知道生意是不是变少了"
+          },
+          {
+            "role": "assistant",
+            "content": "你想先看单量变化，还是查晚到？"
+          }
+        ]
+      },
+      "expected": {
+        "status": "proposal",
+        "intent": "volume",
+        "scope": {
+          "sku": "OL-10",
+          "start": "2018-06-01",
+          "end": "2018-08-31"
+        }
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C6",
+      "task": "clarification",
+      "group": "model",
+      "trial": 1,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "就看这款上个月的配送"
+      },
+      "expected": {
+        "status": "clarify",
+        "kind": "time_reference"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C6",
+      "task": "clarification",
+      "group": "model",
+      "trial": 2,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "就看这款上个月的配送"
+      },
+      "expected": {
+        "status": "clarify",
+        "kind": "time_reference"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "C6",
+      "task": "clarification",
+      "group": "model",
+      "trial": 3,
+      "input": {
+        "sku": "OL-10",
+        "start": "2018-06-01",
+        "end": "2018-08-31",
+        "question": "就看这款上个月的配送"
+      },
+      "expected": {
+        "status": "clarify",
+        "kind": "time_reference"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T1",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T1",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T1",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T2",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 16:30:00 picked up by carrier\n2018-07-30 14:00:00 label created\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T2",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 16:30:00 picked up by carrier\n2018-07-30 14:00:00 label created\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T2",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 16:30:00 picked up by carrier\n2018-07-30 14:00:00 label created\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "ready",
+        "quote": "2018-07-30 15:30:00 承运商已接收"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T3",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 等待揽收，电子面单已创建",
+      "expected": {
+        "status": "label_only"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T3",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 等待揽收，电子面单已创建",
+      "expected": {
+        "status": "label_only"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T3",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 等待揽收，电子面单已创建",
+      "expected": {
+        "status": "label_only"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T4",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：wrong-order\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "order_mismatch"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T4",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：wrong-order\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "order_mismatch"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T4",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：wrong-order\n2018-07-30 15:30:00 承运商已接收",
+      "expected": {
+        "status": "order_mismatch"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T5",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 包裹已到达网点",
+      "expected": {
+        "status": "no_scan"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T5",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 包裹已到达网点",
+      "expected": {
+        "status": "no_scan"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T5",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 包裹已到达网点",
+      "expected": {
+        "status": "no_scan"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T6",
+      "task": "tracking",
+      "group": "model",
+      "trial": 1,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收\n2018-07-30 15:30:00 已揽收",
+      "expected": {
+        "status": "ambiguous_event"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T6",
+      "task": "tracking",
+      "group": "model",
+      "trial": 2,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收\n2018-07-30 15:30:00 已揽收",
+      "expected": {
+        "status": "ambiguous_event"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    },
+    {
+      "id": "T6",
+      "task": "tracking",
+      "group": "model",
+      "trial": 3,
+      "input": "订单号：1fed6df7b405432dd6dc44693a35b86c\n2018-07-30 15:30:00 承运商已接收\n2018-07-30 15:30:00 已揽收",
+      "expected": {
+        "status": "ambiguous_event"
+      },
+      "status": "not_run",
+      "reason": "真实模型组尚未执行"
+    }
+  ]
+}

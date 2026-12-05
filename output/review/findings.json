@@ -1,0 +1,31 @@
+{
+  "activity_default": "先别做 / 每小时卖到 30 单回本，参照场 32 单；但 93 单当晚只能打 36 单。",
+  "activity_default_understood": "商品 折叠收纳盒·大号 时长 3 小时 折扣 18% 人手 就我俩",
+  "activity_sku": "主推折叠收纳盒·大号 / 四款里先推折叠收纳盒·大号：每单净贡献 $4.85、近 8 周周销 34 件，一周约 $166。抽屉分隔板每单是负的（-$0.51），推它只会放大亏损。",
+  "activity_sku_board": "款\t每单净贡献\t近 8 周周销\t每周贡献 / 折叠收纳盒·大号\t$4.85\t34.2 件\t$166 / 折叠收纳盒·小号\t$0.90\t30 件\t$27 / 抽屉分隔板\t-$0.51\t28.5 件\t-$15 / 理线夹\t-$1.92\t13.2 件\t-$25",
+  "activity_ask": "还差一个数 / 你想多播多久？这个数会直接改变门槛。",
+  "activity_ask_options": "再多播 1 小时再多播 2 小时",
+  "activity_after_answer": "先别做 / 多播这 1 小时，每小时卖到 30 单才回本，参照场 32 单够得着；但 93 单当晚只能打 36 单。",
+  "activity_after_answer_question": "多播一小时，值不值？",
+  "activity_temp_worker": "先别做 / 这 3 小时能打 108 单，要卖 105 单，打包够用；但每小时要卖 42 单才回本，参照场只有 32 单。",
+  "activity_manual_note": "这一轮按你刚改的人手算，问句只作背景。",
+  "nav_trace_click_lands_on": "运行记录 · 每次调用与结果",
+  "nav_trace_view_hidden": false,
+  "tracking_example_button_says": "",
+  "triage_badge_after_close": "23",
+  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
+  "late_total_activity_vs_triage": [
+    45,
+    45
+  ],
+  "source_legend": "合成数据，仅用于演示，不代表任何真实店铺",
+  "source_name": "一隅收纳 · 模拟店 · 合成数据",
+  "imported_triage_orders": 2,
+  "sku_select_after_use_sample": {
+    "value": "HM-01",
+    "index": 1
+  },
+  "triage_after_use_sample": 2,
+  "feishu_preview_head": "没有真正发送：这台机器未配置飞书群地址。下面是会推送的内容 · 演示替身分级。\n今日核查清单 · 12 月 6 日\n\n今天有 4 款要追，共 46 笔晚到订单；其余按本周安排。\n今天先处理（4）\n· 折叠收纳盒·小号 · 晚到 26 笔（最",
+  "mobile_horizontal_overflow": false
+}
