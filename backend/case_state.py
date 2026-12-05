@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 
-STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "case-state.json"
+# 走查与集成测试用 TRUE_MARGIN_STATE 指到临时文件，免得和店主本机的结案记录互相覆盖。
+STATE_PATH = Path(os.environ.get("TRUE_MARGIN_STATE")
+                  or Path(__file__).resolve().parent.parent / "data" / "case-state.json")
 FIELDS = ("order_id", "kind", "observed_at", "source", "origin")
 
 

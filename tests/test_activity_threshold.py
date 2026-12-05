@@ -62,13 +62,18 @@ class ThresholdTest(unittest.TestCase):
         self.assertLess(stock["cleared_ratio"], 0.2)
 
     def test_store_shape_reads_real_order_mix(self):
+        # 晚到判定与待办/推送同口径：只看预计与实际送达日期，不依赖 late_days 字段
+        # （导入店的订单没有 late_days）。
         store = {
             "orders": [
-                {"purchased_at": "2026-11-01 10:00:00", "late_days": 1,
+                {"purchased_at": "2026-11-01 10:00:00",
+                 "estimated_delivery_at": "2026-11-05", "delivered_at": "2026-11-06",
                  "items": [{"sku_id": "HM-02", "quantity": 2}]},
-                {"purchased_at": "2026-11-02 10:00:00", "late_days": 0,
+                {"purchased_at": "2026-11-02 10:00:00",
+                 "estimated_delivery_at": "2026-11-08", "delivered_at": "2026-11-07",
                  "items": [{"sku_id": "HM-02", "quantity": 1}, {"sku_id": "HM-03", "quantity": 1}]},
-                {"purchased_at": "2026-10-20 10:00:00", "late_days": 0,
+                {"purchased_at": "2026-10-20 10:00:00",
+                 "estimated_delivery_at": "2026-10-26", "delivered_at": "2026-10-25",
                  "items": [{"sku_id": "HM-03", "quantity": 4}]},
             ]
         }

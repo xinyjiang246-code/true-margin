@@ -11,12 +11,14 @@
   "activity_manual_note": "这一轮按你刚改的人手算，问句只作背景。",
   "nav_trace_click_lands_on": "运行记录 · 每次调用与结果",
   "nav_trace_view_hidden": false,
-  "tracking_example_button_says": "",
-  "triage_badge_after_close": "23",
-  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
+  "tracking_example_button_says": "已按这一单（SIM000078）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。",
+  "triage_badge_before_close": "46",
+  "close_button": "没出现",
+  "triage_badge_after_close": "46",
+  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 46 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
   "late_total_activity_vs_triage": [
-    45,
-    45
+    46,
+    46
   ],
   "source_legend": "合成数据，仅用于演示，不代表任何真实店铺",
   "source_name": "一隅收纳 · 模拟店 · 合成数据",
@@ -25,7 +27,10 @@
     "value": "HM-01",
     "index": 1
   },
-  "triage_after_use_sample": 2,
+  "triage_after_use_sample": 1185,
+  "triage_ui_after_switch": "全店 1185 笔订单：1172 笔可比较、46 笔晚到、13 笔缺送达日期。有晚到的商品 4 款，样本都够 5 笔；今天要处理 4 款。",
   "feishu_preview_head": "没有真正发送：这台机器未配置飞书群地址。下面是会推送的内容 · 演示替身分级。\n今日核查清单 · 12 月 6 日\n\n今天有 4 款要追，共 46 笔晚到订单；其余按本周安排。\n今天先处理（4）\n· 折叠收纳盒·小号 · 晚到 26 笔（最",
+  "activity_error_verdict": "这一次没算出来",
+  "activity_error_reason": "模拟接口故障。下面的开关还能改，改完再算一次。",
   "mobile_horizontal_overflow": false
 }

@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.." || exit 1
 REPO="$PWD"
 LOG="$REPO/.git/autosync.log"
 LOCK="$REPO/.git/autosync.lock"
-QUIET_SECONDS="${AUTOSYNC_QUIET:-120}"
+QUIET_SECONDS="${AUTOSYNC_QUIET:-60}"
 MAX_LOG_BYTES=1048576
 DRY_RUN="${1:-}"
 
@@ -32,19 +32,43 @@ notify() {
   osascript -e "display notification \"$1\" with title \"TRUE MARGIN 自动上传\"" >/dev/null 2>&1 || true
 }
 
-# 1. 有改动吗
-if [ -z "$(git status --porcelain)" ]; then
+# 1. 有改动吗（只看 git 关心的文件，忽略 output/ 之类被 .gitignore 挡住的产物）
+CHANGED="$(git status --porcelain -z | tr '\0' '\n' | cut -c4- | sed '/^$/d')"
+if [ -z "$CHANGED" ]; then
+  rm -f "$REPO/.git/autosync.dirty_since"
   log "无改动"
   exit 0
 fi
 
-# 2. 静默期：还有文件在最近两分钟内被写过，说明别的进程正在改，先等下一轮
-RECENT="$(find . -type f -newermt "-${QUIET_SECONDS} seconds" \
-  -not -path "./.git/*" -not -path "./frontend/node_modules/*" \
-  -not -path "./.true-margin/*" 2>/dev/null | head -1)"
-if [ -n "$RECENT" ]; then
-  log "文件仍在写入（${RECENT#./}），本轮跳过"
-  exit 0
+# 2. 静默期：改动文件里还有最近被写过的，说明别的进程正在改，先等下一轮
+NOW="$(date +%s)"
+NEWEST=0
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -f "$f" ] || continue
+  m="$(stat -f%m "$f" 2>/dev/null || echo 0)"
+  [ "$m" -gt "$NEWEST" ] && NEWEST="$m"
+done <<< "$CHANGED"
+
+SKIP_QUIET=0
+if [ "$NEWEST" -gt 0 ] && [ $((NOW - NEWEST)) -lt "$QUIET_SECONDS" ]; then
+  SKIP_QUIET=1
+fi
+
+# 一直有进程在写时，最多等 15 分钟就强制提交一次，避免永远卡住
+DIRTY_SINCE="$REPO/.git/autosync.dirty_since"
+if [ "$SKIP_QUIET" = "1" ]; then
+  if [ ! -f "$DIRTY_SINCE" ]; then
+    echo "$NOW" > "$DIRTY_SINCE"
+    log "文件仍在写入，本轮跳过"
+    exit 0
+  fi
+  if [ $((NOW - $(cat "$DIRTY_SINCE"))) -lt 900 ]; then
+    log "文件仍在写入（已等待 $((NOW - $(cat "$DIRTY_SINCE"))) 秒），本轮跳过"
+    exit 0
+  fi
+  log "改动已持续 15 分钟仍有写入，按当前快照提交一次"
+else
+  rm -f "$DIRTY_SINCE"
 fi
 
 # 3. 体检：结构与密钥 + 单元测试 + 前端类型检查

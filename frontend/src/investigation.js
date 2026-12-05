@@ -59,8 +59,11 @@ async function loadActivity(question, manual) {
 
 function clearActivityResult() {
   for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
-                    'activity-detail']) byId(id).innerHTML = '';
-  for (const id of ['activity-ranking', 'activity-notes']) byId(id).hidden = true;
+                    'activity-detail', 'activity-understood']) byId(id).innerHTML = '';
+  for (const id of ['activity-ranking', 'activity-notes', 'activity-understood']) byId(id).hidden = true;
+  // 这一轮没算出来时，上一轮「我听懂了」的参数不能留在页面上，否则像仍然成立。
+  byId('activity-read').textContent = '';
+  byId('activity-read').hidden = true;
   byId('activity-note').textContent = '';
 }
 
@@ -165,7 +168,7 @@ function renderActivity(d) {
   if (late.late_orders !== undefined && stock.units_sold !== undefined) {
     const lateNote = late.late_orders > 0
       ? `你得多花 ${late.extra_minutes} 分钟跟单；全店 ${d.orders_total || 0} 笔里已有 ${d.late_total || 0} 笔要跟 →`
-      : '近半年没有晚到记录';
+      : '当前样本没有晚到记录';
     byId('activity-follow').innerHTML = `
       <a href="#triage"><small>这场之后要跟的单</small>
         <b>约 ${Math.round(late.late_orders)} 单会晚到</b>
@@ -197,7 +200,7 @@ function renderActivity(d) {
     rows.push(['原有订单少赚', d.baseline_loss > 0 ? `${unit}${d.baseline_loss.toFixed(0)}` : '无，折扣没变']);
   }
   if (late.late_orders !== undefined) {
-    rows.push(['晚到推算', `近半年晚到率 ${((late.late_rate || 0) * 100).toFixed(1)}%，每单按 ${late.minutes_each || 0} 分钟算`
+    rows.push(['晚到推算', `样本期晚到率 ${((late.late_rate || 0) * 100).toFixed(1)}%，每单按 ${late.minutes_each || 0} 分钟算`
       + (late.extra_minutes ? `，合计 ${late.extra_minutes} 分钟；这是你的时间，不占打包位` : '')]);
   }
   if (stock.units_sold !== undefined) {
@@ -876,10 +879,21 @@ function renderCases(data) {
   const label = document.createElement('span');
   label.className = 'label';
   const open = cases.filter(item => item.stage !== 'closed').length;
-  label.textContent = open
-    ? `这件事到哪了 · 还有 ${open} 单没收尾`
-    : '这件事到哪了 · 本轮晚到单都已结案';
-  box.append(label);
+  label.textContent = '这件事到哪了';
+  const peek = document.createElement('button');
+  peek.type = 'button';
+  peek.className = 'more-toggle cases-toggle';
+  peek.textContent = open
+    ? `看这 ${Math.min(3, cases.length)} 单现在到哪了 · 还有 ${open} 单没收尾`
+    : `看这 ${Math.min(3, cases.length)} 单 · 本轮都已结案`;
+  peek.onclick = () => {
+    const on = box.classList.toggle('expanded');
+    peek.textContent = on
+      ? (open ? `收起 · 还有 ${open} 单没收尾` : '收起')
+      : (open ? `看这 ${Math.min(3, cases.length)} 单现在到哪了 · 还有 ${open} 单没收尾`
+              : `看这 ${Math.min(3, cases.length)} 单 · 本轮都已结案`);
+  };
+  box.append(label, peek);
 
   const caseValue = new Map(((data.answer || {}).lines || []).map(line => [line.ref, line.value ?? 0]));
   const ranked = [...cases].sort((a, b) =>
@@ -981,18 +995,7 @@ function renderCases(data) {
     }
     box.append(card);
   }
-  if (cases.length > 3) {
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'more-toggle';
-    toggle.dataset.label = `展开其余 ${cases.length - 3} 单`;
-    toggle.textContent = toggle.dataset.label;
-    toggle.onclick = () => {
-      const on = box.classList.toggle('expanded');
-      toggle.textContent = on ? '收起' : toggle.dataset.label;
-    };
-    box.append(toggle);
-  }
+
 }
 
 function closeCase(orderId) {
@@ -1450,6 +1453,8 @@ byId('tracking-example').onclick = () => {
   byId('order').value = order.order_id;
   byId('tracking-text').value = `订单号：${order.order_id}\n${when} 承运商首次扫描（演示记录）`;
   clearTracking();
+  byId('tracking-status').textContent =
+    `已按这一单（${order.order_id}）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。`;
 };
 byId('tracking-extract').onclick = async () => {
   clearTracking();
@@ -1568,9 +1573,11 @@ fetch('/api/investigation').then(response => {
   byId('tracking-consent-label').hidden = modelMode !== 'live';
   byId('mode-label').textContent = {
     demo: '演示模式 · 本地计算，不联网',
-    live: '模型已配置 · 调用需勾选同意',
+    live: '真模型 · DeepSeek 已接通',
     none: '模型未配置 · 仅本地规则',
   }[modelMode] || '模型未配置 · 仅本地规则';
+  byId('mode-label').title = modelMode === 'live'
+    ? '本页的澄清、工具调用与结论由已配置的大模型完成；金额与单量仍由本地引擎计算。首次使用请勾选同意框。' : '';
   const consent = byId('consent');
   consent.closest('label').hidden = modelMode === 'demo';
   consent.checked = modelMode === 'demo';
@@ -1732,7 +1739,7 @@ function renderMapping() {
   line.hidden = false;
 }
 
-byId('use-sample').onclick = () => {
+byId('use-sample').onclick = async () => {
   resetClarification();
   sourceId = 'sample';
   closedOrders = [];
@@ -1741,13 +1748,16 @@ byId('use-sample').onclick = () => {
   applyScope(sampleMeta);
   byId('sku').value = firstSku(sampleMeta);
   byId('question').value = DEFAULT_QUESTION;
-  byId('status').textContent = '已换回演示样本。';
   lastUpload = null;
   renderSource();
   renderMapping();
   renderSheets();
-  run(false);
   loadTriage();
+  await run(false);
+  // 确认文案放在重查之后，免得被「正在核对…」冲掉，店主看不到换回是否生效。
+  if (!byId('status').textContent.includes('没查成')) {
+    byId('status').textContent = '已换回演示样本，待办与活动页已跟着换回。';
+  }
 };
 
 

@@ -3,7 +3,8 @@
 用法：先启动 `python3 -B -m backend.server --investigation-only --demo-model --port 8800`，
 再 `python3 -B -m scripts.review_walkthrough http://127.0.0.1:8800`。
 产物在 output/review/：walkthrough.webm、编号截图、console-errors.json、findings.json。
-只读走查＋一次补证＋一次结案（结案状态写 data/case-state.json，走查后可删除复原）。
+只读走查＋一次补证＋一次结案。建议用 `TRUE_MARGIN_STATE=/tmp/review-state.json` 启动服务，
+把结案写到临时文件，不碰店主本机的 data/case-state.json。
 页面 CSP 禁 unsafe-eval，故等待一律用函数式 evaluate 轮询，不用 wait_for_function。
 """
 
@@ -126,13 +127,21 @@ def main(url):
         findings["tracking_example_button_says"] = page.inner_text("#tracking-status")
         shot(page, "08-tracking-example-bug")
 
-        order_id = page.input_value("#order")
         scope = page.evaluate("() => ({sku: document.querySelector('#sku').value, "
                               "start: document.querySelector('#start').value, end: document.querySelector('#end').value})")
         rep = page.request.post(url.rstrip("/") + "/api/investigation",
                                 data=json.dumps({**scope, "use_ai": False}),
                                 headers={"Content-Type": "application/json"}).json()
-        order = next(row for row in rep["late_orders"] if row["order_id"] == order_id)
+        # 只补一份凭证就能结案的单：晚 7 天内、有交接时间的那几张，缺的正好是首扫。
+        # 下拉里只放当前要处理的几单，所以在下拉集合里挑，不去碰全店几千行。
+        offered = set(page.eval_on_selector_all("#order option", "els => els.map(el => el.value)"))
+        # 缺一份凭证就能进「等你核验原件」的单，补完才看得到结案按钮。
+        ready = [case for case in rep.get("cases", [])
+                 if case["order_id"] in offered and case["total"] - case["received"] == 1]
+        order = next(row for row in rep["late_orders"] if row["order_id"] == ready[0]["order_id"])
+        order_id = order["order_id"]
+        page.select_option("#order", order_id)
+        page.wait_for_timeout(200)
         handoff = order["carrier_handoff_at"]
         observed = handoff[:10] + "T08:00:00"
         if observed <= handoff.replace(" ", "T"):
@@ -148,20 +157,34 @@ def main(url):
         page.wait_for_timeout(800)
         shot(page, "10-diff-after-supplement")
 
+        page.click('.side-nav a[data-panel="results"]')
+        for _ in range(16):  # 卡片是异步渲染的，等它出来再找按钮
+            if page.get_by_role("button", name="已核对原件，结案").count():
+                break
+            page.wait_for_timeout(500)
+        findings["triage_badge_before_close"] = (page.inner_text("#badge-triage")
+                                                 if page.locator("#badge-triage").is_visible() else "(hidden)")
         close_btn = page.get_by_role("button", name="已核对原件，结案")
+        if not close_btn.count() and page.locator("#cases .peek").count():
+            page.locator("#cases .peek").first.click()  # 卡片默认只展开 3 单
+            page.wait_for_timeout(600)
+            close_btn = page.get_by_role("button", name="已核对原件，结案")
         if close_btn.count():
             close_btn.first.click()
             wait_text(page, "#status", "已结案")
-            page.wait_for_timeout(600)
+            page.wait_for_timeout(1500)
+        else:
+            findings["close_button"] = "没出现"
         shot(page, "11-closed-case")
         findings["triage_badge_after_close"] = (page.inner_text("#badge-triage")
                                                 if page.locator("#badge-triage").is_visible() else "(hidden)")
 
-        page.get_by_role("link", name="这场做不做", exact=True).click()
+        page.click('.side-nav a[data-panel="activity"]')
         wait_not_text(page, "#activity-verdict", "正在算")
         page.wait_for_timeout(600)
         findings["activity_follow_after_close"] = page.inner_text("#activity-follow")
-        triage_now = page.request.get(url.rstrip("/") + "/api/investigation/triage").json()["summary"]["late"]
+        triage_now = page.request.get(
+            url.rstrip("/") + "/api/investigation/triage?source=sample").json()["summary"]["late"]
         activity_now = page.request.post(url.rstrip("/") + "/api/investigation/activity",
                                          data=json.dumps({"question": "这批库存清得掉吗", "manual": []}),
                                          headers={"Content-Type": "application/json"}).json()["late_total"]
@@ -182,16 +205,18 @@ def main(url):
         page.set_input_files("#file", str(csv_path))
         wait_text(page, "#status", "导入完成")
         page.wait_for_timeout(600)
-        findings["imported_triage_orders"] = page.request.get(url.rstrip("/") + "/api/investigation/triage").json()["summary"]["orders"]
+        findings["imported_triage_orders"] = page.request.get(
+            url.rstrip("/") + "/api/investigation/triage?source=imported").json()["summary"]["orders"]
         page.click("#use-sample")
-        wait_text(page, "#status", "筛查完成")
+        wait_text(page, "#status", "已换回演示样本")
         page.wait_for_timeout(1200)
         findings["sku_select_after_use_sample"] = page.evaluate(
             "() => ({value: document.querySelector('#sku').value, index: document.querySelector('#sku').selectedIndex})")
-        findings["triage_after_use_sample"] = page.request.get(url.rstrip("/") + "/api/investigation/triage").json()["summary"]["orders"]
-        page.get_by_role("link", name="全店待办", exact=True).click()
-        page.wait_for_timeout(800)
-        findings["triage_ui_after_switch"] = page.inner_text("#triage-summary")
+        findings["triage_after_use_sample"] = page.request.get(
+            url.rstrip("/") + "/api/investigation/triage?source=sample").json()["summary"]["orders"]
+        page.click('.side-nav a[data-panel="triage"]')
+        # 等真正换成演示店的数字再读，不然读到的是上一家店留下的文案。
+        findings["triage_ui_after_switch"] = wait_text(page, "#triage-summary", "全店 1185")
         shot(page, "14-blank-sku-after-switch-back")
 
         page.get_by_role("link", name="结果与证据", exact=True).click()
@@ -203,10 +228,11 @@ def main(url):
         shot(page, "15-feishu-preview")
 
         # 崩溃链：活动接口 500 时页面要说人话，控制台不能抛 ReferenceError。
+        expected = len(errors)
         page.route("**/api/investigation/activity",
                    lambda route: route.fulfill(status=500, content_type="application/json",
                                                body='{"error": {"message": "模拟接口故障"}}'))
-        page.get_by_role("link", name="这场做不做", exact=True).click()
+        page.click('.side-nav a[data-panel="activity"]')
         page.wait_for_timeout(600)
         page.click("#activity-ask")
         wait_text(page, "#activity-verdict", "没算出来")
@@ -214,6 +240,7 @@ def main(url):
         findings["activity_error_reason"] = page.inner_text("#activity-reason")
         shot(page, "17-activity-error-handled")
         page.unroute("**/api/investigation/activity")
+        del errors[expected:]  # 这一段 500 是故意注入的，不算页面自身报错
         page.click("#activity-ask")
         wait_text(page, "#activity-verdict", "先别做")
         context.close()

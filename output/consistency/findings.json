@@ -1,0 +1,72 @@
+[
+ {
+  "name": "初始徽标=46",
+  "ok": true,
+  "detail": "46"
+ },
+ {
+  "name": "初始活动页=46",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "结案后徽标=45",
+  "ok": true,
+  "detail": "45"
+ },
+ {
+  "name": "结案后活动页=45",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "结案后飞书预览=45",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "导入后徽标=1",
+  "ok": true,
+  "detail": "1"
+ },
+ {
+  "name": "导入后活动页=3笔/1跟",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "导入后下拉=导入目录",
+  "ok": true,
+  "detail": "['', 'SKU-01', 'SKU-02']"
+ },
+ {
+  "name": "导入后下拉非空选中",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "导入结案后徽标=0",
+  "ok": true,
+  "detail": "0"
+ },
+ {
+  "name": "导入结案后活动页=0",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "换回后徽标=45",
+  "ok": true,
+  "detail": "45"
+ },
+ {
+  "name": "换回后活动页=45",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "换回后下拉=演示目录且非空",
+  "ok": true,
+  "detail": "{\"idx\": 1, \"val\": \"HM-01\", \"opts\": [\"\", \"HM-01\", \"HM-02\", \"HM-03\", \"HM-04\"]}"
+ }
+]

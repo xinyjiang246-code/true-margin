@@ -258,7 +258,11 @@ def store_shape(store, sku_id):
             if any(item.get("sku_id") == sku_id for item in row.get("items", []))]
     my_units = sum(item.get("quantity", 1) for row in mine for item in row.get("items", [])
                    if item.get("sku_id") == sku_id)
-    late = [row for row in orders if row.get("late_days", 0) > 0]
+    # 晚到判定与全店待办、飞书推送同一口径：预计与实际送达都在，按自然日比较。
+    # 不用 late_days 字段——导入店的订单没有这个字段，只有日期。
+    late = [row for row in orders
+            if row.get("delivered_at") and row.get("estimated_delivery_at")
+            and row["delivered_at"][:10] > row["estimated_delivery_at"][:10]]
     recent = [row for row in mine if row.get("purchased_at", "") >= "2026-10-10"]
     recent_units = sum(item.get("quantity", 1) for row in recent for item in row.get("items", [])
                        if item.get("sku_id") == sku_id)

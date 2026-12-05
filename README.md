@@ -58,7 +58,7 @@ python3 -B -m backend.server --investigation-only --demo-model --port 8800
 ## 验证
 
 ```zsh
-python3 -B -m unittest discover -s tests    # 165 项
+python3 -B -m unittest discover -s tests    # 200 项（含跨页一致性集成测试）
 python3 -B -m scripts.acceptance            # 赛题六条用例
 ```
 
@@ -71,6 +71,7 @@ python3 -B -m scripts.acceptance            # 赛题六条用例
 - 售后工时每单 12 分钟是合成假设，没有外部来源，待真实工单校准。
 - 模型位置在演示中由脚本替身承担，真实模型调用需要自行配置端点与 Key。
 - 库存、成本、直播成交都是情景值，不能当作美区同类店铺的实测分布。
+- 结案记录按数据源分开：演示店保存在 `data/case-state.json`，刷新、重启、定时推送都认；导入店随导入数据存在内存里，重启或重新导入即清零。切换数据源后，活动页、待办与飞书推送一起换，「已有几笔要跟」三处同一个数。
 
 ## 目录
 

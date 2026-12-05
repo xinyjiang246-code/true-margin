@@ -436,7 +436,8 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 #activity-detail dd{margin:0;color:var(--ink)}
 @media(max-width:620px){.follow{grid-template-columns:1fr}.tri{grid-template-columns:1fr}.tri>div{border-left:0;border-top:1px solid var(--line)}.tri>div:first-child{border-top:0}}
 #evidence tr.more{display:none}#evidence.expanded tr.more{display:table-row}
-.case.more{display:none}#cases.expanded .case.more{display:block}
+#cases .case{display:none}#cases.expanded .case{display:block}
+#cases.expanded .case.more{display:none}#cases.expanded .case.more.on{display:block}
 .more-toggle{display:block;margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:12.5px;cursor:pointer}
 .more-toggle:hover{border-color:#c9c9cf;color:var(--ink)}
 </style>
