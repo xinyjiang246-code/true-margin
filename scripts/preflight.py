@@ -236,7 +236,12 @@ def check_whitespace() -> None:
 
 def run(cmd: list[str], label: str, cwd: Path | None = None) -> None:
     print(f"  · {label} …", end="", flush=True)
-    proc = subprocess.run(cmd, cwd=cwd or ROOT, capture_output=True, text=True)
+    try:
+        proc = subprocess.run(cmd, cwd=cwd or ROOT, capture_output=True, text=True)
+    except FileNotFoundError:
+        print(" 跳过（未找到命令）")
+        warn(f"[{label}] 跳过：当前环境没有 {cmd[0]}")
+        return
     if proc.returncode == 0:
         print(" 通过")
         return
