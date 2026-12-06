@@ -17,11 +17,17 @@
   .beat{position:absolute;inset:0;display:none}
   .beat.on{display:block}
 
-  /* ---------- 1 切片 ---------- */
-  .slice{position:absolute;inset:0;display:none;overflow:hidden}
-  .slice.on{display:block}
-  .slice img{position:absolute;transform-origin:center;filter:saturate(1.05)}
-  .slice .veil{position:absolute;inset:0;background:linear-gradient(120deg,rgba(14,15,19,.35),rgba(14,15,19,.72))}
+  /* ---------- 1 切片：4×3 宫格，80ms 一格往上顶 ---------- */
+  .slice-wrap{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);
+              gap:12px;padding:12px;background:var(--ink);transform-origin:50% 50%;
+              animation:gridzoom 1.25s cubic-bezier(.5,0,.75,1) forwards}
+  @keyframes gridzoom{from{transform:scale(1)}to{transform:scale(1.07)}}
+  .tile{position:relative;overflow:hidden;border-radius:8px;
+        box-shadow:0 0 0 1px rgba(255,255,255,.07),0 18px 40px rgba(0,0,0,.45)}
+  .tile img{position:absolute;left:50%;top:50%;width:230%;transform:translate(-50%,-50%);filter:saturate(.82) contrast(1.08) brightness(.88)}
+  .tile::after{content:'';position:absolute;inset:0;background:linear-gradient(158deg,rgba(22,93,255,.30),rgba(14,15,19,.52) 55%,rgba(14,15,19,.88))}
+  .slice-veil{position:absolute;inset:0;pointer-events:none;
+              background:radial-gradient(115% 85% at 50% 48%,rgba(14,15,19,.10),rgba(14,15,19,.62) 78%,rgba(14,15,19,.92))}
 
   /* ---------- 通用排版 ---------- */
   .wrap{position:absolute;inset:0;padding:96px 120px;display:flex;flex-direction:column;justify-content:center}
@@ -79,18 +85,8 @@
 <div id="stage">
   <!-- 1.2s 切片 -->
   <div class="beat" id="b-slice">
-    <div class="slice on" id="s0"><img src="frames/investigate.png" style="width:3900px;left:-70px;top:-260px"></div>
-    <div class="slice" id="s1"><img src="frames/results.png" style="width:4300px;left:-1150px;top:-200px"></div>
-    <div class="slice" id="s2"><img src="frames/results-diff.png" style="width:4400px;left:-500px;top:-760px"></div>
-    <div class="slice" id="s3"><img src="frames/triage.png" style="width:4000px;left:-260px;top:-380px"></div>
-    <div class="slice" id="s4"><img src="frames/evidence.png" style="width:4200px;left:-900px;top:-120px"></div>
-    <div class="slice" id="s5"><img src="frames/data.png" style="width:3600px;left:-100px;top:-60px"></div>
-    <div class="slice" id="s6"><img src="frames/settings.png" style="width:3800px;left:-520px;top:-420px"></div>
-    <div class="slice" id="s7"><img src="frames/results-diff.png" style="width:3400px;left:-1200px;top:-120px"></div>
-    <div class="slice" id="s8"><img src="frames/triage.png" style="width:3300px;left:-1500px;top:-240px"></div>
-    <div class="slice" id="s9"><img src="frames/evidence.png" style="width:3500px;left:-200px;top:-460px"></div>
-    <div class="slice" id="s10"><img src="frames/results.png" style="width:3200px;left:-1500px;top:-820px"></div>
-    <div class="slice" id="s11"><img src="frames/investigate.png" style="width:3100px;left:-1180px;top:-320px"><div class="veil"></div></div>
+    <div class="slice-wrap" id="grid"></div>
+    <div class="slice-veil"></div>
   </div>
 
   <!-- 2 问题 -->
@@ -170,7 +166,26 @@ const FEATS = [
 ];
 
 const stage = document.getElementById('stage');
-const slices = [...document.querySelectorAll('.slice')];
+
+/* 宫格素材：顺序就是观众的扫读顺序，最后两格是待办与逐单证据，落在“要处理”上 */
+const TILES = [
+  ['investigate',   0,   -10], ['results',     -40,  10], ['results-diff',  30,  -60], ['triage',    -20,  40],
+  ['evidence',     -70,     0], ['data',         50,  50], ['settings',     -30,  -40], ['late',       20,   70],
+  ['diff',         -50,   -30], ['results',      60,  -20], ['triage',       -60,   0], ['evidence',   30,   60],
+];
+const grid = document.getElementById('grid');
+TILES.forEach(([name, dx, dy], i) => {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  const img = document.createElement('img');
+  img.src = `frames/${name}.png`;
+  img.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  tile.appendChild(img);
+  tile.dataset.i = i;
+  grid.appendChild(tile);
+});
+const tiles = [...grid.children];
+
 const feat = document.getElementById('b-feat');
 const fT = document.getElementById('f-t'), fC = document.getElementById('f-c'),
       fD = document.getElementById('f-d'), fImg = document.getElementById('f-img'),
@@ -178,7 +193,7 @@ const fT = document.getElementById('f-t'), fC = document.getElementById('f-c'),
 const steps = ['st0','st1','st2'].map(id => document.getElementById(id));
 
 let started = null;
-let current = null, featIndex = -1, sliceIndex = -1, stepIndex = -1;
+let current = null, featIndex = -1, stepIndex = -1;
 
 function resetRise(root){
   root.querySelectorAll('[data-rise]').forEach((el, i) => {
@@ -207,15 +222,6 @@ function tick(){
   const t = (performance.now() - started) / 1000;
   const beat = BEATS.find(b => t >= b.start && t < b.end) || BEATS[BEATS.length - 1];
   if (current !== beat.id){ current = beat.id; enter(beat.id); }
-
-  if (beat.id === 'b-slice'){
-    const local = t - beat.start;
-    const idx = Math.min(11, Math.floor(local / (1.25 / 12)));
-    if (idx !== sliceIndex){
-      sliceIndex = idx;
-      slices.forEach((s, i) => s.classList.toggle('on', i === idx));
-    }
-  }
 
   if (beat.id === 'b-how'){
     const local = t - beat.start;

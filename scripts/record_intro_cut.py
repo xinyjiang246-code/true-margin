@@ -28,7 +28,7 @@ def main(html, output):
         page.goto(html.as_uri(), wait_until="load")
         # 等 7 张大图解码完再起表，录制头几帧就是第一格切片，不是半张白屏
         page.evaluate("() => Promise.all([...document.images].map(img => img.decode().catch(() => null)))")
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(200)
         page.evaluate("window.__begin()")
         page.wait_for_timeout(45600)         # 45 秒正片 + 收尾余量
         context.close()
