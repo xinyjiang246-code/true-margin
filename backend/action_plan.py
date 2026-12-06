@@ -100,6 +100,12 @@ def build(result, params, store, session_date=None):
     window = float(result.get("capacity_window_minutes") or duration or 0)
     gap = max(0.0, demand - capacity)
     extra_packers = int(-(-gap // pack_per_hour)) if gap else 0
+    # 经济门槛过不去时，补人只是把「发不完」换成「发得完但亏」：
+    # 这类方案不能给「先补 N 个位再开播」，否则和上方的「先别做」互相打架。
+    blockers = list(result.get("blockers") or [])
+    gate_blocked = "经济门槛" in blockers
+    threshold = result.get("threshold_per_hour") or result.get("threshold_orders")
+    reference_rate = result.get("reference_per_hour")
 
     sku_units = round(demand * (params.get("units_per_order") or 1)
                       * (params.get("sku_unit_share") or 1))
@@ -114,6 +120,10 @@ def build(result, params, store, session_date=None):
     else:
         if result.get("mode") == "discount_only":
             note = (f"只打折：每个原有订单少赚，整场要多卖 {result.get('break_even_extra')} 单才补回来")
+        elif gate_blocked:
+            note = (f"整场保本下限 {result.get('break_even_total')} 单，追加时段每小时要卖 "
+                    f"{float(threshold or 0):.0f} 单、参照场只有 {float(reference_rate or 0):.0f} 单，"
+                    "加时这笔账本身不成立")
         elif gap:
             note = (f"按参照场约 {demand:.0f} 单，这个打包窗口只接得住 {capacity:.0f} 单；"
                     f"要先补 {extra_packers} 个位")
@@ -134,7 +144,14 @@ def build(result, params, store, session_date=None):
                       "note": f"折后每单赚 {contribution:.2f}" if isinstance(contribution, (int, float)) else "折扣没改",
                       "jump": None})
 
-    if gap and extra_packers:
+    if gap and extra_packers and gate_blocked:
+        # 补人能把窗口抬上去，但抬的是「发得完」，不是「划得来」。这一格必须说实话。
+        pack_note = (f"{window:.0f} 分钟窗口现在只接得住 {capacity:.0f} 单；"
+                     f"补到 {packers + extra_packers} 人能接 {demand:.0f} 单，"
+                     f"但每小时仍要卖 {float(threshold or 0):.0f} 单才回本")
+        items.append({"label": "打包", "value": "先不加人",
+                      "note": pack_note, "jump": "#trace"})
+    elif gap and extra_packers:
         pack_note = (f"你说取件前能打 {float(stated_capacity):.0f} 单、已压 {backlog} 单，"
                      f"只剩 {capacity:.0f} 单" if stated_capacity
                      else f"{window:.0f} 分钟窗口，{packers} 人只接得住 {capacity:.0f} 单")
@@ -154,7 +171,11 @@ def build(result, params, store, session_date=None):
                               f"多花 {late.get('extra_minutes') or 0} 分钟跟单",
                       "jump": "#triage"})
 
-    if gap and extra_packers:
+    if gate_blocked and not adding:
+        # 结论与主页面同源：门槛高于参照时，加人、加时都补不上这笔账。
+        headline = (f"今晚 {_hours(minutes_after)} 这笔账不成立：每小时要卖 "
+                    f"{float(threshold or 0):.0f} 单，参照场只有 {float(reference_rate or 0):.0f} 单")
+    elif gap and extra_packers:
         headline = (f"今晚 {_hours(minutes_after)}；先补 {extra_packers} 个打包位再开播"
                     if adding else
                     f"今晚 {_hours(minutes_after)} 接不住 {demand:.0f} 单；先补 {extra_packers} 个打包位")
@@ -189,7 +210,9 @@ def build(result, params, store, session_date=None):
         "inventory": inventory,
         "inventory_remaining": remaining,
         "late_orders": late.get("late_orders"),
-        "extra_packers": extra_packers,
+        # 门槛过不去时，执行单不推「加几个位」：加人也改不了这笔账。
+        "extra_packers": 0 if gate_blocked else extra_packers,
+        "gate_blocked": gate_blocked,
         "break_even_total": result.get("break_even_total"),
         "break_even_extra": result.get("break_even_extra"),
     }

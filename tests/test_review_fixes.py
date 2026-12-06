@@ -210,6 +210,45 @@ class ModelVerifyTest(unittest.TestCase):
         self.assertEqual(out["applied"], {"minutes_after": 180, "discount_after": 0.17, "sku": "HM-02"})
 
 
+class HoldingCostScopeTest(unittest.TestCase):
+    """清货价值单独展示，默认不进保本门槛：门槛只回答这场活动自己的现金账。"""
+
+    def _base(self):
+        import json
+        from pathlib import Path
+        from backend import plugins
+        from backend.activity_threshold import scenario
+        root = Path(__file__).resolve().parents[1]
+        store = json.loads((root / "data/simulated-store.json").read_text(encoding="utf-8"))
+        bundle = plugins.load()
+        overrides = plugins.activity_overrides(plugins.profile(bundle, plugins.active_id()))
+        return scenario(store, dict(sku="HM-02", **overrides))
+
+    def test_release_value_is_shown_but_not_in_threshold(self):
+        from backend.activity_threshold import evaluate
+        base = self._base()
+        off = evaluate(dict(base, holding_cost_per_unit_month=0.0, holding_months=3.0))
+        on = evaluate(dict(base, holding_cost_per_unit_month=0.35, holding_months=1.0))
+        # 默认口径下，持有成本不进分母：门槛一模一样。
+        self.assertEqual(on["break_even_total"], off["break_even_total"])
+        self.assertEqual(on["blockers"], off["blockers"])
+        self.assertFalse(on["holding_in_threshold"])
+        # 但清货价值要单独给出来，件数 × 每件提前省下的钱。
+        self.assertGreater(on["release_value"], 0)
+        self.assertEqual(on["release_value"],
+                         round(on["release_units"] * on["holding_value_per_unit"], 2))
+        self.assertEqual(off["release_value"], 0)
+
+    def test_switch_moves_threshold_only_when_opened(self):
+        from backend.activity_threshold import evaluate
+        base = self._base()
+        params = dict(base, holding_cost_per_unit_month=0.35, holding_months=3.0)
+        closed = evaluate(params)
+        opened = evaluate(dict(params, holding_in_threshold=True))
+        self.assertLess(opened["break_even_total"], closed["break_even_total"])
+        self.assertLess(opened["threshold_per_hour"], closed["threshold_per_hour"])
+
+
 class NumberBacktrackTest(unittest.TestCase):
     PAYLOADS = [{"orders": 21, "comparable": 20, "late": 2, "late_rate": 0.10,
                  "monthly": [{"month": "2018-06", "orders": 10},
@@ -310,6 +349,69 @@ class ReviewCounterexampleTest(unittest.TestCase):
         self.assertTrue(result["feasible"])
         self.assertLessEqual(result["break_even_total"], result["planned_orders"])
         self.assertLessEqual(result["planned_orders"], result["capacity"])
+
+    def test_taking_back_a_discount_goes_down_not_up(self):
+        from backend.activity_intent import parse
+
+        params = scenario(self.store, {"sku": "HM-02"})
+        # 计划是 3 小时 / 18%；收回两三个点就该落在 15%～16%，不能加成 20%～21%。
+        to_percent = parse("把折扣收回到 12%", params, self.store)
+        self.assertAlmostEqual(to_percent["applied"]["discount_after"], 0.12, places=4)
+        fewer = parse("少让两个点", params, self.store)
+        self.assertAlmostEqual(fewer["applied"]["discount_after"], 0.16, places=4)
+        # 只说收回、不给数：回到上一场的 15%，而且时长仍按现在这版 3 小时算。
+        back = parse("只收回优惠", params, self.store)
+        self.assertAlmostEqual(back["applied"]["discount_after"], 0.15, places=4)
+        self.assertNotIn("minutes_after", back["applied"])
+
+
+class TakeBackWordingTest(unittest.TestCase):
+    """收回折扣不只是算对数，说出来的参照系也得是「计划的 18%」。
+
+    只按上一场 15% 讲，会把「少让两个点」说成「从 15% 让到 16%」，读起来方向反了。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.store = json.loads((root / "data" / "simulated-store.json").read_text(encoding="utf-8"))
+        cls.base = scenario(cls.store, {"sku": "HM-02"})
+
+    def answer(self, question):
+        from backend import activity_intent as intent
+        from backend.server import evaluate_activity
+
+        parsed = intent.parse(question, self.base, self.store)
+        params = {**self.base, **parsed["applied"]}
+        return intent.answer(evaluate_activity(params), params, parsed)
+
+    def test_plan_discount_is_carried_into_the_intent(self):
+        from backend.activity_intent import parse
+
+        parsed = parse("少让两个点", self.base, self.store)
+        self.assertAlmostEqual(parsed["plan_discount"], 0.18, places=4)
+        self.assertTrue(parsed["discount_back"])
+
+    def test_less_discount_is_told_against_the_plan(self):
+        answer = self.answer("少让两个点")
+        # 相对计划 18% 是收回两个点……相对上一场 15% 仍是多让 1 个点，两句都得在。
+        self.assertIn("18%", answer["lead"])
+        self.assertIn("收回", answer["lead"])
+        self.assertIn("上一场", answer["lead"])
+        self.assertIn("18%", answer["cards"][0]["note"])
+
+    def test_take_back_below_last_session_is_not_called_a_tie(self):
+        answer = self.answer("把折扣收回到 12%")
+        self.assertIn("12%", answer["cards"][0]["note"])
+        self.assertNotIn("持平", answer["cards"][0]["note"])
+        # 比上一场紧，每单净贡献应该更高，不能写成「没有少赚」了事。
+        self.assertIn("多", answer["cards"][2]["note"])
+
+    def test_capacity_answer_also_says_how_far_break_even_is(self):
+        answer = self.answer("打包能接多少单")
+        self.assertIn("差", answer["lead"])
+        # 手不够是发不出去，保本是卖不够：两个缺口要分开说。
+        self.assertIn("保本", answer["lead"])
 
 
 if __name__ == "__main__":

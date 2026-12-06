@@ -54,10 +54,12 @@ DEFAULTS = {
     "backlog_orders": 0,
     # 店主直接说「取件前总共能打 N 单」时用这个数，不再拿每小时 12 单的默认费率去猜。
     "pack_capacity": None,
-    # 压仓货的持有成本：每件每月多少钱 × 按几个月折。默认 0 = 不算，结论与之前完全一致；
-    # 只在对照脚本里打开，用来回答「把清货的真实收益算进来，门槛会降到哪」。
-    "holding_cost_per_unit_month": 0.0,
-    "holding_months": 3.0,
+    # 压仓货的持有成本：每件每月多少钱 × 因这场多卖而提前的月数。
+    # 合成参数（与其它费率一样要在页面声明）；它只用来算「清货价值」，默认不进保本门槛。
+    # 想回答「算进来门槛降到哪」，把 holding_in_threshold 打开：`scripts/holding_cost_probe.py` 就是这么跑的。
+    "holding_cost_per_unit_month": 0.35,
+    "holding_months": 1.0,
+    "holding_in_threshold": False,
 }
 
 
@@ -110,15 +112,26 @@ def evaluate(p=None):
     demand_estimate = planned_orders
     estimate_units = demand_estimate * p["units_per_order"] * p["sku_unit_share"]
 
-    # 每清掉一件压仓货，省下的持有成本（仓储、资金占用、滞销折价的机会成本）。
-    holding_value = max(0.0, float(p.get("holding_cost_per_unit_month") or 0.0)) \
-        * max(0.0, float(p.get("holding_months") or 0.0))
+    # 每清掉一件压仓货，提前省下的持有成本（仓储、资金占用）。
+    # 月份按「因为这场多卖而提前的月数」算，不是「清完库存所需月数」：后者会把三个月仓储
+    # 全额记在这一场头上，等于说这 420 件不办活动就一直躺着不动。
+    holding_rate = max(0.0, float(p.get("holding_cost_per_unit_month") or 0.0))
+    holding_months = max(0.0, float(p.get("holding_months") or 0.0))
+    holding_value = holding_rate * holding_months
+    # 默认不进门槛：门槛只回答「这场活动本身的现金账」，清货是另一笔收益，单独列出来。
+    holding_in_threshold = bool(p.get("holding_in_threshold"))
     common = {
         "sku": p["sku"], "name": p["name"],
         "unit_contribution_before": round(before, 2),
         "unit_contribution_after": round(after, 2),
         "holding_value_per_unit": round(holding_value, 2),
-        "holding_months": float(p.get("holding_months") or 0.0),
+        "holding_months": holding_months,
+        "holding_rate_per_unit_month": round(holding_rate, 2),
+        "holding_in_threshold": holding_in_threshold,
+        # 清货价值：这场预计卖掉的件数 × 每件提前省下的仓储。默认只展示，不进保本门槛。
+        # 先按整件取整再乘，页面上「52 件 × $0.35」才能对得上那个总额。
+        "release_units": round(estimate_units),
+        "release_value": round(round(estimate_units) * holding_value, 2),
         "net_price_before": round(net_before, 2), "net_price_after": round(net_after, 2),
         "sku_order_share": share,
         "reference_orders": reference_orders,
@@ -229,12 +242,14 @@ def evaluate(p=None):
                         weighted_unit_after=round(weighted_after, 2),
                         reasons=["四款按现在的组合卖，折后每件加权贡献是负的；"
                                  "这场卖得越多亏得越多，门槛不存在。先改价格或组合。"])
-        break_even_units = (added_fixed + baseline_loss) / (weighted_after + holding_value)
+        per_unit_cover = weighted_after + (holding_value if holding_in_threshold else 0.0)
+        break_even_units = (added_fixed + baseline_loss) / per_unit_cover
         break_even = break_even_units / p["units_per_order"]
         break_even_sku = break_even_units * share
     else:
         # 单款口径：主推款自己承担追加成本，不再把成本乘份额后又除回去。
-        break_even_sku = (added_fixed + baseline_loss) / (after + holding_value)
+        per_unit_cover = after + (holding_value if holding_in_threshold else 0.0)
+        break_even_sku = (added_fixed + baseline_loss) / per_unit_cover
         break_even = break_even_sku
         break_even_units = break_even_sku
         weighted_before, weighted_after = before, after
@@ -320,9 +335,13 @@ def evaluate(p=None):
             f"按计划需求预计只能清 {estimate_units:.0f} 件，"
             + (f"差 {hero_units_gap:.0f} 件。" if hero_units_gap > 0 else "能覆盖。"))
 
+    band = p.get("reference_band") or {}
+    band_note = (f"参照场 {reference_per_hour:.1f} 单/小时正好落在 9 场的中位，不是最好那场；"
+                 if band else "")
     reasons.append(
-        f"参照场是旺季峰值场，第 {hours_before:.0f} 到 {hours_after:.0f} 小时的成交通常低于前 "
-        f"{hours_before:.0f} 小时均值，这里按均值算，属于偏乐观的估计；需求本身还没有验证。")
+        band_note +
+        f"但第 {hours_before:.0f} 到 {hours_after:.0f} 小时的成交通常低于前 "
+        f"{hours_before:.0f} 小时均值，这里整段按均值算，属于偏乐观的估计；需求本身还没有验证。")
 
     return dict(common,
                 applicable=True, mode=mode,

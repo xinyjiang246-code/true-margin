@@ -19,8 +19,13 @@ DURATION_TOTAL = re.compile(
 DISCOUNT_POINTS = re.compile(
     r"(?:再让|再多让|再降|再便宜|再松|让|降|优惠)\s*"
     r"([0-9一二两三四五六七八九十.]+)\s*个?\s*(?:点|百分点)")
-DISCOUNT_PERCENT = re.compile(r"(?:折扣|优惠|做到|打到|降到)\s*(?:到)?\s*([0-9]{1,2})\s*%")
+DISCOUNT_PERCENT = re.compile(
+    r"(?:折扣|优惠|做到|打到|降到)\s*(?:收回到|收到|回到|改到|调到|到)?\s*([0-9]{1,2})\s*%")
 DISCOUNT_ZHE = re.compile(r"([0-9一二两三四五六七八九十.]+)\s*折")
+# 把让出去的收回来 = 折扣变小；和「再让」方向相反，必须先判。
+TAKE_BACK = re.compile(r"收回|少让|减让|收窄|不优惠|别让")
+TAKE_BACK_POINTS = re.compile(
+    r"(?:收回|少让|减让|收窄|往回收)\s*([0-9一二两三四五六七八九十.]+)\s*个?\s*(?:点|百分点)")
 
 CAPACITY_WORDS = ("打包", "发货", "人手", "发不完", "打不完", "忙不过来", "排班", "接得住", "够不够发")
 STOCK_WORDS = ("库存", "压货", "压了", "压着", "清一批", "清掉", "够卖", "几场", "清库存")
@@ -147,14 +152,26 @@ def parse(question, params, store):
         signals.append(("duration", _earliest(q, ("多播", "再播", "延长", "加播", "播久", "播长", "加时", "小时"))))
 
     points = None
-    match = DISCOUNT_POINTS.search(q)
+    # 记下这版计划原本的折扣：「收回」是相对它说的，光说「上一场 15% → 16%」会听成让得更深。
+    plan_discount = params.get("discount_after")
+    discount_back = False
+    # 「收回三个点」「少让两个点」是从这一版往回收，方向是减；先于「再让」判断，否则会加成。
+    match = TAKE_BACK_POINTS.search(q)
     if match:
-        points = _num(match.group(1))
-        if points and 0 < points <= 30:
-            applied["discount_after"] = round(params["discount_before"] + points / 100, 4)
+        cut = _num(match.group(1))
+        if cut and 0 < cut <= 30:
+            applied["discount_after"] = round(max(0.0, params["discount_after"] - cut / 100), 4)
             touched.append("discount_after")
-        else:
-            points = None
+            discount_back = True
+    if "discount_after" not in applied:
+        match = DISCOUNT_POINTS.search(q)
+        if match:
+            points = _num(match.group(1))
+            if points and 0 < points <= 30:
+                applied["discount_after"] = round(params["discount_before"] + points / 100, 4)
+                touched.append("discount_after")
+            else:
+                points = None
     if "discount_after" not in applied:
         match = DISCOUNT_ZHE.search(q)
         value = _zhe_discount(match.group(1)) if match else None
@@ -168,6 +185,14 @@ def parse(question, params, store):
                 if 0 <= value < 1:
                     applied["discount_after"] = value
                     touched.append("discount_after")
+                    if re.search("收回|收到|回到|改到|调到", q):
+                        discount_back = True
+    # 只说「收回优惠」不给数：回到上一场的折扣，别沿用计划里默认加深的那三个点。
+    if "discount_after" not in applied and TAKE_BACK.search(q) \
+            and any(word in q for word in ("优惠", "折扣", "让利", "价格")):
+        applied["discount_after"] = params["discount_before"]
+        touched.append("discount_after")
+        discount_back = True
     # 店主明说「优惠不变」：按上一场的折扣算，别拿计划里默认加深的三个点当他的决定。
     if "discount_after" not in applied and "不变" in q \
             and any(word in q for word in ("优惠", "折扣", "价格")):
@@ -201,7 +226,10 @@ def parse(question, params, store):
     # 只加深折扣、不加时：按原时长算，才是在回答「折扣本身值不值」。
     # 这是隐式兜底不是店主说出口的数：标记 implicit，服务端合并时不得盖掉模型的显式读取。
     implicit = []
-    if applied.get("discount_after") is not None and "minutes_after" not in applied:
+    # 「再让两个点」是在上一场的时长上单独看折扣，所以兜底回原时长；
+    # 「收回优惠」是把这一版改稳，时长照他现在这版（3 小时）不动，不能顺手缩回 2 小时。
+    if applied.get("discount_after") is not None and "minutes_after" not in applied \
+            and not TAKE_BACK.search(q):
         applied["minutes_after"] = params["minutes_before"]
         implicit.append("minutes_after")
 
@@ -295,7 +323,8 @@ def parse(question, params, store):
                              {"label": "主推哪一款", "text": "主推哪一款？"}]}
 
     return {"focus": focus, "applied": applied, "touched": touched, "mentioned": mentioned, "ask": None,
-            "unsupported": None, "note": note, "mode": "rule", "unread": unread, "implicit": implicit}
+            "unsupported": None, "note": note, "mode": "rule", "unread": unread, "implicit": implicit,
+            "plan_discount": plan_discount, "discount_back": discount_back}
 
 
 def missing_inputs(store, sku_id):
@@ -456,6 +485,26 @@ def sku_ranking(store, params):
     return {"rows": rows}
 
 
+def _short_note(result, whole=False):
+    """保本量与「按历史折算能卖多少」的差。
+
+    106 − 94 = 12 才是一句话能对上的差；break_even_extra（43）只是追加时段那一小时要多卖的量，
+    拿它当整场差额，页面就会出现「106 比 94 多 43」这种算不出来的话。
+    """
+    need = result.get("break_even_total") or 0
+    planned = result.get("planned_orders")
+    base = result.get("reference_orders") or 0
+    if planned is None:
+        return f"整场保本，追加时段门槛 {result.get('break_even_extra')} 单"
+    gap = int(-(-(need - planned) // 1))
+    head = "整场保本" if whole else ""
+    if gap > 0:
+        body = f"按历史折算这版约 {planned:.0f} 单，差 {gap} 单"
+    else:
+        body = f"按历史折算这版约 {planned:.0f} 单，够得着"
+    return f"{head}；{body}" if head else body
+
+
 def _money(value, unit):
     return f"-{unit}{abs(value):.2f}" if value < 0 else f"{unit}{value:.2f}"
 
@@ -479,15 +528,33 @@ def _cards(result, params, focus, unit, ranking=None):
     window = result.get("capacity_window_minutes") or params.get("minutes_after") or 0
     backlog = result.get("backlog_orders") or 0
 
-    if focus == "discount" and delta <= 0.005:
-        # 折扣回到上一场：没有额外让利，别摆「每单少赚 $0.00」这种空账。
+    plan_d = params.get("plan_discount")
+    back_from_plan = (plan_d is not None and plan_d - params["discount_after"] > 1e-9
+                      and params.get("discount_back"))
+
+    if focus == "discount" and params["discount_after"] <= params["discount_before"] + 1e-9:
+        # 收回让利：和上一场持平，或者比上一场更紧。别摆「每单少赚 $0.00」这种空账。
+        tighter = params["discount_before"] - params["discount_after"]
+        if tighter < 1e-9:
+            if plan_d is not None and plan_d - params["discount_after"] > 1e-9:
+                note = (f"比计划的 {plan_d:.0%} 少让 {(plan_d - params['discount_after']) * 100:.0f} 个点"
+                        f"，和上一场持平")
+            else:
+                note = "和上一场持平，没有额外让利"
+        elif plan_d is not None and plan_d > params["discount_after"] + 1e-9:
+            note = (f"比计划的 {plan_d:.0%} 少让 {(plan_d - params['discount_after']) * 100:.0f} 个点"
+                    f"，比上一场还紧 {tighter * 100:.0f} 个点")
+        else:
+            note = f"比上一场少让 {tighter * 100:.0f} 个点"
+        gain = after - before
         return [
-            {"label": "这场折扣", "value": f"{params['discount_after']:.0%}",
-             "note": "和上一场持平，没有额外让利", "key": "margin"},
+            {"label": "这场折扣", "value": f"{params['discount_after']:.0%}", "note": note, "key": "margin"},
             {"label": "整场保本要卖", "value": f"{result.get('break_even_total') or result['threshold_orders']:.0f} 单",
              "note": f"按折后每单 {unit}{after:.2f} 算", "key": "threshold"},
-            {"label": "原有订单", "value": "没有少赚",
-             "note": "不额外让利，老订单不受影响", "key": "loss"},
+            {"label": "每单净贡献", "value": f"{unit}{after:.2f}",
+             "note": (f"比上一场多 {unit}{gain:.2f}" if gain > 0.005
+                      else ("和上一场一样" if gain > -0.005 else f"比上一场少 {unit}{-gain:.2f}")),
+             "key": "loss"},
         ]
     if focus == "discount" and result.get("mode") == "discount_only":
         growth = (result["break_even_extra"] / demand * 100) if demand else 0
@@ -501,9 +568,11 @@ def _cards(result, params, focus, unit, ranking=None):
         ]
     if focus == "discount":
         flat = result.get("flat_threshold_per_hour")
+        note = (f"计划 {plan_d:.0%} → {params['discount_after']:.0%}（上一场 {params['discount_before']:.0%}）"
+                if back_from_plan else
+                f"折扣 {params['discount_before']:.0%} → {params['discount_after']:.0%}")
         return [
-            {"label": "主推款每单少赚", "value": f"{unit}{delta:.2f}",
-             "note": f"折扣 {params['discount_before']:.0%} → {params['discount_after']:.0%}", "key": "margin"},
+            {"label": "主推款每单少赚", "value": f"{unit}{delta:.2f}", "note": note, "key": "margin"},
             {"label": "门槛被抬到", "value": f"{thr:.0f} 单/小时",
              "note": f"折扣不变时只要 {flat:.0f} 单" if flat else "按折后贡献算", "key": "threshold"},
             {"label": "原有订单共少赚", "value": f"{unit}{result['baseline_loss']:.0f}",
@@ -518,7 +587,7 @@ def _cards(result, params, focus, unit, ranking=None):
             {"label": "按历史折算要发", "value": f"{demand:.0f} 单",
              "note": f"差 {gap:.0f} 单" if gap else "够发", "key": "demand", "hot": gap > 0},
             {"label": "整场保本下限", "value": f"{result['break_even_total']} 单",
-             "note": f"比这版按历史折算多 {result['break_even_extra']} 单", "key": "threshold"},
+             "note": _short_note(result), "key": "threshold"},
         ]
     if focus == "stock":
         return [
@@ -542,7 +611,7 @@ def _cards(result, params, focus, unit, ranking=None):
         ]
     return [
         {"label": "至少要卖", "value": f"{result['break_even_total']} 单",
-         "note": f"整场保本，比这版按历史折算多 {result['break_even_extra']} 单", "key": "threshold"},
+         "note": _short_note(result, whole=True), "key": "threshold"},
         {"label": "最多能接", "value": f"{cap:.0f} 单",
          "note": (f"取件前能打 {result['capacity_raw']:.0f} 单" + (f"，已扣积压 {backlog} 单" if backlog else ""))
                  if params.get("pack_capacity")
@@ -569,9 +638,14 @@ def answer(result, params, intent, ranking=None, currency="USD"):
     参照场折算（预计能卖，未验证）。不再把「门槛 + 参照场」写成预计成交。
     """
     unit = "$" if currency == "USD" else "元"
+    from .activity_threshold import unit_contribution as _unit_contribution
+    unit_contribution = _unit_contribution
     focus = intent.get("focus") or "all"
     notes = []
     mode = result.get("mode")
+    # 「收回」的说法要对着计划里的折扣讲，否则读起来像让得更深了。
+    params = {**params, "plan_discount": intent.get("plan_discount", params.get("plan_discount")),
+              "discount_back": intent.get("discount_back", params.get("discount_back"))}
     demand, cap = result["demand_estimate"], result["capacity"]
     break_even_total = result.get("break_even_total")
     extra = result.get("break_even_extra") or 0
@@ -665,11 +739,32 @@ def answer(result, params, intent, ranking=None, currency="USD"):
         if thr is not None and demand > cap and "接满也不够" not in blockers:
             lead += f"而且这个打包窗口最多接 {cap:.0f} 单，按历史折算 {demand:.0f} 单发不完。"
     elif focus == "discount":
-        if abs(params["discount_after"] - params["discount_before"]) < 1e-9:
-            # 「把多让的三个点收回来」：折后回到上一场，别写成「让到同一个数」。
-            lead = (f"折扣收回到 {params['discount_after']:.0%}，和上一场持平：这版不再额外让利，"
-                    f"每单净贡献 {unit}{result['unit_contribution_after']:.2f}；"
-                    f"整场保本下限 {break_even_total} 单。")
+        plan_d = params.get("plan_discount")
+        back_from_plan = (plan_d is not None and plan_d - params["discount_after"] > 1e-9
+                          and params.get("discount_back"))
+        if params["discount_after"] <= params["discount_before"] + 1e-9:
+            # 收回让利：可能是回到上一场，也可能比上一场还紧。不能写成「让到同一个数」。
+            deeper = params["discount_before"] - params["discount_after"]
+            if back_from_plan:
+                plan_unit = unit_contribution(params["price"], params["cost"], plan_d, params)[0]
+                gain = result["unit_contribution_after"] - plan_unit
+                lead = (f"折扣从这版计划的 {plan_d:.0%} 收回到 {params['discount_after']:.0%}"
+                        f"（比计划少让 {(plan_d - params['discount_after']) * 100:.0f} 个点，"
+                        f"每单多赚 {unit}{gain:.2f}）；上一场是 {params['discount_before']:.0%}，"
+                        f"整场保本下限降到 {break_even_total} 单。")
+            else:
+                tail = ("和上一场持平" if deeper < 1e-9
+                        else f"比上一场还少让 {deeper * 100:.0f} 个百分点")
+                lead = (f"折扣收回到 {params['discount_after']:.0%}，{tail}：这版不再额外让利，"
+                        f"每单净贡献 {unit}{result['unit_contribution_after']:.2f}；"
+                        f"整场保本下限 {break_even_total} 单。")
+        elif back_from_plan:
+            # 「少让两个点」：相对计划是收，相对上一场仍是让。两个参照系都说出来，别只用一边。
+            lead = (f"折扣从这版计划的 {plan_d:.0%} 收到 {params['discount_after']:.0%}"
+                    f"（收回 {(plan_d - params['discount_after']) * 100:.0f} 个点）；不过上一场只有 "
+                    f"{params['discount_before']:.0%}，这版仍比上一场多让 "
+                    f"{(params['discount_after'] - params['discount_before']) * 100:.0f} 个点、"
+                    f"每单少赚 {unit}{delta:.2f}；整场保本下限 {break_even_total} 单。")
         else:
             lead = (f"折扣从 {params['discount_before']:.0%} 让到 {params['discount_after']:.0%}，"
                     f"每单少赚 {unit}{delta:.2f}，这款原有 {sku_orders:.0f} 单一共少赚 "
@@ -683,6 +778,10 @@ def answer(result, params, intent, ranking=None, currency="USD"):
                 f"{backlog_note}。")
         if gap:
             lead += f"按历史折算要发 {demand:.0f} 单，差 {gap:.0f} 单。"
+            # 两个数各说各的：手不够是发不出去，保本是卖不够，别让读者自己去拼。
+            short = break_even_total - cap
+            if short > 0:
+                lead += f"就算窗口接满 {cap:.0f} 单，离保本 {break_even_total} 单还差 {short:.0f} 单。"
         elif "经济门槛" in blockers:
             lead += (f"打包够用；但整场至少要卖 {break_even_total} 单才回本，"
                      f"每小时 {thr:.0f} 单，参照场只有 {ref:.0f} 单。")

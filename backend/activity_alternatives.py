@@ -155,7 +155,13 @@ def _why(params, result, gap, blockers, demand, capacity, contribution):
         text += f'，按历史折算 {demand:.0f} 单还差 {gap_orders} 单'
     else:
         text += f'，覆盖按历史折算的 {demand:.0f} 单'
-    text += f'；每单净贡献 ${contribution:.2f}，保本 {total} 单'
+    if result.get("scope") == "live_mix":
+        # 保本用的是整场四款的加权每单贡献，不是主推款单件贡献；两个数必须分开写。
+        text += (f'；整场每单加权贡献 '
+                 f'${float(result.get("mix_contribution_per_order") or contribution):.2f}'
+                 f'（主推款单件 ${contribution:.2f}），保本 {total} 单')
+    else:
+        text += f'；每单净贡献 ${contribution:.2f}，保本 {total} 单'
     threshold = result.get("threshold_per_hour")
     if "接满也不够" in blockers:
         short = int(-(-(float(total or 0) - capacity) // 1))

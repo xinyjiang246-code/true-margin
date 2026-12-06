@@ -38,12 +38,14 @@ def execution_sheet(result, params, plan):
     if adding is False:
         # 执行单写的就是这一版：时长若已改，不能说「先不加时」，只能说这一版还没过门槛/产能。
         if duration and params.get("minutes_before") and duration > params["minutes_before"]:
-            duration_note += "；这一版产能或门槛还没过，先补卡点再开播"
+            duration_note += ("；这一版经济门槛过不去，建议按原时长播"
+                              if result.get("blockers") and "经济门槛" in result.get("blockers")
+                              else "；这一版产能还没过，先补卡点再开播")
         else:
             duration_note += "；门槛或产能未过，按原时长播"
     discount_note = f"原 {_pct(params.get('discount_before'))}"
     if isinstance(contribution, (int, float)):
-        discount_note += f"；折后每单净贡献 {contribution}"
+        discount_note += f"；主推款单件净贡献 {contribution}"
         if contribution <= 0:
             discount_note += "，卖一件亏一件，先回到原折扣"
 
@@ -59,14 +61,22 @@ def execution_sheet(result, params, plan):
     if sku_units is not None:
         inventory = facts.get("inventory")
         remaining = facts.get("inventory_remaining")
-        note = "按参照场折算的预计销量（不是承诺）；"
+        share = result.get("sku_order_share") or params.get("sku_order_share")
+        total = result.get("demand_estimate")
+        note = ("只列主推款：整场按历史折算约 "
+                f"{float(total or 0):.0f} 单，这款占 {float(share or 0):.0%}；"
+                "另三款不在这张单里（不是承诺）；")
         if inventory is not None and remaining is not None:
             note += f"库存 {inventory} 件，播后余 {remaining} 件"
         rows.append({"field": "listing_qty", "label": "上架件数（建议备货）",
                      "value": f"{sku_units} 件", "note": note})
     extra = facts.get("extra_packers") or 0
+    if facts.get("gate_blocked"):
+        note = f"现有 {packers} 人；门槛过不去，先不加人"
+    else:
+        note = f"现有 {packers} 人" + (f"，需再加 {extra} 个打包位" if extra else "，够用")
     rows.append({"field": "packers", "label": "打包人手", "value": f"{packers + extra} 人",
-                 "note": f"现有 {packers} 人" + (f"，需再加 {extra} 个打包位" if extra else "，够用")})
+                 "note": note})
     if deadline.get("ship_by"):
         rows.append({"field": "ship_by", "label": "最晚交承运商",
                      "value": deadline["ship_by"],
@@ -79,7 +89,8 @@ def execution_sheet(result, params, plan):
         minutes_each = late.get("minutes_each") or 12
         rows.append({"field": "aftersale", "label": "售后跟单",
                      "value": f"约 {round(late_count or 0)} 单",
-                     "note": f"晚到率 {round((late.get('late_rate') or 0) * 100, 1)}%，"
+                     "note": f"按预计卖出 {float(result.get('demand_estimate') or 0):.0f} 单算；"
+                             f"晚到率 {round((late.get('late_rate') or 0) * 100, 1)}%，"
                              f"预留 {round((late_count or 0) * minutes_each)} 分钟"})
     headline = (plan or {}).get("headline") or (result.get("answer") or {}).get("verdict") or ""
     return {"headline": headline, "rows": rows,

@@ -70,11 +70,11 @@ python3 -B -m backend.server --investigation-only --demo-model --port 8800  # �
 ## 验证
 
 ```zsh
-python3 -B -m unittest discover -s tests    # 340 项（含跨页一致性集成测试）
+python3 -B -m unittest discover -s tests    # 341 项（含跨页一致性集成测试）
 python3 -B -m scripts.acceptance            # 赛题六条用例
 ```
 
-验收覆盖诉求模糊、数据不足、工具失败、补证复查、越界拒绝和澄清路由，记录见 [验收记录](docs/acceptance.md)。AI 到底补了什么，按首页这件事单独测：5 句店主原话先写预期，再跑规则与真实模型——规则单独 3/5，模型补上「缩短时长」「收回折扣」两句，合并后 5/5，且读错时不会把结论带偏，见 [现场问法对照](docs/live-gain.md)。旧 Olist 场景的澄清与物流选行另有 12 条 × 3 次（模型 36/36、关键词基线 6/12，[AI 增益对照](docs/ai-gain-evaluation.md)），两组证据不要混着引用。提交说明与演示主线见 [提交说明](docs/submission-guide.md)。
+验收覆盖诉求模糊、数据不足、工具失败、补证复查、越界拒绝和澄清路由，记录见 [验收记录](docs/acceptance.md)。按赛题第 4 条整理的 5 条测试、一轮优化与仍处理不好的情况，见 [测试与优化](docs/test-and-optimize.md)。AI 到底补了什么，按首页这件事单独测：5 句店主原话先写预期，再跑规则与真实模型——规则单独 3/5，模型补上「缩短时长」「收回折扣」两句，合并后 5/5，且读错时不会把结论带偏，见 [现场问法对照](docs/live-gain.md)。旧 Olist 场景的澄清与物流选行另有 12 条 × 3 次（模型 36/36、关键词基线 6/12，[AI 增益对照](docs/ai-gain-evaluation.md)），两组证据不要混着引用。提交说明与演示主线见 [提交说明](docs/submission-guide.md)。
 
 ## 当前限制
 

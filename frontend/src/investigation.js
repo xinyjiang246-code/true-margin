@@ -10,6 +10,8 @@ let storeOrders = null;
 let sourceId = 'sample';
 let feishuWired = false;
 let feishuApps = [];
+// 模型模式在首次渲染前就要读到；声明放在使用点之后会触发 TDZ，页面会卡在「正在算」。
+let modelMode = 'none';
 
 // sku 留空＝交给后端从当前数据源的目录里取；问句里点名了商品再由解析覆盖。
 // 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
@@ -305,7 +307,11 @@ function renderAskDialogue(dialogue) {
   if (!ask) { byId('activity-reply').value = ''; }
 }
 
-function renderLedger(ledger) {
+function gateBlocked(d) {
+  return Array.isArray(d && d.blockers) && d.blockers.includes('经济门槛');
+}
+
+function renderLedger(ledger, d) {
   // 一场直播能接多少，不看播多久，看取件前剩多少「人·分钟」；积压先占，再谈这场。
   const box = byId('activity-ledger');
   if (!ledger) { box.hidden = true; box.innerHTML = ''; return; }
@@ -322,11 +328,13 @@ function renderLedger(ledger) {
       + `<em>${ledger.backlog_orders} 单 × ${ledger.minutes_per_order} 分钟</em></div>`
     + `<div><small>这一场还能打</small><b>${minutes(ledger.free_minutes)}</b>`
       + `<em>${ledger.free_orders} 单</em></div>`
-    + `<div class="${ledger.gap_minutes ? 'neg' : ''}"><small>参照场要发</small>`
+    + `<div class="${ledger.gap_minutes ? 'neg' : ''}"><small>这版按历史折算要发</small>`
       + `<b>${minutes(ledger.demand_minutes)}</b><em>${ledger.demand_orders} 单</em></div>`
     + '</div>'
     + `<p class="ledger-note">${ledger.gap_minutes
-      ? `缺口 ${ledger.gap_minutes} 分钟 ≈ ${ledger.gap_orders} 单；先补打包位，或把积压清掉再谈加时。`
+      ? (gateBlocked(d)
+        ? `缺口 ${ledger.gap_minutes} 分钟 ≈ ${ledger.gap_orders} 单；但门槛已高于参照场，补位也改不了这笔账，先别加时。`
+        : `缺口 ${ledger.gap_minutes} 分钟 ≈ ${ledger.gap_orders} 单；先补打包位，或把积压清掉再谈加时。`)
       : '这本账够了；加时前只要确认积压没有继续涨。'} 只扣开播前压着、且同一取件窗口要发的单；全店历史晚到不自动算。</p>`;
 }
 
@@ -558,7 +566,7 @@ function renderActivity(d) {
     `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
     `<b>${esc(card.value)}</b><em>${esc(card.note)}</em></div>`).join('');
 
-  renderLedger(d.pack_ledger);
+  renderLedger(d.pack_ledger, d);
   renderBlocker(d);
   renderPlanDiff(d);
   renderAlternatives(d);
@@ -682,6 +690,12 @@ function renderActivity(d) {
     ? `${band.count} 场，中位 ${band.p50.toFixed(1)}，八成 ${band.p10.toFixed(1)}–${band.p90.toFixed(1)} 单/小时`
     : '只有 1 场，没有区间']);
   rows.push(['打包口径', '只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算']);
+  // 清货是另一笔收益：只展示，不进上面的保本门槛，免得把未来几个月的仓储提前记今天头上。
+  if (d.release_value > 0) {
+    rows.push(['清货价值', `这场预计卖掉 ${d.release_units} 件，每件每月按 $${Number(d.holding_rate_per_unit_month || 0).toFixed(2)} 算、提前 ${
+      Number(d.holding_months || 0)} 个月，省下约 $${Number(d.release_value).toFixed(0)} 仓储；`
+      + '这笔没算进保本，只作参考']);
+  }
   rows.push(['没算进去', '少一个出镜主播对成交的影响、临时工上手慢，都偏乐观']);
   if (Array.isArray(d.blockers)) rows.push(['卡在哪', d.blockers.length ? d.blockers.join('、') : '没有卡点']);
   byId('activity-detail').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -834,7 +848,6 @@ function setActor(name) {
   if (value) localStorage.setItem(ACTOR_KEY, value); else localStorage.removeItem(ACTOR_KEY);
   return value;
 }
-let modelMode = 'none';
 let sampleMeta = null;
 let triageLate = 0;
 

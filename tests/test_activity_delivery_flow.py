@@ -146,8 +146,11 @@ class ActivityDeliveryFlow(unittest.TestCase):
         cards = {card["key"]: card for card in second["answer"]["cards"]}
         self.assertEqual(cards["capacity"]["value"], "20 单")
         self.assertEqual(second["backlog_orders"], 20)
-        # 20 单的窗口接不住保本量：执行单要写清「先补几个位」，而不是让店主按 20 单备货。
-        self.assertIn("先补", second["plan"]["headline"])
+        # 20 单的窗口接不住，但这一版的门槛也高于参照场：执行单不能推「先补几个位」，
+        # 那会和上面的「先别做」互相打架；它要说清这笔账本身不成立。
+        self.assertIn("这笔账不成立", second["plan"]["headline"])
+        self.assertNotIn("先补", second["plan"]["headline"])
+        self.assertEqual(second["plan"]["facts"]["extra_packers"], 0)
 
     def test_order_only_import_blocks_activity_but_not_triage(self):
         status, _ = self.post("/api/investigation/import", {"csv": TEMPLATE})
