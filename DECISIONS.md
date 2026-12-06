@@ -468,3 +468,12 @@
 - 敏感性（供回答「算进去会怎样」，不写进页面）：把 holding 折成每件 0.6 美元以上（例如 0.2/件·月 × 3 月）时，3 小时方案的经济门槛降到 31.5 附近、不再卡；但 1 个人打包只有 36 单产能，仍然过不去。真正会翻盘的是「4 小时 + 3 人」：holding ≥ 0.4 时保本 111、产能 144、门槛 19.7，判决从「先别做」变「可以做」。也就是说这个参数决定的是「该不该换方案」，不是「这场该不该做」。
 - 开关：`holding_in_threshold=True` 时才进分母，`scripts/holding_cost_probe.py` 用它做对照。默认路径不打开，保证演示结论不受未核实参数影响。
 - 回归：`python3 -B -m unittest discover -s tests -q` 345 项通过（新增 `HoldingCostScopeTest` 2 项）。
+
+## 2026-12-06 夜 演示片素材：脚本替身能出可追溯结论 + 待办变化表不再写死「均待补」（demo-take-v1）
+
+- 背景：录演示片时发现两个只在演示店（`data/simulated-store.json`，2026 年窗口）暴露的问题，前者让「模型结论」整块被隐藏，后者让待办变化表把已收到的凭证说成「均待补」。
+- **回溯校验**：`store_investigation._date_parts` 原来只认 `YYYY-MM-DD`，分月统计只回 `2026-08`，于是结论里「8 月、9 月…」被判成找不到出处的数字，`unverified_figures` 非空 → 结论隐藏、只剩规则兜底。修法：补一条 `YYYY-MM` 的年月识别（月份有出处，说「8 月」就成立）。不改校验强度，日期仍要能对上。
+- **分月提示**：`demo_planner._finish` 原来无条件写「只有三个月、样本不大」，演示店是 7 个月，这句是错的。改成 `len(monthly) <= 3` 才加这句；月份标签用整数月，不再输出「08 月」。
+- **待办变化表**：`renderDiff` 未变化行原来硬编码 `补证前=均待补`，本轮之前已收到凭证时也在说「待补」。改成按当前项状态取 `evidenceStatus()`，状态不一致时写「状态不一」。
+- 回归：`python3 -B -m unittest discover -s tests -q` 349 项通过；`python3 -B -m scripts.acceptance` 6/6。录屏脚本 `scripts/record_full_demo.py` 可重跑（CSP 下不能用 `wait_for_function`，改用轮询）。
+- 录前清空 `data/case-state.json` 的 `receipts`/`closed`，否则上一轮的补证记录会让「待补→已收到」这条变化消失；旧文件备份在 `/tmp/case-state-backup.json`。
