@@ -500,9 +500,8 @@ def _demand_note(result):
     """预计能卖的依据：几场参照、八成落在哪。样本不够就直说。"""
     band = result.get("reference_band")
     if not band:
-        return "只有一场历史参照，需求未验证"
-    return (f"按 {band['count']} 场中位折算（八成 {band['p10']:.1f}–{band['p90']:.1f} 单/小时），"
-            "需求未验证")
+        return "只有一场参照，未验证"
+    return f"{band['count']} 场中位 {band['p50']:.1f} · 八成 {band['p10']:.1f}–{band['p90']:.1f} 单/小时"
 
 
 def answer(result, params, intent, ranking=None, currency="USD"):

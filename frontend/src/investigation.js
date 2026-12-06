@@ -339,7 +339,7 @@ function renderBlocker(d) {
   const blockers = Array.isArray(d.blockers) ? d.blockers.filter(Boolean) : [];
   if (!blockers.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<b>卡在 ${esc(blockers.join('、'))}</b>：这一版就算播了也接不住或回不了本，先解决它再谈加时。`;
+  box.innerHTML = `<b>卡在 ${esc(blockers.join('、'))}</b>：这一版接不住或回不了本。`;
   const next = byId('activity-next');
   next.hidden = false;
   next.innerHTML = d.plan && d.plan.headline
@@ -474,7 +474,7 @@ function renderActivity(d) {
   if (d.unread) {
     // 没读懂就不装作读懂：明说这句没提取到参数，并给出能算的问法。
     clarify.hidden = false;
-    clarify.innerHTML = '<p class="note">这句没提取到参数，上面的数不会变；换个问法，或点下面一个。</p>'
+    clarify.innerHTML = '<p class="note">能算的是：时长、折扣、人手、主推款。</p>'
       + options(d.unread.offers);
   } else {
     clarify.hidden = true;
@@ -484,40 +484,27 @@ function renderActivity(d) {
   verdict.dataset.tone = d.answer.tone || 'muted';
   byId('activity-reason').textContent = d.answer.lead || '';
 
-  // 这一轮是谁读的：规则 / 模型 / 一句都没读出来。读不到就别装懂。
+  // 只报参数来源，不写解释性标语。
   const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
   const read = (d.read && typeof d.read === 'object')
     ? d.read : { by: d.source === 'model' ? 'model' : 'rule' };
-  // 只说店主能改的四样；库存这类内部补的参数不往外念。
   const appliedNames = (read.applied || []).filter(key => manualNames[key]).map(key => manualNames[key]);
   const readLine = byId('activity-read');
   if (readLine) {
-    if (Array.isArray(d.manual) && d.manual.length) {
-      readLine.textContent = `这一轮按你刚改的${d.manual.map(key => manualNames[key] || key).join('、')}算，问句只作背景。`;
-      readLine.dataset.by = 'manual';
-    } else if (read.by === 'none') {
-      readLine.textContent = `没提取到参数（“${read.said || ''}”）。我只认：多播多久、折扣多深、`
-        + '几个人打包、主推哪款；这四样之外的说法，我听不懂就不装懂。';
-      readLine.dataset.by = 'none';
-    } else if (read.by === 'model') {
-      readLine.textContent = '这句由模型读成参数'
-        + (appliedNames.length ? `（${appliedNames.join('、')}）` : '')
-        + '；模型只提参数，钱和单量仍由计算器算。';
-      readLine.dataset.by = 'model';
-    } else {
-      readLine.textContent = '这句由本地规则读成参数'
-        + (appliedNames.length ? `（${appliedNames.join('、')}）` : '')
-        + '，模型这一轮没参与；开关和它是同一组数，改哪个都算同一笔账。';
-      readLine.dataset.by = 'rule';
-    }
+    const from = (Array.isArray(d.manual) && d.manual.length)
+      ? `你刚改的（${d.manual.map(key => manualNames[key] || key).join('、')}）`
+      : read.by === 'none' ? '无（沿用上一组）'
+      : read.by === 'model' ? `模型（${appliedNames.join('、') || '未改参数'}）`
+      : `本地规则（${appliedNames.join('、') || '未改参数'}）`;
+    readLine.textContent = `参数来源：${from}`;
+    readLine.dataset.by = read.by;
     readLine.hidden = false;
   }
   if (d.unread) {
     // 没读懂就不摆出一个「判断」：下面是上一组参数的结果，不是这这句话的答案。
     verdict.textContent = '这句没读懂';
     verdict.dataset.tone = 'muted';
-    byId('activity-reason').textContent =
-      '下面的数是按你上一组参数算的，和改这句话之前一模一样；换成能算的问法再算一次。';
+    byId('activity-reason').textContent = '下面的数沿用上一组参数，没变。';
   }
 
   const cards = d.answer.cards || [];
@@ -611,8 +598,8 @@ function renderActivity(d) {
   }
   const band = d.reference_band;
   rows.push(['参照场', band
-    ? `这家店 ${band.count} 场历史直播，中位 ${band.p50.toFixed(1)}、八成落在 ${band.p10.toFixed(1)}–${band.p90.toFixed(1)} 单/小时；波动是历史波动，不是对本场的预测`
-    : '只有 1 场历史直播，这个数没有波动范围可参考']);
+    ? `${band.count} 场，中位 ${band.p50.toFixed(1)}，八成 ${band.p10.toFixed(1)}–${band.p90.toFixed(1)} 单/小时`
+    : '只有 1 场，没有区间']);
   rows.push(['打包口径', '只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算']);
   rows.push(['没算进去', '少一个出镜主播对成交的影响、临时工上手慢，都偏乐观']);
   if (Array.isArray(d.blockers)) rows.push(['卡在哪', d.blockers.length ? d.blockers.join('、') : '没有卡点']);
@@ -2288,10 +2275,8 @@ byId('tracking-extract').onclick = async () => {
     const result = await response.json();
     if (JSON.stringify(input) !== JSON.stringify(trackingInput())) return;
     if (!response.ok) throw new Error(result.error?.message || '无法提取轨迹。');
-    // 谁读的要说清：模型只挑一行原文，是否算首扫、时间是否在窗口内仍由规则判。
-    const who = result.mode === 'demo'
-      ? '下面这段是按原文摘的；算不算首扫、时间在不在窗口内，仍按时间窗口判。'
-      : '下面只摘出这一行原文；算不算首扫、时间在不在窗口内，仍按规则判。';
+    // 只标来源，不写解释；判定规则在下面「为什么这么判」里。
+    const who = result.mode === 'demo' ? '本地替身（不联网）。' : '模型选出这一行。';
     byId('tracking-status').textContent = who + result.message;
     if (result.status !== 'ready') return;
     trackingDraft = {input, quote: result.quote};
@@ -2566,10 +2551,9 @@ function paintSettings(data) {
     const calls = Number(trace.calls || 0);
     const demo = model.mode === 'demo';
     callsLine.textContent = !calls
-      ? '本轮还没有调用记录——算一次活动或核一单，这里会记下来。'
-      : (demo
-        ? `本轮共记下 ${calls} 次调用；演示模式下由本地替身扮演模型，实际联网 0 次。`
-        : `本轮共记下 ${calls} 次调用，其中模型读的 ${Number(trace.model_calls || 0)} 次。`);
+      ? '本轮调用 0 次'
+      : (demo ? `本轮调用 ${calls} 次 · 联网 0 次（演示替身）`
+        : `本轮调用 ${calls} 次，其中模型 ${Number(trace.model_calls || 0)} 次`);
   }
 
   if (!byId('model-endpoint').value) byId('model-endpoint').value = model.endpoint || '';

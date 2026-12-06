@@ -292,9 +292,8 @@ if __name__ == "__main__":
 def _band_sentence(band, reference_per_hour):
     """把"这个参照数有多稳"讲清楚；样本不够就直说不够，不编区间。"""
     if not band:
-        return "（这家店只有一场可比的历史直播，这个数没有波动范围可参考。）"
-    return (f"（这家店 {band['count']} 场里，中位 {band['p50']:.1f}、"
-            f"八成落在 {band['p10']:.1f}–{band['p90']:.1f}；这是历史波动，不是对本场的预测。）")
+        return "（只有一场历史直播，没有区间）"
+    return f"（{band['count']} 场，中位 {band['p50']:.1f}，八成 {band['p10']:.1f}–{band['p90']:.1f}）"
 
 
 def _quantile(values, q):
