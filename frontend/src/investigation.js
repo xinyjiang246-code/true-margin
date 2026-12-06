@@ -798,6 +798,10 @@ function paintWelcome() {
   welcomeDots.forEach((dot, index) => dot.classList.toggle('on', index === welcomeStep));
   const next = byId('welcome-next');
   if (next) next.textContent = welcomeStep === welcomeSteps.length - 1 ? '看这一场' : '下一步';
+  const prev = byId('welcome-prev');
+  if (prev) prev.hidden = welcomeStep === 0;
+  const num = byId('welcome-step-num');
+  if (num) num.textContent = `${welcomeStep + 1} / ${welcomeSteps.length}`;
 }
 
 function showWelcome() {
@@ -808,6 +812,10 @@ function showWelcome() {
 
 byId('show-welcome').onclick = showWelcome;
 byId('welcome-skip').onclick = () => welcome.close();
+const welcomePrev = byId('welcome-prev');
+if (welcomePrev) welcomePrev.onclick = () => {
+  if (welcomeStep > 0) { welcomeStep -= 1; paintWelcome(); }
+};
 const welcomeNext = byId('welcome-next');
 if (welcomeNext) welcomeNext.onclick = () => {
   if (welcomeStep < welcomeSteps.length - 1) { welcomeStep += 1; paintWelcome(); return; }
@@ -2047,10 +2055,24 @@ function render(data) {
   if ([...select.options].some(option => option.value === keep)) select.value = keep;
 }
 
+function askBlockedReason() {
+  if (busy) return '上一轮还在跑，跑完就能发';
+  if (!modelReady) return '这台机器没配模型，先用「重新筛查」走本地规则';
+  if (!consentGiven()) return '先勾选「允许把问题…发送给已配置模型」';
+  if (!report) return '还在读样本，稍等一下';
+  return '';
+}
+
 function buttons() {
   byId('rescan').disabled = busy;
   byId('new-question').disabled = busy;
-  byId('ask').disabled = busy || !modelReady || !consentGiven() || !report;
+  const askBlocked = askBlockedReason();
+  byId('ask').disabled = Boolean(askBlocked);
+  const hint = byId('ask-hint');
+  if (hint) {
+    hint.textContent = askBlocked ? `发送问题还需要：${askBlocked}` : '';
+    hint.hidden = !askBlocked;
+  }
   byId('supplement').querySelector('button').disabled = busy || !report?.late_orders?.length;
   byId('tracking-extract').disabled = busy || extracting || !modelReady || !byId('order').value
     || (modelMode === 'live' && !byId('tracking-consent').checked);

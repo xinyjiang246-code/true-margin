@@ -15,7 +15,7 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 .sidebar{align-self:start;position:sticky;top:0;padding:30px 16px 24px}
 .sidebar .side-head{padding:0 12px;margin:0 0 24px}
 .side-toggle{width:24px;height:24px;padding:0;font-size:12px;line-height:1}
-.nav-toggle-float{display:none}
+.app-shell .nav-toggle-float{display:none}
 .app-shell.nav-collapsed .nav-toggle-float{display:inline-flex;align-items:center;justify-content:center}
 .brand{font-size:19px;letter-spacing:.02em;font-weight:800;white-space:nowrap;color:var(--blue-deep)}
 .side-nav{display:grid;gap:2px}
@@ -107,6 +107,9 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .consent{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;margin-top:10px}
 .consent[hidden]{display:none}
 .ask-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}
+.ask-hint{font-size:12.5px;color:var(--faint,#86909c)}
+.welcome-foot{display:flex;align-items:center;gap:12px;margin:6px 0 0}
+.welcome-pos{margin:0;font-size:12px;color:var(--faint,#86909c);letter-spacing:.04em}
 button{font:inherit;font-size:13px;padding:7px 16px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
 button:not(:disabled):hover{border-color:var(--blue);background:var(--blue-soft);color:var(--blue-deep)}
 #ask,form.supplement button[type=submit],button.primary{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:550}
@@ -863,7 +866,8 @@ td.num,th.num{text-align:center}
       </div>
       <div class="ask-meta">
         <button id="new-question" type="button" class="link">开始新问题</button>
-        <label class="consent"><input type="checkbox" id="consent"> 允许把问题、商品目录和本轮样本字段发送给已配置模型</label>
+        <label class="consent" title="和「这场做不做」共用同一份授权：勾一次，两边都算勾上"><input type="checkbox" id="consent"> 允许把问题、商品目录和本轮样本字段发送给已配置模型</label>
+        <span class="ask-hint" id="ask-hint" role="status" hidden></span>
       </div>
       <div id="clarification-history" aria-live="polite"></div>
       <div class="clarify" id="clarify" hidden role="status"></div>
@@ -892,7 +896,7 @@ td.num,th.num{text-align:center}
         <button type="button" data-q="主推哪一款？">主推哪一款</button>
         <button type="button" data-q="多播一会儿值不值？">多播一会儿（会反问）</button>
       </div>
-      <label class="consent" id="activity-consent-label" hidden><input type="checkbox" id="activity-consent"> 允许本次使用已配置模型</label>
+      <label class="consent" id="activity-consent-label" hidden title="和「查单笔」共用同一份授权：勾一次，两边都算勾上"><input type="checkbox" id="activity-consent"> 允许本次使用已配置模型</label>
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
       <p class="forecast" id="activity-forecast" hidden>这一场还没播，下面是外推估计。</p>
       <p class="why" id="activity-reason"></p>
@@ -1345,8 +1349,12 @@ td.num,th.num{text-align:center}
       <p>确认后生成「照着填就行」的执行单，推飞书或导出 PDF，由你去平台落地。示例是合成店铺，不代表任何真实商家。</p>
     </section>
   </div>
-  <div class="welcome-dots" id="welcome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="welcome-foot">
+    <div class="welcome-dots" id="welcome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="welcome-pos" id="welcome-step-num">1 / 3</p>
+  </div>
   <div class="actions">
+    <button id="welcome-prev" type="button" hidden>上一步</button>
     <button id="welcome-skip" type="button">跳过</button>
     <button id="welcome-next" type="button" autofocus>下一步</button>
   </div>

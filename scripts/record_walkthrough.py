@@ -103,7 +103,9 @@ def go(page, group, href, settle=950):
 
 
 def check(page, selector):
-    """自定义样式的同意框：点 label，点不动就直接 dispatch 一次。"""
+    """同意框：已经是勾上的就直接过，别把用户的勾点掉（两个框是同一份授权）。"""
+    if page.locator(selector).is_checked():
+        return True
     for _ in range(2):
         page.locator(selector).evaluate("el => el.closest('label').click()")
         page.wait_for_timeout(240)
@@ -140,8 +142,10 @@ def record(url, output):
         if page.locator("#welcome").evaluate("d => d.open"):
             page.mouse.move(960, 900, steps=10)
             page.wait_for_timeout(1800)
-            for _ in range(2):
-                press(page, "#welcome-next", settle=1500)
+            press(page, "#welcome-next", settle=1750)   # 第二步
+            press(page, "#welcome-prev", settle=1500)   # 退回第一步（新加的按钮）
+            press(page, "#welcome-next", settle=1500)   # 第二步
+            press(page, "#welcome-next", settle=1600)   # 第三步
             press(page, "#welcome-next", settle=1100)   # 看这一场
         else:
             issue("新手指引没弹出", "首次打开页面时 #welcome 没有 showModal")
