@@ -34,7 +34,7 @@
   - 四条链路自检 `python3 -B -m scripts.model_selfcheck` → RESULT PASS（澄清、工具选择、完整调查 5 步工具循环、活动意图）。
   - **AI 增益对照**：12 条固定用例 × 3 次重复，真实模型 **36/36 通过**，关键词基线同批 **6/12**；增益集中在澄清路由与多事件选行。预期运行前写入脚本、逐字段判定，原始记录见 [AI 增益对照](ai-gain-evaluation.md) 与 `docs/ai-gain-live.json`。样例是固定夹具上的能力探查，不推断真实店铺总体成功率。
   - UI 级真模型走查录屏见 `docs/demo-final.webm`（最终界面实录：活动决策 → 澄清 → 运行记录 → 补证拒绝与登记）。
-- **自动测试**：`python3 -B -m unittest discover -s tests -q` 共 **312 项**（含跨页一致性、导入校验、活动意图三级降级、数字回溯、排期与接口接入）；`python3 -B -m scripts.acceptance` 六条用例（诉求模糊、数据不足、工具失败、补证复查、越界拒绝、澄清路由）**6/6 通过**，记录见 [验收记录](acceptance.md)。六条里模型部分是脚本化替身，验证规则侧边界；模型表现由上面的真实调用单独证明。
+- **自动测试**：`python3 -B -m unittest discover -s tests -q` 共 **317 项**（含跨页一致性、导入校验、活动意图三级降级、数字回溯、排期与接口接入）；`python3 -B -m scripts.acceptance` 六条用例（诉求模糊、数据不足、工具失败、补证复查、越界拒绝、澄清路由）**6/6 通过**，记录见 [验收记录](acceptance.md)。六条里模型部分是脚本化替身，验证规则侧边界；模型表现由上面的真实调用单独证明。
 - **演示替身**：`--demo-model` 下澄清与调查由本地规则/脚本扮演，页面标注「演示模型 · 脚本替身，不联网」，走同一套工具循环与校验。设置页可看本轮调用计数与联网次数。
 - **未接真实平台**：TikTok Shop OAuth 为模拟授权流程（页面标「模拟授权」）；真实店铺数据走「店主自己导出、自己上传」的本地导入通路（CSV/TSV/TXT/XLSX/JSON，中英文表头归一），导入表只存本机内存，页面标「由店主提供、未核验来源」。直播排期留了外部接口接入位（设置页填地址/鉴权，服务端转发），未接真实平台场次 API。
 
@@ -52,7 +52,7 @@
 ## 复现
 
 ```sh
-python3 -B -m unittest discover -s tests -q     # 312 项
+python3 -B -m unittest discover -s tests -q     # 317 项
 python3 -B -m scripts.acceptance                # 6/6
 python3 -B scripts/preflight.py --full          # 提交体检
 python3 -B -m scripts.model_selfcheck           # 真模型四链路（需密钥）

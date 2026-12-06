@@ -217,8 +217,11 @@ class DemoHandler(BaseHTTPRequestHandler):
             by_model = parse_with_model(planner, question, base, store)
             if by_model and by_model["applied"]:
                 # 规则已经明确读到的字段优先：补答里的「半小时」「能打 40 单」不能被模型改回去。
+                # 但规则的隐式兜底（只提折扣时按原时长）不算明确读取，不能盖掉模型读出的时长。
                 merged = dict(by_model)
-                merged["applied"] = {**by_model["applied"], **(rule_intent.get("applied") or {})}
+                rule_applied = {key: value for key, value in (rule_intent.get("applied") or {}).items()
+                                if key not in (rule_intent.get("implicit") or [])}
+                merged["applied"] = {**by_model["applied"], **rule_applied}
                 merged["touched"] = list(dict.fromkeys(
                     list(by_model.get("touched") or []) + list(rule_intent.get("touched") or [])))
                 intent = merged

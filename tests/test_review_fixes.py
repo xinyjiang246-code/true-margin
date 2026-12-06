@@ -91,6 +91,38 @@ class WorstPromiseTest(unittest.TestCase):
         self.assertIn("金额", PROPOSAL_LABELS["worst"])
 
 
+class DurationParseTest(unittest.TestCase):
+    def setUp(self):
+        import json
+        from pathlib import Path
+
+        from backend import activity_threshold as at
+        self.store = json.loads((Path(__file__).resolve().parents[1] / "data/simulated-store.json").read_text())
+        self.base = at.scenario(self.store)
+
+    def test_colloquial_total_hours_read_as_total(self):
+        from backend.activity_intent import parse
+        intent = parse("把场子拉长到三个钟头，折扣再让两个点", self.base, self.store)
+        self.assertEqual(intent["applied"]["minutes_after"], 180)
+        self.assertIn("minutes_after", intent["touched"])
+
+    def test_discount_only_default_marked_implicit(self):
+        from backend.activity_intent import parse
+        intent = parse("折扣再让两个点", self.base, self.store)
+        self.assertEqual(intent["applied"]["minutes_after"], self.base["minutes_before"])
+        self.assertIn("minutes_after", intent["implicit"])
+        self.assertNotIn("minutes_after", intent["touched"])
+
+    def test_implicit_default_does_not_override_model_reading(self):
+        # 服务端合并口径：规则隐式兜底不参与覆盖，模型显式读出的时长保留。
+        from backend.activity_intent import parse
+        rule = parse("折扣再让两个点", self.base, self.store)
+        by_model = {"applied": {"minutes_after": 180, "discount_after": 0.17}, "touched": ["minutes_after"]}
+        rule_applied = {k: v for k, v in rule["applied"].items() if k not in rule["implicit"]}
+        merged = {**by_model["applied"], **rule_applied}
+        self.assertEqual(merged["minutes_after"], 180)
+
+
 class NumberBacktrackTest(unittest.TestCase):
     PAYLOADS = [{"orders": 21, "comparable": 20, "late": 2, "late_rate": 0.10,
                  "monthly": [{"month": "2018-06", "orders": 10},

@@ -11,10 +11,10 @@ CN = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五
       "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "半": 0.5}
 
 DURATION_ADD = re.compile(
-    r"(?:多播|再播|多播上|延长|加播|再多播|加时|多播个|播多|再多一点)\s*"
+    r"(?:多播|再播|多播上|延长|加播|再多播|加时|多播个|播多|再多一点|拉长)\s*"
     r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*(?:小时|钟头|钟)")
 DURATION_TOTAL = re.compile(
-    r"(?:播到|播满|直播到|做到|延到|直播|播)\s*"
+    r"(?:播到|播满|直播到|做到|延到|直播|播|拉长到|拉到|加到)\s*"
     r"([0-9一二两三四五六七八九十半.]+)\s*个?\s*(?:小时|钟头|钟)")
 DISCOUNT_POINTS = re.compile(
     r"(?:再让|再多让|再降|再便宜|再松|让|降|优惠)\s*"
@@ -193,8 +193,11 @@ def parse(question, params, store):
         touched.append("inventory")
 
     # 只加深折扣、不加时：按原时长算，才是在回答「折扣本身值不值」。
+    # 这是隐式兜底不是店主说出口的数：标记 implicit，服务端合并时不得盖掉模型的显式读取。
+    implicit = []
     if applied.get("discount_after") is not None and "minutes_after" not in applied:
         applied["minutes_after"] = params["minutes_before"]
+        implicit.append("minutes_after")
 
     # 「半小时的空档」到底是多播时间，还是取件前能打包的时间？答错，产能差一倍。
     resolved_window = any(word in q for word in ("取件", "打包窗口", "发货窗口"))
@@ -286,7 +289,7 @@ def parse(question, params, store):
                              {"label": "主推哪一款", "text": "主推哪一款？"}]}
 
     return {"focus": focus, "applied": applied, "touched": touched, "mentioned": mentioned, "ask": None,
-            "unsupported": None, "note": note, "mode": "rule", "unread": unread}
+            "unsupported": None, "note": note, "mode": "rule", "unread": unread, "implicit": implicit}
 
 
 def missing_inputs(store, sku_id):
