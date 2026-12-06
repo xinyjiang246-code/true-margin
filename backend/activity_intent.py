@@ -479,6 +479,16 @@ def _cards(result, params, focus, unit, ranking=None):
     window = result.get("capacity_window_minutes") or params.get("minutes_after") or 0
     backlog = result.get("backlog_orders") or 0
 
+    if focus == "discount" and delta <= 0.005:
+        # 折扣回到上一场：没有额外让利，别摆「每单少赚 $0.00」这种空账。
+        return [
+            {"label": "这场折扣", "value": f"{params['discount_after']:.0%}",
+             "note": "和上一场持平，没有额外让利", "key": "margin"},
+            {"label": "整场保本要卖", "value": f"{result.get('break_even_total') or result['threshold_orders']:.0f} 单",
+             "note": f"按折后每单 {unit}{after:.2f} 算", "key": "threshold"},
+            {"label": "原有订单", "value": "没有少赚",
+             "note": "不额外让利，老订单不受影响", "key": "loss"},
+        ]
     if focus == "discount" and result.get("mode") == "discount_only":
         growth = (result["break_even_extra"] / demand * 100) if demand else 0
         return [

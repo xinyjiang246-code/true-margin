@@ -59,6 +59,9 @@ class LiveGainRuleTest(unittest.TestCase):
                       None, "USD")["lead"]
         self.assertIn("收回", lead)
         self.assertNotIn("让到 15%", lead)
+        cards = answer(result, params, {"focus": "discount", "applied": {}, "mentioned": []},
+                       None, "USD")["cards"]
+        self.assertFalse([c for c in cards if "0.00" in str(c.get("value"))], cards)
 
     def test_window_answer_changes_capacity(self):
         intent = parse(self.case("L1")["text"] + "；取件前只有半小时打包，按这个算", self.base, self.store)
