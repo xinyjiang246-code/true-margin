@@ -64,6 +64,29 @@ class FeishuConfig(unittest.TestCase):
             with self.assertRaises(Exception, msg=url):
                 feishu_settings.save(url)
 
+    def test_save_and_test_routes_are_open_in_demo_package(self):
+        server = DemoServer(0, "", self.dir / "workspace.sqlite3",
+                            investigation_only=True, demo_model=True)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(worker.join)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}"
+        body = json.dumps({"webhook": "https://open.larksuite.com/open-apis/bot/v2/hook/demo"}).encode()
+        request = urllib.request.Request(base + "/api/investigation/feishu-config",
+                                         data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            self.assertEqual(response.status, 200)
+            self.assertTrue(json.loads(response.read())["configured"])
+        # 保存成功后，测试接口至少不应再是 404；这里指向不可达地址，要求明确报错而不是当没这个接口。
+        request = urllib.request.Request(base + "/api/investigation/feishu-test",
+                                         data=b"{}", headers={"Content-Type": "application/json"})
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=10)
+        self.assertEqual(caught.exception.code, 400)
+        caught.exception.close()
+
     def test_decision_really_posts_a_card_to_the_webhook(self):
         _Hook.posts = []
         hook = HTTPServer(("127.0.0.1", 0), _Hook)

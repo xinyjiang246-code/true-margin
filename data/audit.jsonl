@@ -671,3 +671,66 @@
 {"at": "2026-12-06 13:54:26", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
 {"at": "2026-12-06 13:54:26", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
 {"at": "2026-12-06 13:54:26", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:54:45", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:54:46", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:54:47", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 13:54:47", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:54:47", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:54:48", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:54:48", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 13:54:48", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:54:48", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:55:12", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:55:14", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:55:14", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 13:55:14", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:55:15", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:55:15", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:55:15", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 13:55:15", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:55:15", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:57:41", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:57:43", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:57:43", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 13:57:43", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:57:44", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:57:44", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 13:57:44", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 13:57:44", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 13:57:44", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:27", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:32", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:32", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 14:00:32", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:00:33", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:33", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:33", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 14:00:33", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:00:33", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:50", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:54", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:55", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 14:00:55", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:00:56", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:56", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:00:56", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 14:00:56", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:00:56", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:01:20", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:01:25", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:01:26", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 14:01:26", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:01:26", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:01:27", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:01:27", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 14:01:27", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:01:27", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:05:08", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:05:12", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:05:13", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {}}
+{"at": "2026-12-06 14:05:13", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "SIM000078", "source": "sample", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:05:13", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:05:14", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}
+{"at": "2026-12-06 14:05:14", "action": "close", "action_label": "结案", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {}}
+{"at": "2026-12-06 14:05:14", "action": "supplement", "action_label": "补凭证", "actor": "本机操作人", "target": "A1001", "source": "imported", "detail": {"kind": "carrier_trace"}}
+{"at": "2026-12-06 14:05:14", "action": "import", "action_label": "导入订单表", "actor": "本机操作人", "target": "粘贴的 CSV", "source": "imported", "detail": {"orders": 3}}

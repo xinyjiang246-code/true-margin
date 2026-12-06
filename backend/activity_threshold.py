@@ -237,6 +237,9 @@ def after_sales(demand, p):
 def stock_view(sku_units, p):
     """这场能清掉多少库存，剩下多少，还要几场。"""
     inventory = p["inventory"]
+    if inventory <= 0:
+        return {"on_hand": 0, "units_sold": 0.0, "remaining": 0,
+                "cleared_ratio": 0.0, "sessions_needed": None, "weeks_to_clear": None}
     if sku_units <= 0:
         return {"on_hand": inventory, "units_sold": 0.0, "remaining": inventory,
                 "cleared_ratio": 0.0, "sessions_needed": None, "weeks_to_clear": None}

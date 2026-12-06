@@ -94,7 +94,9 @@ class ScopeTest(unittest.TestCase):
     def test_default_sentence_moves_two_knobs_and_answers_both(self):
         intent = parse("大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？", base(), STORE)
         self.assertEqual(intent["focus"], "all")
-        self.assertEqual(sorted(intent["touched"]), ["discount_after", "minutes_after"])
+        # 库存也算一个被问到的数：他说压了 420 件，就按 420 件算，并标出来源。
+        self.assertEqual(sorted(intent["touched"]), ["discount_after", "inventory", "minutes_after"])
+        self.assertEqual(intent["applied"]["inventory"], 420)
         self.assertEqual(intent["applied"]["minutes_after"], 180)
         self.assertAlmostEqual(intent["applied"]["discount_after"], 0.18, places=4)
 

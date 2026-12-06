@@ -226,6 +226,14 @@ class DemoHandler(BaseHTTPRequestHandler):
         if manual and not intent.get("ask"):
             intent["focus"] = manual_focus[manual[0]] if len(manual) == 1 else "all"
         params = apply_intent(base, intent)
+        # 问句或手动换了商品时，必须按新款重取底数（价、成本、库存、参照场、每单件数）。
+        # 否则只是把 params["sku"] 换了个编号，name/库存/经济性还是默认款的，看着就是「换了问法数字不变」。
+        if params.get("sku") and params["sku"] != base.get("sku"):
+            carried = {key: params.get(key) for key in ("minutes_after", "discount_after", "packers")
+                       if params.get(key) is not None}
+            base = scenario(store, dict(carried, sku=params["sku"],
+                                        **store_plugins.activity_overrides(profile)))
+            params = apply_intent(base, intent)
         session_date = planned_session_date(store)
         params["session_date"] = session_date
         params["data_until"] = store.get("history_end")
@@ -272,6 +280,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                                "unit_contribution_after", "threshold_per_hour")}
         ranking = sku_ranking(store, params) if intent["focus"] == "sku" else None
         result["answer"] = answer(result, params, intent, ranking, currency)
+        if params.get("inventory") is not None and params["inventory"] <= 0:
+            # 店主说这款没货了：再算折扣和加时都没意义，直接说清楚。
+            result["answer"].update(verdict="没货可卖", tone="no", cards=[],
+                                    lead=f"{params['name']}库存是 0 件，这场没货可清；先补货或换一款再算。")
         result.update(common)
         result["ranking"] = result["answer"].get("ranking")
         if by_model is not None:
@@ -492,6 +504,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "/api/investigation/tracking",
                         "/api/investigation/clarify", "/api/investigation/feishu",
                         "/api/investigation/feishu-message", "/api/investigation/open-feishu",
+                        "/api/investigation/feishu-config", "/api/investigation/feishu-test",
                         "/api/investigation/activity", "/api/investigation/activity/decision",
                         "/api/investigation/reopen",
                         "/api/config/model", "/api/config/model/test", "/api/config/vision",

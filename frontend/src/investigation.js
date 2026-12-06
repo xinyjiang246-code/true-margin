@@ -2738,6 +2738,7 @@ byId('activity-controls').addEventListener('click', event => {
 
 // 新问题＝重新开始；追问的回答＝追加到同一场，不覆盖店主最早那句。
 function startActivity(text) {
+  clearTimeout(askTimer);
   askBase = text;
   askAnswers = [];
   askPending = false;
@@ -2796,6 +2797,18 @@ for (const box of [byId('activity-question'), byId('question')]) {
   }
 }
 byId('activity-ask').addEventListener('click', () => startActivity(byId('activity-question').value));
+// 改完问句不用非去点按钮：停手 700ms 就按新说法重算；停了检查时结果先标「待更新」。
+var askTimer = 0;
+byId('activity-question').addEventListener('input', () => {
+  const text = byId('activity-question').value.trim();
+  if (!text) return;
+  byId('activity-verdict').dataset.tone = 'muted';
+  byId('activity-reason').textContent = '问句改了，正在按新说法重算…';
+  clearTimeout(askTimer);
+  askTimer = setTimeout(() => {
+    if (text === byId('activity-question').value.trim()) startActivity(text);
+  }, 700);
+});
 byId('activity-question').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();

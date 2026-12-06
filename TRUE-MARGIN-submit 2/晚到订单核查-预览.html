@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>晚到订单核查 · 静态预览</title>
+<style>
+:root{--serif:"Songti SC","STSong","Source Han Serif SC","Noto Serif SC","SimSun",serif;color-scheme:light;--ink:#1d2129;--sub:#4e5969;--faint:#86909c;--line:#e5e6eb;--rule:#c9cdd4;--flag:#ff7d00;--blue:#165dff;--blue-deep:#0e42d2;--blue-soft:#e8f3ff;--fill:#f2f4f8;--control:#c9cdd4;--paper:#fff;--wash:#f5f8ff;--card-shadow:0 1px 3px #17233c0a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" off}
+.app-shell{display:grid;grid-template-columns:208px minmax(0,1fr);max-width:1200px;margin:0 auto;min-height:100vh}
+
+/* ---- sidebar ---- */
+.sidebar{align-self:start;position:sticky;top:0;padding:30px 16px 24px}
+.sidebar .brand{display:block;padding:0 12px;margin:0 0 22px}
+.brand{font-size:17px;letter-spacing:.14em;font-weight:700;color:var(--blue-deep)}
+.side-nav{display:grid;gap:2px}
+.side-nav .nav-cap{font-size:10.5px;color:var(--faint);letter-spacing:.1em;padding:0 12px;margin:14px 0 4px}
+.side-nav .nav-cap:first-child{margin-top:0}
+.side-nav .nav-group{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 0;padding:8px 10px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:650;letter-spacing:.04em;text-align:left;cursor:pointer}
+.side-nav .nav-group[data-group="presale"]{font-size:15px;letter-spacing:.02em}
+.side-nav .nav-group:hover{background:#eef2f8}
+.side-nav .nav-group i{width:6px;height:6px;margin-left:auto;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(45deg);transition:transform .16s ease}
+.side-nav .nav-group[aria-expanded="true"] i{transform:rotate(-135deg)}
+.side-nav .nav-group .nav-badge{margin-left:auto;margin-right:6px}
+.side-nav .nav-items{display:grid;gap:2px;margin:2px 0 0}
+.side-nav .nav-items[hidden]{display:none}
+.side-nav .nav-items a{display:flex;align-items:center;gap:8px;padding:7px 10px 7px 20px;border-radius:6px;color:var(--sub);text-decoration:none;font-size:13px;opacity:.82;transition:opacity .16s ease,background .16s ease,color .16s ease,transform .16s ease}
+.side-nav .nav-items a:hover{opacity:1;transform:translateX(2px)}
+.nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#f53f3f;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.nav-badge[hidden]{display:none}
+.nav-badge:empty{display:none}
+.nav-mark{width:7px;height:7px;border-radius:50%;background:#165dff;margin-left:auto;flex:none}
+.nav-mark[hidden]{display:none}
+.nav-mark.done{background:none;color:#00b42a;font-size:12px;width:auto;height:auto;line-height:1}
+.nav-mark.done::before{content:"✓"}
+.nav-mark.busy{animation:pulse 1.2s ease-in-out infinite}
+.side-nav a[aria-current="page"] .nav-badge{background:#fff;color:var(--blue);border-color:#fff}
+.side-nav a[aria-current="page"] .nav-mark.done{color:#d9f7e0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.side-nav a:hover{background:var(--blue-soft);color:var(--blue-deep)}
+.side-nav .nav-items a[aria-current="page"]{background:var(--blue);color:#fff;font-weight:600;opacity:1;transform:none}
+
+/* ---- main column ---- */
+.sheet{min-width:0;margin:0;padding:28px clamp(20px,3.5vw,44px) 56px}
+[hidden]{display:none!important}
+.masthead{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.masthead strong{font-size:13px;font-weight:650;color:var(--sub);letter-spacing:.04em}
+#mode-label{font-size:11px;color:var(--sub);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px 12px;white-space:nowrap}
+.page-head{margin:24px 0 4px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.page-head h1{margin:0;font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:.005em;line-height:1.3}
+.page-head .period{font-size:12.5px;color:var(--faint);font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.doc-rule{border:0;height:6px;margin:15px 0 0;background:linear-gradient(to bottom,
+  #b4b9c3 0 1px, transparent 1px 4px, #dcdfe4 4px 5px, transparent 5px)}
+#status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub);margin:2px 0 0}
+#status::before{content:"";width:7px;height:7px;border-radius:50%;background:#c9cdd4;flex:none}
+#status.is-busy::before{background:#165dff;animation:pulse 1.2s ease-in-out infinite}
+#status.is-done::before{background:#00b42a}
+#status.is-warn::before{background:#ff7d00}
+
+/* ---- cards & views ---- */
+.view{margin-top:24px;display:grid;gap:20px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--card-shadow);padding:20px 24px 22px;min-width:0}
+.card > h2:first-child,.card > h3:first-child{margin-top:0}
+h2{display:flex;align-items:center;gap:9px;margin:0 0 18px;font-size:13.5px;font-weight:600;letter-spacing:.06em;color:var(--ink)}
+h2::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--blue);flex:none}
+h2 small{margin-left:auto;font-size:10.5px;font-weight:400;letter-spacing:.02em;color:var(--faint)}
+h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-weight:650;color:var(--ink)}
+.step-hint{font-size:13px;color:var(--sub);margin:-6px 0 16px;line-height:1.65}
+.view-actions{display:flex;flex-wrap:wrap;gap:10px;font-size:13px}
+.view-actions a{color:var(--blue-deep);text-underline-offset:3px}
+.quiet{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:14px 20px;min-width:0}
+.quiet > summary{cursor:pointer;color:var(--sub);font-size:12px;font-weight:500;letter-spacing:.02em;list-style:none}
+.quiet > summary::-webkit-details-marker{display:none}
+.quiet > summary::before{content:"＋ ";color:var(--faint)}
+.quiet[open] > summary::before{content:"− "}
+.quiet[open] > summary{margin-bottom:12px}
+.guide-list{padding-left:22px;margin:8px 0}.guide-list li{margin:0 0 10px}
+
+/* ---- welcome dialog ---- */
+.welcome{width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);padding:26px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
+.welcome::backdrop{background:#17253c52}
+.welcome h2{font-size:19px;margin:0 0 8px;font-weight:650;letter-spacing:0;color:var(--ink)}
+.welcome h2::before{display:none}
+.welcome p{margin:0 0 12px}
+.welcome .actions{justify-content:flex-end;gap:8px;margin-top:18px}
+#welcome-start{border-color:var(--blue);background:var(--blue);color:#fff}
+#welcome-start:hover{border-color:var(--blue-deep);background:var(--blue-deep)}
+
+/* ---- forms & buttons ---- */
+.controls{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;font-size:12.5px;color:var(--sub)}
+.controls label{display:inline-flex;align-items:center;gap:6px}
+.controls select,.controls input{font:inherit;font-size:13px;color:var(--ink);padding:6px 10px;border:1px solid var(--control);border-radius:6px;background:var(--paper)}
+.controls input[type=checkbox]{accent-color:var(--blue)}
+.ask-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
+.ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
+.ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
+.ask-row textarea.preset:hover,.ask-row input.preset:hover{border-color:var(--blue);background:#fff}
+.consent{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;margin-top:10px}
+.consent[hidden]{display:none}
+.ask-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}
+button{font:inherit;font-size:13px;padding:7px 16px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
+button:not(:disabled):hover{border-color:var(--blue);background:var(--blue-soft);color:var(--blue-deep)}
+#ask,form.supplement button[type=submit],button.primary{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:550}
+button.primary:not(:disabled):hover{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+button.primary:disabled{background:#f2f3f5;border-color:var(--line);color:#a9aeb8}
+#ask{padding:9px 22px;font-size:14px;border-radius:8px}
+#ask:not(:disabled):hover,form.supplement button[type=submit]:not(:disabled):hover{border-color:var(--blue-deep);background:var(--blue-deep);color:#fff}
+button:disabled,#ask:disabled,form.supplement button[type=submit]:disabled{border-color:var(--line);background:#f2f3f5;color:#a9aeb8;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h2:focus,h2:focus-visible,h3:focus,h3:focus-visible{outline:none}
+.link{background:none;border:0;padding:0;font-size:12.5px;color:var(--blue-deep);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.link:not(:disabled):hover{color:var(--blue);background:none}
+.link:disabled{color:var(--faint);cursor:default;text-decoration:none}
+
+/* ---- dialogue & clarification ---- */
+#dialogue{margin-top:16px;color:var(--sub);font-size:13px;background:var(--fill);border-radius:8px;padding:9px 14px}
+#dialogue:empty{display:none}
+#clarification-history{margin-top:14px}
+#clarification-history p{margin:0 0 6px;font-size:13px;color:var(--sub);border-left:2px solid var(--line);padding-left:12px}
+.clarify{margin:14px 0 0;padding:14px 16px;border:1px solid #bedaff;border-radius:10px;background:var(--wash)}
+.clarify p{margin:0 0 8px;font-size:13.5px}
+.clarify-actions{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.clarify-actions button{padding:6px 14px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:999px}
+.clarify-actions button:hover{background:var(--blue);color:#fff}
+.clarify details{margin-top:8px;font-size:12px;color:var(--faint)}
+.clarify summary{cursor:pointer}
+.clarify pre{font-size:11px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto}
+
+/* ---- tables ---- */
+.scroll{overflow-x:auto;max-width:100%;padding-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-size:10.5px;font-weight:500;color:var(--faint);letter-spacing:.08em;text-align:left;padding:6px 12px 9px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.65}
+tbody tr:hover td,tr:hover td{background:#f7f9fc}
+tr.hi td,tr.hi:hover td{background:#fff3e6}
+td.num,th.num{text-align:right}
+td.params{white-space:nowrap;text-align:left;padding-right:24px}
+.num{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.sub{color:var(--sub)}
+.flag{color:var(--flag);font-weight:600}
+.hl{color:var(--flag);font-weight:650}
+.tag{display:inline-block;margin-left:4px;padding:0 6px;border:1px solid var(--flag);border-radius:4px;color:var(--flag);font-size:10.5px;font-weight:600;line-height:1.7;vertical-align:1px;background:#fff3e6}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;line-height:1.8;border:1px solid transparent;white-space:nowrap}
+.chip-missing{color:#4e5969;background:#f2f3f5;border-color:#e5e6eb}
+.chip-unverified{color:#d25f00;background:#fff3e6;border-color:#ffcf8b}
+.chip-done{color:#0f8a2b;background:#f0fbef;border-color:#b7eb8f}
+.sev{font-weight:650}
+.sev-bar{display:block;height:3px;border-radius:2px;margin:4px 0 0 auto;max-width:72px}
+.sup-detail{display:block;font-size:11px;color:var(--faint);margin-top:3px;white-space:normal}
+.sup-progress{display:block;font-size:11px;color:var(--faint);margin-top:2px}
+.sup-progress.done{color:#00b42a}
+.row-state{display:inline-block;font-size:11.5px;color:var(--faint);margin-left:10px}
+.row-state.warn{color:#f53f3f}
+.row-state.info{color:#d25f00}
+.row-state.done{color:#00b42a}
+.byline{margin:22px 0 0;display:grid;gap:4px;background:#fafbfc;border-left:2px solid var(--line);border-radius:0 6px 6px 0;padding:11px 14px}
+.byline p{margin:0;display:flex;gap:10px;font-size:11.5px;line-height:1.7;color:var(--faint)}
+.byline b{flex:0 0 26px;font-weight:600;color:var(--sub);letter-spacing:.06em}
+.next li ul.steps{margin:7px 0 0;padding-left:2px;list-style:none}
+.next li ul.steps li{position:relative;margin:4px 0;padding-left:14px;font-size:14px;line-height:1.6;color:var(--sub)}
+.next li ul.steps li::before{content:"·";position:absolute;left:2px;color:var(--rule);font-weight:700}
+.cases{margin-top:16px;padding-top:4px}
+.cases:empty{display:none}
+.case{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:12px}
+.case.done{background:#f6ffed;border-color:#c6efc0}
+.case-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:12px}
+.case-head b{font-size:14px;font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:-.01em}
+.case-late{font-size:12.5px;font-weight:600}
+.case-stage{margin-left:auto;font-size:12px;color:var(--sub)}
+.case.done .case-stage{color:#0f8a2b}
+.pipeline{display:flex;flex-wrap:wrap;list-style:none;margin:0 0 12px;padding:0;font-size:12px}
+.pipeline li{display:flex;align-items:center;gap:6px;color:var(--faint);padding-right:10px}
+.pipeline li::after{content:"";width:16px;height:1px;background:#d9dde5;margin-left:4px}
+.pipeline li:last-child{padding-right:0}
+.pipeline li:last-child::after{display:none}
+.pipeline i{width:7px;height:7px;border-radius:50%;background:#d9dde5;flex:0 0 auto}
+.pipeline .done{color:#0f8a2b}
+.pipeline .done i{background:#00b42a}
+.pipeline .now{color:var(--ink);font-weight:600}
+.pipeline .now i{background:var(--blue);box-shadow:0 0 0 3px rgba(22,93,255,.14)}
+.pipeline em{font-style:normal;font-weight:400;font-size:10.5px;color:var(--faint)}
+.case-items{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.case-next{font-size:14px;color:var(--sub);margin:0;line-height:1.7}
+.case-next b{color:var(--ink);font-weight:600}
+.case-actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.case-actions button{font-size:12.5px}
+.case-actions .note-line{font-size:11.5px;color:var(--faint);margin:0}
+/* 证据强度条：绿=可申诉，蓝=可结案，灰=还不够 */
+.evidence-bar{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:7px 10px;border-radius:8px;background:var(--wash);font-size:11.5px;color:var(--sub)}
+.evidence-bar b{font-size:12.5px;color:var(--ink)}
+.evidence-bar em{font-style:normal;color:var(--faint)}
+.evidence-bar.claim{background:#eafaf0;box-shadow:inset 2px 0 0 #00b42a}
+.evidence-bar.close{background:var(--blue-soft);box-shadow:inset 2px 0 0 var(--blue)}
+.evidence-bar.insufficient{background:#fff7e8;box-shadow:inset 2px 0 0 #ff9a2e}
+.case-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+/* 设置与授权 */
+.setting-block{margin:0 0 18px}
+.setting-block h3{margin:0 0 6px;font-size:13.5px}
+.setting-cell{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 14px;align-items:center;font-size:12.5px}
+.setting-cell label{color:var(--sub)}
+.setting-cell input,.setting-cell select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;background:#fff;color:var(--ink)}
+.setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.setting-actions button{padding:7px 14px;font-size:12.5px}
+.setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
+.setting-msg.ok{color:#00a344}.setting-msg.warn{color:#c4620a}
+.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:6px}
+.state-dot.on{background:#00b42a}
+.plugin-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12px}
+.plugin-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.plugin-list code{font-family:inherit;color:var(--faint);font-size:11px}
+.audit-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12px}
+.audit-list li{display:grid;grid-template-columns:118px 88px minmax(0,1fr);gap:8px;color:var(--sub)}
+.audit-list b{font-weight:500;color:var(--ink)}
+@media(max-width:620px){.setting-cell{grid-template-columns:1fr}.audit-list li{grid-template-columns:1fr}}
+.bounds{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.85}
+.bounds li{margin:5px 0}
+.bounds b{color:var(--ink);font-weight:600}
+.bounds-card{border-left:2px solid var(--rule)}
+.bounds-card h2{font-size:13px;color:var(--sub)}
+.bounds-card .bounds{font-size:13px}
+.cite{font-size:10.5px;color:var(--blue-deep);font-family:ui-monospace,"SF Mono",Menlo,monospace;margin-left:4px;vertical-align:super}
+#trace th:nth-child(1){width:26px}
+#trace th:nth-child(2){width:52px}
+#trace th:nth-child(3){width:100px}
+#trace th:nth-child(4){width:208px}
+#evidence th:nth-child(1){width:66px}
+#evidence th:nth-child(2){width:62px}
+#evidence th:nth-child(3),#evidence th:nth-child(4){width:104px}
+#evidence td:nth-child(1),#evidence td:nth-child(2){white-space:nowrap}
+#evidence td:nth-child(8){white-space:nowrap}
+#hypotheses th:nth-child(1),#hypotheses td:nth-child(1){white-space:nowrap;width:15%}
+#hypotheses th:nth-child(2){width:31%}
+#hypotheses th:nth-child(4){width:22%}
+#triage{min-width:800px}
+#triage td{padding-top:15px;padding-bottom:15px}
+#triage td:nth-child(2){min-width:150px}
+#triage td:nth-child(2) .linklike{font-size:14px;font-weight:600;border-bottom:none;color:var(--ink)}
+#triage td:nth-child(2) .linklike:hover{color:var(--blue-deep);border-bottom:1px solid var(--blue)}
+#triage td:nth-child(7){font-size:12px;color:var(--sub);line-height:1.7}
+#triage td:nth-child(8){font-size:13px;color:var(--ink);line-height:1.7}
+#triage th:nth-child(3),#triage td:nth-child(3),#triage td:nth-child(4),
+#triage td:nth-child(5),#triage td:nth-child(6){white-space:nowrap}
+#triage tr.pri-1 td:first-child{box-shadow:inset 3px 0 0 #ff7d00}
+#triage tr.pri-2 td:first-child{box-shadow:inset 3px 0 0 #bedaff}
+#triage tr td:first-child{padding-left:16px}
+.tag-muted{margin-left:2px;border-color:#e5e6eb;background:#f7f8fa;color:#86909c;font-weight:500;vertical-align:3px}
+#diff{margin:0 0 14px}
+#diff:empty{display:none}
+#diff table{margin-top:2px}
+#diff td:nth-child(1){white-space:nowrap}
+#diff mark{background:#ffe4ba;padding:1px 4px;border-radius:3px}
+.judge{white-space:nowrap;font-size:12.5px}
+.linklike{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;border-bottom:1px solid var(--line)}
+.linklike:hover{border-bottom-color:var(--blue);color:var(--blue)}
+.verdict-yes{color:var(--ink);font-weight:600}
+.verdict-part{color:var(--flag);font-weight:600}
+.verdict-unknown{color:var(--faint)}
+
+/* ---- results ---- */
+/* ---- 待办表列宽 ---- */
+#triage{table-layout:fixed;width:100%}
+#triage th:first-child,#triage td:first-child{width:18%}
+#triage th:nth-child(5),#triage td:nth-child(5){width:9%}
+#triage th:nth-child(7),#triage td:nth-child(7){width:30%}
+#triage th:last-child,#triage td:last-child{width:19%}
+#triage .num{white-space:nowrap}
+#triage .amount-cell{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--sub)}
+#triage .amount-cell.strong{color:var(--ink);font-weight:600}
+
+/* ---- 示例问题 ---- */
+.asks{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 0}
+.asks button{font:inherit;font-size:11.5px;line-height:1.5;padding:4px 11px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--sub);cursor:pointer}
+.asks button:hover{border-color:#bedaff;background:var(--blue-soft);color:var(--blue-deep)}
+.asks button[data-kind="no"]{color:var(--faint);border-style:dashed}
+.asks button[data-kind="no"]:hover{border-color:#ffd6a8;background:#fff7ec;color:#b25000}
+
+/* ---- 指标带 ---- */
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;margin:0 0 20px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.metrics > div{background:var(--paper);padding:11px 14px 12px;min-width:0}
+.metrics .k{font-size:12px;letter-spacing:.05em;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metrics .v{margin:3px 0 0;font-size:22px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink)}
+.metrics .v i{font-style:normal;font-size:11.5px;font-weight:400;color:var(--sub);margin-left:2px}
+.metrics .s{margin:3px 0 0;font-size:12px;line-height:1.55;color:var(--sub)}
+.metrics .hot .v{color:#d4380d}
+.metrics .calm .v{color:var(--sub)}
+/* ---- 回答 ---- */
+.answer{margin:0 0 16px}
+.answer .q{display:flex;gap:8px;align-items:baseline;margin:0 0 8px;font-size:11.5px;color:var(--faint)}
+.answer .q b{font-weight:600;color:var(--sub);letter-spacing:.06em}
+.answer .lead{margin:0;font-size:19px;line-height:1.65;color:var(--ink);font-weight:600;letter-spacing:-.005em}
+.answer .rows{list-style:none;display:grid;gap:7px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+.answer .rows li{display:grid;grid-template-columns:56px 1fr;gap:12px;font-size:12.5px;line-height:1.65;color:var(--sub)}
+.answer .rows .ref{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:1px}
+.answer .rows b{font-weight:600;color:var(--ink)}
+.answer .rows .tip{display:block;margin-top:2px;font-size:11px;color:var(--faint)}
+.answer .limit{margin:12px 0 0;font-size:12px;line-height:1.65;color:var(--faint)}
+.answer .acts{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.answer .acts li{display:grid;grid-template-columns:62px 72px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.answer .act-ref{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.answer .act-money{font-size:17px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.3}
+.answer .act-what{font-size:13px;color:var(--sub);line-height:1.6}
+.answer .act-go{font-size:12.5px;color:var(--blue-deep);text-decoration:none;white-space:nowrap}
+.answer .act-go:hover{text-decoration:underline}
+.note.dim{background:transparent;border-left:2px solid var(--line);border-radius:0;padding:10px 0 0 14px;font-size:12.5px;line-height:1.7;color:var(--sub)}
+.note.dim .label{font-size:11px;color:var(--faint)}
+
+.note{border-left:3px solid var(--blue);padding:16px 22px;margin:0;font-size:14px;line-height:1.8;color:var(--ink);background:var(--blue-soft);border-radius:0 10px 10px 0}
+#verdict{font-size:18.5px;line-height:1.75;font-weight:600;letter-spacing:-.005em}
+#verdict .label{font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--sub);margin-bottom:8px}
+#verdict.note.dim{font-size:12.5px;font-weight:400;line-height:1.75;letter-spacing:0;padding:10px 0 0 14px;border-left:2px solid var(--line);background:transparent;border-radius:0;color:var(--sub)}
+#triage-summary{font-size:14.5px;line-height:1.8;padding:14px 20px}
+.note.flagline{border-left-color:var(--flag);background:#fff3e6}
+.note b{font-weight:600}
+.note .label{margin-bottom:6px}
+.label{font-size:12.5px;color:var(--sub);font-weight:600;display:block;margin-bottom:6px}
+.next .label{font-size:12px;letter-spacing:.06em;color:var(--ink);font-weight:600;margin-bottom:4px}
+#diff .label{font-size:11px;letter-spacing:.1em;color:var(--sub);font-weight:600;margin-bottom:10px}
+.next{margin:22px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.next:empty{display:none}
+.next ol{margin:0;padding-left:0;list-style:none;counter-reset:step;font-size:15px;line-height:1.65;color:var(--sub)}
+.next > ol > li{counter-increment:step;position:relative;padding-left:26px}
+.next > ol > li::before{content:counter(step);position:absolute;left:0;top:3px;font-size:11.5px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.next > ol > li{margin:14px 0}
+.next li b{font-weight:650;color:var(--ink);letter-spacing:-.002em}
+.next li span{font-size:14px}
+.results-actions{margin-top:16px}
+.results-foot{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:16px}
+.view-actions.results-actions{margin-top:0}
+.feishu-push{display:contents}
+.feishu-push button{font-size:12.5px;margin-left:auto}
+.feishu-note{margin:0;font-size:11.5px;color:var(--faint);width:100%;order:3;text-align:left}
+.feishu-note:empty{display:none}
+.feishu-preview{margin:6px 0 0;padding:12px 14px;background:var(--fill);border-radius:8px;font-size:12px;color:var(--sub);white-space:pre-wrap;line-height:1.75}
+@media(max-width:620px){.feishu-push button{margin-left:0}}
+.dl{display:grid;grid-template-columns:110px 1fr;gap:8px 18px;font-size:13px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.dl:empty{display:none}
+.dl dt{color:var(--faint);font-size:12px;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.dl dd{margin:0}
+.checks{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--sub)}
+.checks li{margin:4px 0}
+#checks:not(:empty){margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.footnote{font-size:11.5px;color:var(--faint);line-height:1.75;margin:14px 0 0;padding-left:12px;border-left:2px solid var(--line)}
+.footnote.criteria{margin:0 0 16px;color:var(--sub)}
+
+/* ---- monthly bars ---- */
+.bars{display:grid;gap:8px;margin:2px 0 18px;max-width:min(420px,100%)}
+.bar{display:grid;grid-template-columns:58px 1fr 34px;gap:12px;align-items:center;font-size:12.5px;color:var(--sub)}
+.bar .track{height:6px;background:#e8edf5;position:relative;border-radius:3px}
+.bar .fill{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:3px}
+.bar .n{text-align:right;font-family:ui-monospace,"SF Mono",Menlo,monospace;color:var(--ink)}
+
+/* ---- data source ---- */
+.source{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:13px;color:var(--sub)}
+.source #source-name{color:var(--ink);font-weight:600}
+.source .pick{font-size:13px;color:var(--blue-deep);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.source .pick:hover{color:var(--blue)}
+.source .pick.off{color:var(--faint);text-decoration:none;cursor:default}
+.source .pick.off:hover{color:var(--faint)}
+.source #use-sample{margin-left:auto}
+.source button.pick{background:none;border:0;padding:0;font-family:inherit}
+.source-note{margin:10px 0 0;font-size:12px;color:var(--faint);line-height:1.6}
+.sheetpick select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--control);border-radius:6px;background:var(--paper)}
+
+/* ---- supplement / tracking ---- */
+.order-picker{display:grid;gap:6px;margin:0 0 18px;font-size:11.5px;letter-spacing:.06em;color:var(--sub)}
+.order-picker select{font:inherit;font-size:13.5px;letter-spacing:0;padding:8px 12px;border:1px solid var(--control);border-radius:7px;background:var(--paper);color:var(--ink);max-width:100%}
+.track{margin:6px 0 0}
+.track-lead{margin:0 0 10px;font-size:12.5px;color:var(--sub);line-height:1.75}
+.track textarea{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:13px;line-height:1.7;padding:10px 12px;border:1px solid var(--control);border-radius:8px;color:var(--ink)}
+.track textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
+.track-actions{display:flex;gap:10px;margin:10px 0 0}
+.track #tracking-status{margin:10px 0 0;font-size:12.5px;color:var(--sub)}
+.track #tracking-status:empty{display:none}
+.track blockquote{margin:8px 0;padding:8px 10px;border-left:2px solid var(--blue);background:var(--blue-soft);font-size:12.5px;color:var(--ink)}
+.quote-cap{margin:12px 0 4px;font-size:12.5px;color:var(--sub)}
+.quote-line{margin:0 0 6px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--faint)}
+#tracking-quote mark{background:#ffe4ba;padding:2px 5px;border-radius:3px;font-size:12.5px}
+#tracking-confirm{margin-top:12px;padding:7px 18px;border:1px solid var(--blue);background:var(--blue);color:#fff}
+#tracking-confirm:not(:disabled):hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+#tracking-confirm:disabled{border-color:var(--line);background:#fff;color:var(--faint)}
+#close-here{margin-top:12px}
+#close-here button{padding:8px 18px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;font-size:12.5px;cursor:pointer}
+#close-here button:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+#close-here .note-line{margin:8px 0 0;font-size:11.5px;color:var(--faint)}
+.manual{margin-top:0}
+.supplement{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 16px;align-items:end;margin:8px 0 0}
+form.supplement label{display:block;font-size:11px;color:var(--faint);letter-spacing:.05em}
+form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink)}
+.actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:14px}
+
+/* ---- trace / tech ---- */
+.tech{margin-top:12px;font-size:11px;color:var(--faint)}
+.tech summary{cursor:pointer;list-style:none}
+.tech summary::-webkit-details-marker{display:none}
+.tech summary::before{content:"＋ "}
+.tech[open] summary::before{content:"− "}
+.tech p{margin:4px 0 0;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+#narration{margin-top:12px}
+#narration-lines{font-size:12.5px;color:var(--sub);padding-left:18px;margin:8px 0 0}
+
+/* ---- triage ---- */
+#triage-summary{margin-bottom:10px}
+#triage-summary b.hot{color:#f53f3f;font-weight:700}
+#triage-summary mark{background:#fff1e8;color:#d25f00;border-radius:4px;padding:0 5px;font-weight:600}
+.triage-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.range-pick{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+.range-pick input{font:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--control);border-radius:6px;color:var(--ink);background:var(--paper)}
+.range-pick button{padding:5px 12px;font-size:12px}
+.range-pick button.ghost{border-color:var(--line);color:var(--sub);background:var(--paper)}
+#triage-hint{margin:0 0 10px;font-size:12px;color:var(--flag)}
+#triage-empty{margin:16px 0 0;font-size:13px;color:var(--sub)}
+#triage th{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.02em;background:#f7f8fa;padding:9px 12px;border-bottom:1px solid var(--rule)}
+#triage th:first-child,#triage td:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
+#triage th:first-child{background:#f7f8fa}
+#triage td{padding:14px 12px}
+#triage td.col-action{min-width:170px}
+#triage .draft-btn{margin-top:7px;font-size:11.5px;padding:3px 9px;border-radius:999px;border-color:var(--blue);color:var(--blue-deep);background:var(--wash);display:block}
+.draft{width:min(520px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
+.draft h2{font-size:16px;margin:0 0 6px}
+.draft .hint{font-size:12px;color:var(--sub);margin:0 0 12px;line-height:1.65}
+.draft textarea{width:100%;font:inherit;font-size:13px;line-height:1.7;padding:10px 12px;border:1px solid var(--control);border-radius:8px;color:var(--ink);background:var(--paper)}
+.draft .status{min-height:18px;font-size:12px;color:var(--sub);margin:8px 0 0}
+.draft .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
+
+/* ---- guide ---- */
+#show-welcome{margin-bottom:14px}
+.nav-toggle{border:0;background:none;padding:0 6px 0 0;color:var(--faint);font-size:13px;line-height:1;cursor:pointer}
+.nav-toggle:hover{background:none;color:var(--ink)}
+
+footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media(max-width:760px){
+  .app-shell{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:static;padding:14px 18px 6px}
+  .sidebar .brand{padding:0;margin:0 0 8px}
+  .side-nav{display:grid;gap:1px}
+  .side-nav .nav-group{margin:2px 0 0;padding:8px 4px;border:0;font-size:14px}
+  .side-nav .nav-group[data-group="presale"]{font-size:15px}
+  .side-nav .nav-items{display:grid;gap:1px;margin:0}
+  .side-nav .nav-items[hidden]{display:none}
+  .side-nav .nav-items a{padding:7px 10px 7px 16px;font-size:13px}
+  .sheet{padding-top:14px}
+}
+@media(max-width:620px){
+  #verdict{font-size:16.5px;line-height:1.7;padding:14px 16px}
+  #verdict.note.dim{font-size:12px;padding:10px 0 0 12px}
+  .pipeline{row-gap:6px}
+  .pipeline li::after{display:none}
+  .pipeline li{padding-right:12px}
+  .sheet{padding-left:16px;padding-right:16px}
+  .card{padding:16px 16px 18px}
+  .quiet{padding:10px 16px}
+  .page-head h1{font-size:21px}
+  h2 small{display:none}
+  td.params{white-space:normal}
+  #trace th:nth-child(4){width:auto}
+  #evidence th:nth-child(3),#evidence th:nth-child(4){width:auto}
+  th,td{padding-left:8px;padding-right:8px}
+  .dl{grid-template-columns:86px 1fr}
+  .ask-row input,.ask-row textarea{min-width:100%}
+}
+.plan{margin:16px 0 4px;border:1px solid var(--line);border-left:2px solid var(--blue);border-radius:10px;background:var(--wash);padding:14px 16px}
+.plan h3{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.02em;margin:0 0 8px}
+.plan .head{font-size:15px;font-weight:600;margin:0 0 10px}
+.plan ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.plan li{display:grid;grid-template-columns:44px minmax(0,124px) minmax(0,1fr);gap:10px;align-items:baseline;font-size:12.5px}
+.plan li small{color:var(--faint);font-size:11px}
+.plan li b{font-weight:600}
+.plan li em{font-style:normal;color:var(--sub)}
+.plan .deadline{margin:11px 0 0;padding-top:9px;border-top:1px dashed var(--rule);font-size:12px;color:var(--sub)}
+.plan .deadline b{color:var(--ink)}
+.compare{margin:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.compare>div{border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:12px;color:var(--sub)}
+.compare .who{display:block;font-size:10.5px;color:var(--faint);margin-bottom:4px}
+.compare b{display:block;font-size:14px;color:var(--ink);margin:0 0 5px}
+.compare .chips{display:flex;flex-wrap:wrap;gap:5px}
+.compare .chips span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;background:var(--paper)}
+.compare .model{border-color:var(--blue);background:var(--wash)}
+.evidence{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;align-items:center}
+.evidence span{font-size:11px;color:var(--faint)}
+.evidence button{font-size:11.5px;padding:3px 10px;border-radius:999px;color:var(--sub)}
+.flash{animation:flash 1.1s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px #165dff33}100%{box-shadow:0 0 0 3px #165dff00}}
+.scope-note{margin:14px 0 0;padding:10px 14px;border-left:2px solid var(--rule);font-size:11.5px;color:var(--sub);line-height:1.7}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:16px 0 6px;background:var(--paper)}
+.tri>div{padding:13px 15px;border-left:1px solid var(--line)}
+.tri>div:first-child{border-left:0}
+.tri small{display:block;color:var(--sub);font-size:12px;letter-spacing:.02em}
+.tri b{display:block;font-size:26px;font-weight:600;line-height:1.3;margin:3px 0 1px;font-variant-numeric:tabular-nums}
+.tri em{display:block;font-style:normal;color:var(--faint);font-size:12px;line-height:1.55}
+.tri>div.hot b{color:#d4380d}
+.follow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.follow a,.follow div{display:block;border:1px solid var(--line);border-radius:10px;padding:11px 13px;text-decoration:none;color:inherit;background:var(--paper)}
+.follow a:hover{border-color:#c9c9cf}
+.follow small{display:block;color:var(--sub);font-size:10.5px}
+.follow b{display:block;font-size:15px;font-weight:600;line-height:1.5;margin:2px 0 1px}
+.follow em{display:block;font-style:normal;color:var(--faint);font-size:11.5px;line-height:1.5}
+.ask-row textarea{resize:vertical;line-height:1.65;font-family:inherit}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--paper)}
+.seg button{background:var(--paper);border:0;border-left:1px solid var(--line);padding:5px 11px;font:12px/1.25 inherit;color:var(--sub);cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button:hover{color:var(--ink)}
+.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.seg-row>label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.verdict{font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:2px 0 0}
+.verdict[data-tone="no"]{color:#b4261b}
+.verdict[data-tone="go"]{color:#1a7f45}
+.why{font-size:14.5px;line-height:1.65;color:var(--sub);margin:7px 0 0;max-width:38em}
+.ai-read{font-size:12px;line-height:1.6;color:var(--faint);margin:8px 0 0;padding-left:11px;border-left:2px solid var(--line)}
+.ai-read:empty{display:none}
+.ai-read .ask-chip{margin:2px 6px 2px 0;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}
+.ai-read .ask-chip:hover{border-color:var(--accent);color:var(--accent)}
+.understood{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.understood span{font-size:11.5px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:#fff;line-height:1.6}
+.understood span b{font-weight:600;color:var(--ink)}
+.understood span[data-from="1"]{border-color:#bedaff;background:var(--blue-soft)}
+.understood span[data-from="1"] b{color:var(--blue-deep)}
+.clarify{border:1px solid #ffe0b8;background:#fffbf5;border-radius:10px;padding:12px 14px;margin:12px 0 0}
+.clarify p{margin:0 0 9px;font-size:13px;line-height:1.65;color:#8a4b00}
+.clarify button{margin:0 6px 4px 0;padding:5px 11px;border:1px solid #ffd6a8;border-radius:999px;background:#fff;color:#8a4b00;font:inherit;font-size:12px;cursor:pointer}
+.clarify button:hover{background:#fff3e2}
+.rank{border:1px solid var(--line);border-radius:10px;margin:10px 0 0;overflow:hidden;background:var(--paper)}
+.rank table{width:100%;border-collapse:collapse;font-size:12.5px}
+.rank th,.rank td{padding:7px 12px;text-align:left;border-top:1px solid var(--line)}
+.rank tr:first-child th{border-top:0;color:var(--sub);font-weight:500;font-size:11px}
+.rank td.num{text-align:right;font-variant-numeric:tabular-nums}
+.notes{margin:10px 0 0;padding:0 0 0 2px;list-style:none}
+.notes li{font-size:12px;line-height:1.65;color:var(--faint)}
+.notes li.warn{color:#8a4b00}
+.tri>div.lead{background:#f6faff}
+#activity-calc{margin-top:18px}
+#activity-calc summary{cursor:pointer}
+#activity-detail{display:grid;grid-template-columns:88px minmax(0,1fr);gap:7px 16px;margin:16px 0 0;font-size:12.5px}
+#activity-detail dt{margin:0;color:var(--sub)}
+#activity-detail dd{margin:0;color:var(--ink)}
+@media(max-width:620px){.follow{grid-template-columns:1fr}.tri{grid-template-columns:1fr}.tri>div{border-left:0;border-top:1px solid var(--line)}.tri>div:first-child{border-top:0}}
+#evidence tr.more{display:none}#evidence.expanded tr.more{display:table-row}
+#cases .case{display:none}#cases.expanded .case{display:block}
+#cases.expanded .case.more{display:block}
+.more-toggle{display:block;margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:12.5px;cursor:pointer}
+.more-toggle:hover{border-color:#c9c9cf;color:var(--ink)}
+@media (max-width:720px){
+.answer .acts li{grid-template-columns:1fr auto;gap:4px 10px}
+.answer .act-ref{grid-column:1;font-size:11.5px}
+.answer .act-money{grid-column:2;text-align:right}
+.answer .act-what{grid-column:1/-1}
+.answer .act-go{grid-column:2;grid-row:2;text-align:right}
+}
+/* 活动页：分步过程动效 */
+.process{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px}
+.process li{display:flex;align-items:baseline;gap:10px;font-size:12.5px;opacity:0;transform:translateY(4px);animation:step-in .4s ease-out forwards}
+.process .step-no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--blue-soft);color:var(--blue-deep);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;align-self:center}
+.process li b{font-weight:600;color:var(--ink)}
+.process li em{font-style:normal;color:var(--sub)}
+@keyframes step-in{to{opacity:1;transform:none}}
+/* 活动页：定稿与执行单闭环 */
+.decision-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule)}
+.decision-bar .sub{font-size:11.5px;color:var(--faint)}
+.decision{margin-top:14px;border:1px solid var(--line);border-left:2px solid #00b42a;border-radius:10px;background:var(--wash);padding:14px 16px}
+.decision-head{font-size:14px;font-weight:600;margin:0 0 10px}
+.decision table{width:100%;border-collapse:collapse;font-size:12.5px}
+.decision th,.decision td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.decision th{color:var(--faint);font-weight:500;font-size:11px}
+.decision td b{font-weight:600}
+.decision td em{font-style:normal;color:var(--sub);font-size:11.5px}
+.decision .write-preview{margin-top:10px}
+.decision-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.decision-actions button{font-size:12.5px}
+/* 模拟写预览强调色 */
+.write-preview .scope-note{border-left-color:#ff7d00}
+/* 首屏分步指引 */
+.welcome-steps{min-height:132px}
+.wstep h2{font-size:18px;margin:0 0 8px;font-weight:650;color:var(--ink)}
+.wstep h2::before{display:none}
+.wstep p{margin:0 0 12px;line-height:1.7}
+.welcome-dots{display:flex;gap:6px;margin:6px 0 0}
+.welcome-dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.welcome-dots span.on{background:var(--blue)}
+/* 侧栏折叠 */
+.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none}
+.nav-toggle:hover{color:var(--blue-deep);border-color:var(--blue)}
+.app-shell.nav-collapsed{grid-template-columns:minmax(0,1fr)}
+.app-shell.nav-collapsed .sidebar{display:none}
+/* 运行记录徽标：数字 / 失败感叹号 / 待定问号 */
+.nav-mark.trace-mark{width:auto;height:auto;min-width:18px;padding:0 6px;border-radius:9px;background:#165dff;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.nav-mark.trace-mark::before{content:none}
+.nav-mark.trace-mark.error{background:#f53f3f}
+.nav-mark.trace-mark.pending{background:#ff7d00}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark{background:#fff;color:#165dff}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark.error{color:#f53f3f}
+.side-nav a[aria-current="page"] .nav-mark.trace-mark.pending{color:#ff7d00}
+
+.snap-foot{max-width:1200px;margin:0 auto;padding:0 clamp(20px,3.5vw,44px) 40px;font-size:10.5px;color:#86909c}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <span class="brand">TRUE MARGIN</span>
+  <nav class="side-nav" aria-label="核查工作区">
+    
+    <button class="nav-group" type="button" data-group="presale" aria-expanded="true" aria-controls="group-presale">
+      <span>售前 · 定规模</span><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-presale">
+      <a href="#activity" data-panel="activity">这场做不做</a>
+    </div>
+    <button class="nav-group" type="button" data-group="aftersale" aria-expanded="true" aria-controls="group-aftersale">
+      <span>售后 · 验产能</span><em class="nav-badge" id="badge-aftersale" title="全店还有 46 笔晚到订单要跟">46</em><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-aftersale">
+      <a href="#triage" data-panel="triage">发货与售后<span class="nav-badge" id="badge-triage" title="全店还有 46 笔晚到订单要跟">46</span></a>
+      <a href="#investigate" data-panel="investigate">查单笔<span class="nav-mark" id="mark-investigate" hidden=""></span></a>
+      <a href="#evidence-entry" data-panel="supplement">补充凭证<span class="nav-badge" id="badge-supplement" hidden="" title="" hidden></span></a>
+      <a href="#results" data-panel="results">结果与证据<span class="nav-badge" id="badge-results" hidden="" title="" hidden></span></a>
+    </div>
+    <button class="nav-group" type="button" data-group="setup" aria-expanded="true" aria-controls="group-setup">
+      <span>资料与设置</span><i aria-hidden="true"></i>
+    </button>
+    <div class="nav-items" id="group-setup">
+      <a href="#data" data-panel="data">数据源</a>
+      <a href="#trace" data-panel="trace">运行记录<span class="nav-mark trace-mark" id="mark-trace" title="运行记录已记 13 步，点开逐步复核">13</span></a>
+      <a href="#settings" data-panel="settings">设置与授权</a>
+      <a href="#guide" data-panel="guide" aria-current="page">使用指引</a>
+    </div>
+  
+  </nav>
+</aside>
+<main class="sheet">
+  <header class="masthead">
+    <strong>履约核查</strong>
+    <small id="mode-label" class="sub">演示模式 · 本地计算，不联网</small>
+  </header>
+  <div class="page-head">
+    <h1 id="headline">晚到订单核查 · 折叠收纳盒·小号</h1>
+    <span class="period" id="period">2026-06-18 — 2026-12-05</span>
+  </div>
+  <p id="status" role="status" class="is-done">演示核查完成，未联网。</p>
+  <hr class="doc-rule">
+<section data-panel-slot="investigate" class="view" data-view="investigate">
+    <div class="card">
+      <h2 tabindex="-1">开始核查</h2>
+      <p class="step-hint">第一步 · 选商品和下单日期，先筛查出晚到订单。</p>
+      <div class="controls">
+        <label>商品 <select id="sku"><optgroup label="可单独判断 · 样本 ≥5 单（4 款）"><option value="">全店（推荐先看这个）</option><option value="HM-02">折叠收纳盒·大号（512 单）</option><option value="HM-01">折叠收纳盒·小号（435 单）</option><option value="HM-03">抽屉分隔板（387 单）</option><option value="HM-04">理线夹（194 单）</option></optgroup></select></label>
+        <label>下单 <input type="date" id="start" required=""></label>
+        <label>至 <input type="date" id="end" required=""></label>
+        <button id="rescan" type="button">重新筛查</button>
+      </div>
+      <div id="dialogue" aria-live="polite">435 笔订单 · 24 笔已知晚到 · 3 笔缺送达日期</div>
+    </div>
+    <div class="card">
+      <h3>问盯单</h3>
+      <p class="step-hint">第二步 · 用一句话说你的问题，盯单会确认范围后再查。</p>
+      <div class="ask-row">
+        <input id="question" class="" maxlength="300" value="晚到订单下一步该找谁核对什么？" aria-label="你的问题">
+        <button id="ask" type="button">发送问题</button>
+      </div>
+      <div class="asks" id="asks" aria-label="可以这样问">
+        <button type="button" data-q="这些单该找谁核对什么？">该找谁核对什么</button>
+        <button type="button" data-q="哪一单最严重，我今天先处理哪个？">先处理哪一单</button>
+        <button type="button" data-q="这期单量比上期多了还是少了？">单量有没有变</button>
+        <button type="button" data-q="下周要不要办满减活动？" data-kind="no">要不要办活动</button>
+      </div>
+      <div class="ask-meta">
+        <button id="new-question" type="button" class="link">开始新问题</button>
+        <label class="consent" hidden=""><input type="checkbox" id="consent"> 允许把问题、商品目录和本轮样本字段发送给已配置模型</label>
+      </div>
+      <div id="clarification-history" aria-live="polite"><p>你：晚到订单下一步该找谁核对什么？</p></div>
+      <div class="clarify" id="clarify" role="status"><p>你问的是找谁。每笔的缺口不一样——有的缺承运商的首次扫描，有的连送达日期都没有。我按「这单缺什么、该找谁要」给你排。</p><div class="clarify-actions"><button type="button">确认范围并查询</button></div><p>核查晚到 · 按凭证缺口 · 折叠收纳盒·小号（435 单） · 2026-06-18 至 2026-12-05</p><details><summary>查看本次理解的输入与返回</summary><pre style="white-space: pre-wrap;">{
+  "input": {
+    "question": "晚到订单下一步该找谁核对什么？",
+    "conversation": [],
+    "selected_scope": {
+      "sku": "HM-01",
+      "start": "2026-06-18",
+      "end": "2026-12-05"
+    },
+    "catalog": {
+      "HM-01": "折叠收纳盒·小号",
+      "HM-02": "折叠收纳盒·大号",
+      "HM-03": "抽屉分隔板",
+      "HM-04": "理线夹"
+    },
+    "data_window": [
+      "2026-06-18",
+      "2026-12-05"
+    ],
+    "today": "2026-12-06",
+    "time_reference": null
+  },
+  "model_output": null
+}</pre></details></div>
+    </div>
+    <div class="view-actions"><a href="#results">查看结果与证据 →</a></div>
+  </section>
+<section data-panel-slot="activity" hidden class="view" data-view="activity">
+    <div class="card">
+      <h2 tabindex="-1">活动决策</h2>
+      <p class="step-hint">说一句打算，盯单算门槛，再看产能接不接得住。</p>
+      <div class="ask-row">
+        <textarea id="activity-question" class="preset" rows="2" maxlength="300" aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
+        <button id="activity-ask" type="button">算一下</button>
+      </div>
+      <div class="asks" id="activity-asks" aria-label="可以这样问">
+        <button type="button" data-q="多播一小时，值不值？">多播一小时值不值</button>
+        <button type="button" data-q="优惠再让三个点，还能赚吗？">优惠再让三个点</button>
+        <button type="button" data-q="多叫一个人打包，够不够？">多叫个人打包</button>
+        <button type="button" data-q="主推哪一款？">主推哪一款</button>
+        <button type="button" data-q="多播一会儿值不值？">多播一会儿（会反问）</button>
+      </div>
+      <label class="consent" id="activity-consent-label" hidden=""><input type="checkbox" id="activity-consent"> 允许把这句话发送给已配置模型解析成参数</label>
+    </div>
+    <div class="card">
+      <p class="verdict" id="activity-verdict" data-tone="no" aria-live="polite">先别做</p>
+      <p class="why" id="activity-reason">每小时卖到 30 单回本，参照场 32 单；但 93 单当晚只能打 36 单。</p>
+      <div class="understood" id="activity-understood" aria-label="这次实际用的参数"><span data-from="1" title="来自你的问句">商品 <b>折叠收纳盒·大号</b></span><span data-from="1" title="来自你的问句">时长 <b>3 小时</b></span><span data-from="1" title="来自你的问句">折扣 <b>18%</b></span><span data-from="0" title="沿用当前设置">人手 <b>就我俩</b></span></div>
+      <p class="ai-read" id="activity-read">这句问话在本地解析成参数（不联网）；下面的开关和它是同一组数，改哪个都算同一笔账。</p>
+      <div class="clarify" id="activity-clarify" hidden=""></div>
+      <div class="tri" id="activity-tri"><div class="lead"><small>每小时要卖到</small><b>30 单</b><em>回本线，比参照场低 2 单</em></div><div><small>参照场每小时</small><b>32 单</b><em>上一场 11-22</em></div><div class="hot"><small>这 3 小时能打</small><b>36 单</b><em>要卖 93 单，差 57 单</em></div></div>
+      <div class="plan" id="activity-plan"><h3>今晚怎么做</h3><p class="head">今晚 2 小时；先补 5 个打包位再谈加时</p><ul><li><small>场次</small><b>按 2 小时播</b><em>加时要 93 单，今晚只接得住 36 单；先补 5 个位</em></li><li><small>折扣</small><b>保持 18%</b><em>折后每单赚 4.85</em></li><li><small>打包</small><b>1 个人够</b><em>今晚预计 22 单，1 个人能打 24 单；加到 3 小时要 93 单，还差 5 个位</em></li><li><small>售后</small><b>约 1 单要跟</b><em>晚到率 3.9%，多花 10 分钟跟单</em></li></ul><p class="deadline">最晚发货 <b>2026-12-11</b> · 本店承诺 9 天送达、路上走 3 天；按数据截止日起算，最晚这天交承运商</p></div>
+      <div class="compare" id="activity-compare" hidden=""></div>
+      <div class="rank" id="activity-ranking" hidden=""></div>
+      <ul class="notes" id="activity-notes" hidden=""></ul>
+      <div class="follow" id="activity-follow">
+      <a href="#triage"><small>这场之后要跟的单</small>
+        <b>约 4 单会晚到</b>
+        <em>你得多花 43 分钟跟单；全店 1185 笔里已有 46 笔要跟 →</em></a>
+      <div><small>库存还压着</small>
+        <b>这场清 51 件，剩 369 件</b>
+        <em>只清 12%，光靠直播还要 9 场</em></div></div>
+      <ol class="process" id="activity-process" aria-label="盯单这一轮走过的步骤"><li style="animation-delay:0.00s"><span class="step-no">1</span><b>听懂问句</b><em>折叠收纳盒·大号 · 播 3 小时 · 折扣 18%</em></li><li style="animation-delay:0.18s"><span class="step-no">2</span><b>算门槛</b><em>每小时做到 30.4 单才回本</em></li><li style="animation-delay:0.36s"><span class="step-no">3</span><b>验产能</b><em>1 人打包，接得住 36 单</em></li><li style="animation-delay:0.54s"><span class="step-no">4</span><b>出计划</b><em>今晚 2 小时；先补 5 个打包位再谈加时</em></li></ol>
+      <div class="evidence" id="activity-evidence">
+        <span>这些数从哪来：</span>
+        <button type="button" data-jump="#trace">门槛与产能</button>
+        <button type="button" data-jump="#triage">晚到与待办</button>
+        <button type="button" data-jump="#results">逐单证据</button>
+      </div>
+      <div class="seg-row" id="activity-controls">
+        <label>直播时长
+          <span class="seg" data-key="minutes_after">
+            <button type="button" data-value="120" aria-pressed="false">2 小时</button>
+            <button type="button" data-value="180" aria-pressed="true">3 小时</button>
+            <button type="button" data-value="240" aria-pressed="false">4 小时</button>
+          </span>
+        </label>
+        <label>直播折扣
+          <span class="seg" data-key="discount_after">
+            <button type="button" data-value="0.15" aria-pressed="false">15%</button>
+            <button type="button" data-value="0.18" aria-pressed="true">18%</button>
+            <button type="button" data-value="0.2" aria-pressed="false">20%</button>
+          </span>
+        </label>
+        <label>谁打包
+          <span class="seg" data-key="packers">
+            <button type="button" data-value="1" aria-pressed="true">就我俩</button>
+            <button type="button" data-value="2" aria-pressed="false">搭档不播</button>
+            <button type="button" data-value="3" aria-pressed="false">请临时工</button>
+          </span>
+        </label>
+      </div>
+      <details class="quiet" id="activity-calc">
+        <summary>怎么算出来的</summary>
+        <dl class="kv" id="activity-detail"><dt>商品</dt><dd>折叠收纳盒·大号，15% 折后 $32.30</dd><dt>场次</dt><dd>2 小时 → 3 小时</dd><dt>折扣</dt><dd>15% → 18%</dd><dt>每单净贡献</dt><dd>$4.85（原来 $5.76）</dd><dt>追加固定成本</dt><dd>$90</dd><dt>原有订单少赚</dt><dd>$20</dd><dt>晚到推算</dt><dd>样本期晚到率 3.9%，每单按 12 分钟算，合计 43 分钟；这是你的时间，不占打包位</dd><dt>这场预计件数</dt><dd>148 件，其中这款 51 件</dd><dt>库存推算</dt><dd>按近 8 周周销算，清完要 12.3 周</dd><dt>打包口径</dt><dd>只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算</dd><dt>没算进去</dt><dd>少一个出镜主播对成交的影响、临时工上手慢，都偏乐观</dd><dt>卡在哪</dt><dd>打包能力</dd></dl>
+        <p class="footnote" id="activity-note">费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。</p>
+      </details>
+      <div class="decision-bar" id="activity-decision-bar">
+        <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
+        <span class="sub">改完时长 / 折扣 / 人手后，点这里定稿，再推飞书或导出。</span>
+      </div>
+      <div class="decision" id="activity-decision" hidden="">
+        <div class="decision-head" id="activity-decision-head"></div>
+        <div class="scroll"><table id="activity-sheet"></table></div>
+        <details class="quiet write-preview" id="activity-write-wrap">
+          <summary>模拟写预览 · 若接了真店会改哪几项</summary>
+          <p class="scope-note" id="activity-write-disclaimer"></p>
+          <div class="scroll"><table id="activity-write"></table></div>
+        </details>
+        <div class="decision-actions">
+          <button id="activity-push" type="button">推送飞书</button>
+          <button id="activity-export" type="button">导出 PDF</button>
+          <p class="feishu-note" id="activity-decision-status" role="status"></p>
+        </div>
+      </div>
+    </div>
+    <div class="view-actions"><a href="#triage">看全店待办 →</a></div>
+  </section>
+<section data-panel-slot="triage" hidden class="view" data-view="triage">
+    <div class="card">
+      <div class="triage-head">
+        <h2 tabindex="-1">全店待办<small id="triage-scope"> 2026-06-18 至 2026-12-05</small></h2>
+        <div class="range-pick">
+          <input type="date" id="triage-start" aria-label="起始日期">
+          <span>至</span>
+          <input type="date" id="triage-end" aria-label="结束日期">
+          <button id="triage-apply" type="button">看这段</button>
+          <button id="triage-reset" type="button" class="ghost">全样本</button>
+        </div>
+      </div>
+      <p class="note" id="triage-summary">这段里 1185 笔订单：1172 笔可比较、<b class="hot">46</b> 笔晚到、<mark>13</mark> 笔缺送达日期。有晚到的商品 4 款，样本都够 5 笔；今天要处理 4 款。</p>
+      <p id="triage-hint" hidden=""></p>
+      <div class="scroll"><table id="triage"><tr><th>商品</th><th>样本</th><th>可比较</th><th>晚到</th><th>涉及金额</th><th>缺送达</th><th>为什么要处理</th><th>下一步</th></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·小号</button><span class="row-state warn">26 单待补凭证</span></td><td class="num">486 笔</td><td class="num">483</td><td class="num hl">26</td><td class="num amount-cell strong">$1349</td><td class="num hl">3</td><td class="col-why">26 笔晚到没登记凭证（承运商首扫 26、完整运输轨迹 20）；3 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 26 份、完整运输轨迹 20 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·大号</button><span class="row-state warn">20 单待补凭证</span></td><td class="num">569 笔</td><td class="num">561</td><td class="num hl">20</td><td class="num amount-cell strong">$1086</td><td class="num hl">8</td><td class="col-why">20 笔晚到没登记凭证（承运商首扫 20、完整运输轨迹 13）；8 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 20 份、完整运输轨迹 13 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">抽屉分隔板</button><span class="row-state warn">12 单待补凭证</span></td><td class="num">419 笔</td><td class="num">415</td><td class="num hl">12</td><td class="num amount-cell strong">$486</td><td class="num hl">4</td><td class="col-why">12 笔晚到没登记凭证（承运商首扫 12、完整运输轨迹 10）；4 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 12 份、完整运输轨迹 10 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">理线夹</button><span class="row-state warn">4 单待补凭证</span></td><td class="num">201 笔</td><td class="num">199</td><td class="num hl">4</td><td class="num amount-cell strong">$125</td><td class="num hl">2</td><td class="col-why">4 笔晚到没登记凭证（承运商首扫 4、完整运输轨迹 3）；2 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 4 份、完整运输轨迹 3 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr></table></div>
+      <p id="triage-empty" hidden="">这段日期里没有订单。</p>
+    </div>
+  </section>
+<section data-panel-slot="results" hidden class="view" data-view="results">
+    <div class="card">
+      <h2 tabindex="-1">结果与证据<small id="diag-note"></small></h2>
+      <div class="answer" id="answer"><p class="q"><b>你问的</b><span>晚到订单下一步该找谁核对什么？</span></p><p class="lead">24 笔晚到：8 笔值得追，16 笔不到 $50。小的那些退款比追凭证省事，先别动。先做下面 3 件。</p><ol class="acts"><li><span class="act-ref">…0217</span><b class="act-money">$134</b><span class="act-what">要 2 份：完整运输轨迹、承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li><li><span class="act-ref">…0956</span><b class="act-money">$80</b><span class="act-what">要 2 份：完整运输轨迹、承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li><li><span class="act-ref">…0272</span><b class="act-money">$74</b><span class="act-what">要 1 份：承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li></ol><p class="limit">另外 21 单在下面的逐单证据里，按金额降序；其中 5 笔也值得追，只是今天排不上。</p><p class="limit">凭证只证明「谁在哪一步接了手」，不证明延迟该由谁负责；金额是顾客实付，不含赔付。</p></div>
+      <p class="note dim" id="verdict"><span class="label">模型结论 · 引用 E1、E2</span><span>本期共 435 笔订单，432 笔可比较，24 笔晚到，3 笔缺送达日期，这部分不进晚到率的分母。晚到率 5.6%，同期全店 3.9%（1172 单可比）。分月是 06 月 27 笔、07 月 56 笔、08 月 73 笔、09 月 64 笔、10 月 68 笔、11 月 136 笔、12 月 11 笔，只有三个月、样本不大，波动可能只是噪声。评价 268 条，均分 3.95，73 条 ≤3 分；同期全店 4.07（720 条）。这是同一时段的对比，不能判断评分趋势。E1 实际比预计晚 9 天；E2 实际比预计晚 19 天。时间间隔本身不代表责任归属，现在只能说观察到了晚到，不能说晚到就是单量下降的原因。</span></p>
+      <div class="next" id="next"><span class="label">还要先补的</span><ol><li><b>核对 3 笔缺送达日期的订单</b> — <span>预计和实际日期都齐全且可比较时，才纳入晚到率分母</span></li></ol></div>
+      <div class="metrics" id="metrics"><div><p class="k">本期订单</p><p class="v">435</p><p class="s">可比较 432 笔</p></div><div class="hot"><p class="k">晚到</p><p class="v">24</p><p class="s">这几笔要逐单要凭证</p></div><div><p class="k">晚到率</p><p class="v">6<i>%</i></p><p class="s">同期全店 3.9%</p></div><div><p class="k">缺送达日期</p><p class="v">3</p><p class="s">进不了晚到判断，先补日期</p></div><div class="hot"><p class="k">待补凭证</p><p class="v">42</p><p class="s">今天要做的就是这些</p></div><div><p class="k">最久晚到</p><p class="v">26<i>天</i></p><p class="s">排第一优先</p></div></div>
+      <div class="byline">
+        <p><b>规则</b><span>判断哪几单晚到、晚几天、缺哪一份凭证</span></p>
+        <p><b>盯单</b><span>读物流原文，写该找谁核对什么</span></p>
+        <p><b>你</b><span>要凭证、核原件、决定结案</span></p>
+      </div>
+      <div class="results-foot">
+        <div class="view-actions results-actions"><a href="#evidence-entry">去补充凭证 →</a></div>
+        <div class="feishu-push">
+          <button id="push-feishu" type="button">推送到飞书</button>
+          <p class="feishu-note" id="feishu-status" role="status"></p>
+        </div>
+      </div>
+    </div>
+    <div class="card bounds-card" aria-labelledby="bounds-heading">
+      <h2 id="bounds-heading">这一页能支持到哪</h2>
+      <ul class="bounds">
+        <li><b>能</b>：在所选窗口内，按自然日判断哪几单晚到、各晚几天、缺哪一份凭证。</li>
+        <li><b>不能</b>：不能判断延迟发生在仓库、干线还是末端。样本只有下单、审核、交接、送达四个时点，没有更细的分段。</li>
+        <li><b>不能</b>：不能说明晚到是否影响销量。样本里没有曝光、流量和投放数据。</li>
+        <li><b>待你确认</b>：凭证原件要你自己核对。盯单只按原文摘录，不判断真伪，也不替你结案。</li>
+      </ul>
+    </div>
+    <div class="card" aria-labelledby="order-evidence-heading">
+      <h2 id="order-evidence-heading">逐单证据<small id="evidence-note"></small></h2>
+      <div id="diff"></div>
+      <div class="scroll"><table id="evidence"><tr><th>订单</th><th>下单</th><th>审核通过</th><th>交接承运商</th><th>补充凭证</th><th>预计送达</th><th>实际送达</th><th class="num">晚到</th></tr><tr><td class="num">…0217</td><td class="num">07-25</td><td class="num">07-25 21:30</td><td class="num">07-28 06:30</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">08-02</td><td class="num">08-25</td><td class="num sev" style="color: rgb(203, 38, 52);">23 天<span class="sev-bar" style="width: 88.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr><td class="num">…0956</td><td class="num">11-16</td><td class="num">11-16 20:26</td><td class="num">11-17 23:26</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">11-23</td><td class="num">12-11</td><td class="num sev" style="color: rgb(203, 38, 52);">18 天<span class="sev-bar" style="width: 69.2308%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr><td class="num">…0272</td><td class="num">08-05</td><td class="num">08-05 22:30</td><td class="num">08-09 05:30</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">08-16</td><td class="num">08-20</td><td class="num sev" style="color: rgb(210, 95, 0);">4 天<span class="sev-bar" style="width: 15.3846%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(255, 125, 0));"></span></td></tr><tr class="more"><td class="num">…0726</td><td class="num">10-19</td><td class="num">10-19 22:18</td><td class="num">10-22 06:18</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">10-30</td><td class="num">11-11</td><td class="num sev" style="color: rgb(185, 58, 0);">12 天<span class="sev-bar" style="width: 46.1538%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…0113</td><td class="num">07-05</td><td class="num">07-05 13:45</td><td class="num">07-08 21:45</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">07-15</td><td class="num">07-19</td><td class="num sev" style="color: rgb(210, 95, 0);">4 天<span class="sev-bar" style="width: 15.3846%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(255, 125, 0));"></span></td></tr><tr class="more"><td class="num">…0125</td><td class="num">07-08</td><td class="num">07-08 23:49</td><td class="num">07-10 04:49</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">07-18</td><td class="num">08-10</td><td class="num sev" style="color: rgb(203, 38, 52);">23 天<span class="sev-bar" style="width: 88.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr class="more"><td class="num">…0579</td><td class="num">09-30</td><td class="num">09-30 14:25</td><td class="num">10-01 23:25</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">10-07</td><td class="num">10-30</td><td class="num sev" style="color: rgb(203, 38, 52);">23 天<span class="sev-bar" style="width: 88.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr class="more"><td class="num">…1132</td><td class="num">11-29</td><td class="num">11-29 21:32</td><td class="num">12-03 04:32</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-06</td><td class="num">01-01</td><td class="num sev" style="color: rgb(203, 38, 52);">26 天<span class="sev-bar" style="width: 100%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span> <span class="tag" style="color: rgb(203, 38, 52); border-color: rgb(245, 63, 63);">最久</span></td></tr><tr class="more"><td class="num">…0089</td><td class="num">07-02</td><td class="num">07-02 20:36</td><td class="num">07-06 01:36</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">07-09</td><td class="num">07-28</td><td class="num sev" style="color: rgb(203, 38, 52);">19 天<span class="sev-bar" style="width: 73.0769%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr class="more"><td class="num">…0194</td><td class="num">07-21</td><td class="num">07-21 08:28</td><td class="num">07-23 15:28</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">07-28</td><td class="num">07-30</td><td class="num sev" style="color: rgb(168, 113, 10);">2 天<span class="sev-bar" style="width: 14%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 186, 30));"></span></td></tr><tr class="more"><td class="num">…0681</td><td class="num">10-13</td><td class="num">10-13 21:25</td><td class="num">10-16 23:25</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">10-20</td><td class="num">10-23</td><td class="num sev" style="color: rgb(168, 113, 10);">3 天<span class="sev-bar" style="width: 14%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 186, 30));"></span></td></tr><tr class="more"><td class="num">…0632</td><td class="num">10-05</td><td class="num">10-05 21:06</td><td class="num">10-08 03:06</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">10-13</td><td class="num">11-05</td><td class="num sev" style="color: rgb(203, 38, 52);">23 天<span class="sev-bar" style="width: 88.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr class="more"><td class="num">…1125</td><td class="num">11-28</td><td class="num">11-28 22:33</td><td class="num">12-01 03:33</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-09</td><td class="num">12-20</td><td class="num sev" style="color: rgb(185, 58, 0);">11 天<span class="sev-bar" style="width: 42.3077%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…0078</td><td class="num">06-30</td><td class="num">06-30 10:45</td><td class="num">07-02 17:45</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">07-11</td><td class="num">07-20</td><td class="num sev" style="color: rgb(185, 58, 0);">9 天<span class="sev-bar" style="width: 34.6154%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…0511</td><td class="num">09-16</td><td class="num">09-16 16:35</td><td class="num">09-18 00:35</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">09-25</td><td class="num">10-01</td><td class="num sev" style="color: rgb(210, 95, 0);">6 天<span class="sev-bar" style="width: 23.0769%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(255, 125, 0));"></span></td></tr><tr class="more"><td class="num">…0521</td><td class="num">09-17</td><td class="num">09-17 15:54</td><td class="num">09-20 20:54</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">09-25</td><td class="num">10-09</td><td class="num sev" style="color: rgb(185, 58, 0);">14 天<span class="sev-bar" style="width: 53.8462%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…0601</td><td class="num">10-02</td><td class="num">10-02 23:33</td><td class="num">10-04 07:33</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">10-10</td><td class="num">10-27</td><td class="num sev" style="color: rgb(203, 38, 52);">17 天<span class="sev-bar" style="width: 65.3846%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr><tr class="more"><td class="num">…0613</td><td class="num">10-03</td><td class="num">10-03 12:18</td><td class="num">10-06 16:18</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/1 项已收到</span></td><td class="num">10-12</td><td class="num">10-19</td><td class="num sev" style="color: rgb(210, 95, 0);">7 天<span class="sev-bar" style="width: 26.9231%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(255, 125, 0));"></span></td></tr><tr class="more"><td class="num">…0881</td><td class="num">11-09</td><td class="num">11-09 14:15</td><td class="num">11-12 23:15</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">11-20</td><td class="num">12-02</td><td class="num sev" style="color: rgb(185, 58, 0);">12 天<span class="sev-bar" style="width: 46.1538%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…0913</td><td class="num">11-13</td><td class="num">11-13 13:10</td><td class="num">11-14 15:10</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">11-22</td><td class="num">12-04</td><td class="num sev" style="color: rgb(185, 58, 0);">12 天<span class="sev-bar" style="width: 46.1538%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…1073</td><td class="num">11-24</td><td class="num">11-24 15:49</td><td class="num">11-25 19:49</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-02</td><td class="num">12-11</td><td class="num sev" style="color: rgb(185, 58, 0);">9 天<span class="sev-bar" style="width: 34.6154%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…1113</td><td class="num">11-27</td><td class="num">11-27 11:30</td><td class="num">11-28 15:30</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-06</td><td class="num">12-16</td><td class="num sev" style="color: rgb(185, 58, 0);">10 天<span class="sev-bar" style="width: 38.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…1158</td><td class="num">12-02</td><td class="num">12-02 21:32</td><td class="num">12-05 04:32</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-09</td><td class="num">12-19</td><td class="num sev" style="color: rgb(185, 58, 0);">10 天<span class="sev-bar" style="width: 38.4615%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(247, 114, 52));"></span></td></tr><tr class="more"><td class="num">…1165</td><td class="num">12-02</td><td class="num">12-02 21:47</td><td class="num">12-05 06:47</td><td class="num"><span class="chip chip-missing">缺</span><span class="sup-progress">0/2 项已收到</span></td><td class="num">12-10</td><td class="num">12-27</td><td class="num sev" style="color: rgb(203, 38, 52);">17 天<span class="sev-bar" style="width: 65.3846%; background: linear-gradient(90deg, rgb(255, 228, 186), rgb(245, 63, 63));"></span></td></tr></table></div>
+      <button class="more-toggle" id="evidence-more" type="button" data-label="展开其余 21 笔">展开其余 21 笔</button>
+      <div class="cases" id="cases"><span class="label">这件事到哪了</span><button type="button" class="more-toggle cases-toggle">看这 3 单现在到哪了 · 还有 24 单没收尾</button><div class="case"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E6 …0217</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 23 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E18 …0956</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 18 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E7 …0272</b><span class="case-late" style="color: rgb(210, 95, 0);">晚 4 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E15 …0726</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 12 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E3 …0113</b><span class="case-late" style="color: rgb(210, 95, 0);">晚 4 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E4 …0125</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 23 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E10 …0579</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 23 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E22 …1132</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 26 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E2 …0089</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 19 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E5 …0194</b><span class="case-late" style="color: rgb(168, 113, 10);">晚 2 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E14 …0681</b><span class="case-late" style="color: rgb(168, 113, 10);">晚 3 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E13 …0632</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 23 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E21 …1125</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 11 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E1 …0078</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 9 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E8 …0511</b><span class="case-late" style="color: rgb(210, 95, 0);">晚 6 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E9 …0521</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 14 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E11 …0601</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 17 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 1 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E12 …0613</b><span class="case-late" style="color: rgb(210, 95, 0);">晚 7 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 1 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 1 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E16 …0881</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 12 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E17 …0913</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 12 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E19 …1073</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 9 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E20 …1113</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 10 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E23 …1158</b><span class="case-late" style="color: rgb(185, 58, 0);">晚 10 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div><div class="case more"><div class="evidence-bar insufficient" title="齐 0/40：要求 2 项，已收到 0 项
+源 0/20：还没有收到任何凭证
+窗 0/20：还没有凭证时间可核
+一致 0/20：还没有凭证，谈不上互相印证"><b>证据 0</b><span>证据还不够，先补齐</span><em>缺：齐、源、窗、一致</em></div><div class="case-head"><b>E24 …1165</b><span class="case-late" style="color: rgb(203, 38, 52);">晚 17 天</span><span class="case-stage">等你收凭证</span></div><ol class="pipeline"><li class="done"><i></i><span>发现晚到</span><em>规则</em></li><li class="now"><i></i><span>补齐凭证</span><em>你</em></li><li class=""><i></i><span>核验原件</span><em>你</em></li><li class=""><i></i><span>结案</span><em>你</em></li></ol><div class="case-items"><span class="chip chip-missing">完整运输轨迹 · 待补（找承运商）</span><span class="chip chip-missing">承运商首次扫描 · 待补（找承运商）</span></div><p class="case-next"><b>下一步（你）：</b>向承运商要 2 项凭证，收齐后回来核验</p><div class="case-actions"><button type="button">去补这单的凭证（还缺 2 项）</button></div></div></div>
+      <div id="checks"><span class="label">模型建议的核对项</span><ul class="checks"><li>调取交接后的运输轨迹 — E1、E2</li><li>核对仓库交接回执 — E1、E2</li></ul></div>
+    </div>
+    <details class="quiet">
+      <summary>查看单量、评分与统计口径</summary>
+      <div id="monthly"><div class="bars"><span class="label">所选日期内各月订单数 · 含不完整月份，不作整月比较</span><div class="bar"><span>2026-06</span><span class="track"><span class="fill" style="width: 19.8529%;"></span></span><span class="n">27</span></div><div class="bar"><span>2026-07</span><span class="track"><span class="fill" style="width: 41.1765%;"></span></span><span class="n">56</span></div><div class="bar"><span>2026-08</span><span class="track"><span class="fill" style="width: 53.6765%;"></span></span><span class="n">73</span></div><div class="bar"><span>2026-09</span><span class="track"><span class="fill" style="width: 47.0588%;"></span></span><span class="n">64</span></div><div class="bar"><span>2026-10</span><span class="track"><span class="fill" style="width: 50%;"></span></span><span class="n">68</span></div><div class="bar"><span>2026-11</span><span class="track"><span class="fill" style="width: 100%;"></span></span><span class="n">136</span></div><div class="bar"><span>2026-12</span><span class="track"><span class="fill" style="width: 8.08824%;"></span></span><span class="n">11</span></div></div></div>
+      <div class="scroll"><table id="hypotheses"><tr><th>检查项</th><th>口径</th><th>本期数字</th><th>能支持什么判断</th></tr><tr><td>单量变化</td><td class="sub">按所选日期内各月实际记录计数，不折成整月环比</td><td class="sub">2026-06 27 笔，2026-12 11 笔；本期共 435 单</td><td class="judge verdict-unknown">观察到的单量</td></tr><tr><td>送达时效</td><td class="sub">预计与实际送达日期都在才进分母；实际晚于预计才计晚到</td><td class="sub">晚到 24/432 笔（5.6%）；同期全店 3.9%；另 3 笔缺送达日期</td><td class="judge verdict-part">存在晚到，原因待查</td></tr><tr><td>已收录评价</td><td class="sub">只描述样本内评价；低于同期全店称本期偏低，不称下滑</td><td class="sub">268 条评价，均分 3.95，73 条 ≤3 分；同期全店均分 4.07（720 条）</td><td class="judge verdict-part">本期均分低于全店</td></tr></table></div>
+    </details>
+  </section>
+<section data-panel-slot="supplement" hidden class="view" data-view="supplement">
+    <div class="card">
+      <h2 tabindex="-1">补充凭证</h2>
+      <label class="order-picker">晚到订单 <select id="order"><option value="SIM000078">6 月 30 日下单 · 晚 9 天（单号尾号 0078）</option><option value="SIM000089">7 月 2 日下单 · 晚 19 天（单号尾号 0089）</option><option value="SIM000113">7 月 5 日下单 · 晚 4 天（单号尾号 0113）</option><option value="SIM000125">7 月 8 日下单 · 晚 23 天（单号尾号 0125）</option><option value="SIM000194">7 月 21 日下单 · 晚 2 天（单号尾号 0194）</option><option value="SIM000217">7 月 25 日下单 · 晚 23 天（单号尾号 0217）</option><option value="SIM000272">8 月 5 日下单 · 晚 4 天（单号尾号 0272）</option><option value="SIM000511">9 月 16 日下单 · 晚 6 天（单号尾号 0511）</option><option value="SIM000521">9 月 17 日下单 · 晚 14 天（单号尾号 0521）</option><option value="SIM000579">9 月 30 日下单 · 晚 23 天（单号尾号 0579）</option><option value="SIM000601">10 月 2 日下单 · 晚 17 天（单号尾号 0601）</option><option value="SIM000613">10 月 3 日下单 · 晚 7 天（单号尾号 0613）</option><option value="SIM000632">10 月 5 日下单 · 晚 23 天（单号尾号 0632）</option><option value="SIM000681">10 月 13 日下单 · 晚 3 天（单号尾号 0681）</option><option value="SIM000726">10 月 19 日下单 · 晚 12 天（单号尾号 0726）</option><option value="SIM000881">11 月 9 日下单 · 晚 12 天（单号尾号 0881）</option><option value="SIM000913">11 月 13 日下单 · 晚 12 天（单号尾号 0913）</option><option value="SIM000956">11 月 16 日下单 · 晚 18 天（单号尾号 0956）</option><option value="SIM001073">11 月 24 日下单 · 晚 9 天（单号尾号 1073）</option><option value="SIM001113">11 月 27 日下单 · 晚 10 天（单号尾号 1113）</option><option value="SIM001125">11 月 28 日下单 · 晚 11 天（单号尾号 1125）</option><option value="SIM001132">11 月 29 日下单 · 晚 26 天（单号尾号 1132）</option><option value="SIM001158">12 月 2 日下单 · 晚 10 天（单号尾号 1158）</option><option value="SIM001165">12 月 2 日下单 · 晚 17 天（单号尾号 1165）</option></select></label>
+      <div class="track">
+        <p class="track-lead">粘贴带完整订单号和首扫时间的原文。请去掉姓名、电话和地址。</p>
+        <label>物流轨迹原文<textarea id="tracking-text" rows="4" maxlength="2400" placeholder="订单号：…
+日期 时间 快件已揽收 转运中心"></textarea></label>
+        <label id="tracking-consent-label" class="consent" hidden=""><input id="tracking-consent" type="checkbox"> 允许将粘贴的事件原文发送给已配置模型</label>
+        <div class="track-actions">
+          <button id="tracking-extract" type="button">提取首扫</button>
+          <button id="tracking-refuse" type="button" hidden="">试一条不合格的</button>
+          <button id="tracking-example" class="link" type="button">填入演示轨迹</button>
+        </div>
+        <p id="tracking-status" role="status"></p>
+        <div id="tracking-quote"></div>
+        <button id="tracking-confirm" class="primary" type="button" disabled="">确认并记入该单</button>
+        <div id="close-here" hidden=""></div>
+      </div>
+    </div>
+    <details class="quiet manual">
+      <summary>手动登记</summary>
+      <form class="supplement" id="supplement">
+        <label>凭证类型<select id="kind"><option value="carrier_trace">承运商首次扫描</option><option value="handoff_receipt">仓库交接回执</option></select></label>
+        <label>事件时间<input id="observed" type="datetime-local" step="1" required=""></label>
+        <label>凭证来源<input id="source" maxlength="120" required="" placeholder="如：承运商后台截图"></label>
+        <label>记录性质<select id="origin"><option value="demo">演示记录</option><option value="operator_provided">店主提供，待核验</option></select></label>
+        <div><button type="submit">补记并复查</button></div>
+      </form>
+    </details>
+    <div class="view-actions"><a href="#results">← 返回结果与证据</a></div>
+  </section>
+<section data-panel-slot="data" hidden class="view" data-view="data">
+  <div class="card">
+    <h2 tabindex="-1">数据源</h2>
+    <div class="source">
+      <span id="source-name">一隅收纳 · 模拟店 · 合成数据</span>
+      <span class="sheetpick" id="sheet-wrap" hidden="">工作表
+        <select id="sheet" aria-label="选择工作表"></select>
+      </span>
+      <button class="pick" id="choose-file" type="button">上传订单表</button>
+      <input id="file" type="file" aria-label="上传订单表" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden="">
+      <a class="pick" href="/api/investigation/template" download="订单模板.csv">下载模板</a>
+      <button id="use-sample" type="button" hidden="">换回演示样本</button>
+      <a class="pick" id="connect-store" href="/connect" target="_blank" rel="noopener">模拟授权接入店铺</a>
+    </div>
+    <p class="source-note" id="source-note">支持 CSV、Excel、TSV 和 JSON。结案记录保存在本机，刷新不丢；切换数据源后，活动页、待办与推送一起换。</p>
+    <p class="source-note">「模拟授权接入」走一遍店铺授权流程演示，不拉真实订单；正式接入需要平台应用资质与备案回调域名，详见连接页说明。</p>
+    <p class="footnote" id="legend">合成数据，仅用于演示，不代表任何真实店铺</p>
+    <p class="source-note" id="mapping" hidden=""></p>
+  </div>
+  </section>
+<section data-panel-slot="trace" hidden class="view" data-view="trace">
+    <div class="card">
+      <h2 tabindex="-1">运行记录</h2>
+      <div class="scroll"><table id="trace"><tr><th>#</th><th>谁来取</th><th>做了什么</th><th>取的什么</th><th>看到了什么</th></tr><tr><td class="num">1</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr><tr><td class="num">2</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">3</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">4</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr><tr><td class="num">5</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">6</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">7</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">8</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">9</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">10</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">11</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">12</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">13</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr></table></div>
+      <p class="sub" id="trace-empty" hidden="">还没有调用记录。先在「这场做不做」或「查单笔」里跑一次，这里会逐步列出调了什么工具、传了什么参数、拿回什么。</p>
+      <details class="quiet" id="narration"><summary>查看模型说明</summary><ul id="narration-lines"><li>先看这款商品和全店在同一窗口内的数字。</li></ul></details>
+      <details class="tech"><summary>口径与快照</summary><p id="stamp">晚到按自然日算；这款和全店用同一段时间比，才公平。</p><p id="tech">口径版本 olist-delivery-calendar-preview-v1 · 数据指纹 4fc563f8（同一份输入永远算出同一结果，方便复核）</p></details>
+    </div>
+  </section>
+<section data-panel-slot="guide" hidden class="view" data-view="guide">
+    <div class="card">
+      <h2 tabindex="-1">使用指引</h2>
+      <button id="show-welcome" type="button">重新查看新手指引</button>
+      <ol class="guide-list">
+        <li><a href="#activity">这场做不做</a>：说一句打算，看门槛、产能，以及这场之后要跟几单、库存还剩多少。</li>
+        <li><a href="#triage">发货与售后</a>：全店哪些商品有晚到、哪些缺送达日期，按涉及金额排序，点商品名进那款核查。</li>
+        <li><a href="#investigate">查单笔</a>：选订单看时间线，判断卡在哪一段。</li>
+        <li><a href="#evidence-entry">补充凭证</a>：选订单，粘贴轨迹，确认提取的原文，再回结果看待办变化。</li>
+        <li><a href="#trace">运行记录</a>：每一步调了什么工具、传了什么参数、拿回什么结果，都记在这里，可以逐步复核。</li>
+      </ol>
+      <p class="sub">可用示例订单练习，或从<a href="#data">数据源</a>导入自己店的订单表。首次扫描只能补一个时间点，原件仍待核验。</p>
+      <p class="sub">口径：预计与实际送达日期都在才进晚到率；样本不含曝光、访客、加购、活动日历、成交来源与广告花费，所以不判断转化与归因；数字只在本机计算。</p>
+      <p class="scope-note">边界：只判断已下单订单的履约与这一场活动值不值。不做投放预算建议，不代商家向顾客承诺赔付，不自动改价、不操作店铺后台；凭证原件仍需人工核验。</p>
+    </div>
+  </section>
+</main>
+</div>
+<div class="snap-foot">静态预览：页面由真实运行结果生成，按钮与表单不回连服务。</div>
+<script>
+const META = {"investigate": {"h": "晚到订单核查 · 折叠收纳盒·小号", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "activity": {"h": "活动决策 · 这场直播值不值得做", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "triage": {"h": "全店待办 · 1185 笔订单", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "results": {"h": "晚到订单核查 · 折叠收纳盒·小号", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "supplement": {"h": "晚到订单核查 · 折叠收纳盒·小号", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "data": {"h": "晚到订单核查 · 折叠收纳盒·小号", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "trace": {"h": "运行记录 · 每次调用与结果", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}, "guide": {"h": "晚到订单核查 · 折叠收纳盒·小号", "p": "2026-06-18 — 2026-12-05", "s": "演示核查完成，未联网。", "c": "is-done"}};
+const links = [...document.querySelectorAll('.side-nav a[data-panel]')];
+function show(key){
+  document.querySelectorAll('section[data-panel-slot]').forEach(s=>{ s.hidden = s.getAttribute('data-panel-slot') !== key; });
+  links.forEach(a=>{ a.dataset.panel===key ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'); });
+  const m = META[key]; if(!m) return;
+  document.getElementById('headline').textContent = m.h;
+  document.getElementById('period').textContent = m.p;
+  const st = document.getElementById('status'); st.textContent = m.s; st.className = m.c;
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.nav-group').forEach(btn=>{btn.onclick=()=>{
+  const pane=document.getElementById(btn.getAttribute('aria-controls'));
+  const on=btn.getAttribute('aria-expanded')==='true';
+  btn.setAttribute('aria-expanded',String(!on)); pane.hidden=on;};});
+links.forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); show(a.dataset.panel); history.replaceState(null,'','#'+a.dataset.panel); }));
+const initial=(location.hash||'').slice(1);
+show(META[initial]?initial:'investigate');
+</script>
+</body>
+</html>

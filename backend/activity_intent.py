@@ -42,6 +42,8 @@ WINDOW_WORDS = ("空档", "时间窗", "取件", "半小时", "半个小时", "3
 BACKLOG = re.compile(r"(?:还欠|还差|还有|积压|欠着|压着|待发)\s*([0-9一二两三四五六七八九十]+)\s*单")
 # 「取件前总共能打 40 单」是房东自己给的产能上限，优先于每小时 12 单的默认费率。
 PACK_CAPACITY = re.compile(r"(?:总共)?能打\s*([0-9一二两三四五六七八九十]+)\s*单")
+# 店主口述的库存：「压了 0 件」「还剩 120 件」。与表里不一致时按他说的算，并在页面上标明来源。
+STOCK_CLAIM = re.compile(r"(?:压了|压着|库存|积压|还剩|剩了|剩|还有)\s*([0-9一二两三四五六七八九十]+)\s*(?:件|个)")
 VAGUE_DURATION = ("多播一会儿", "再播一会儿", "播久一点", "播长一点", "延长一点", "多播点", "再播久")
 VAGUE_DISCOUNT = ("优惠再大", "再让点", "再便宜点", "折扣再深", "优惠大点", "再让一点", "多让点", "优惠一点")
 
@@ -178,6 +180,12 @@ def parse(question, params, store):
     cap = _num(cap_match.group(1)) if cap_match else None
     if cap and 0 < cap <= 2000:
         applied["pack_capacity"] = int(cap)
+
+    stock_match = STOCK_CLAIM.search(q)
+    stock_claim = _num(stock_match.group(1)) if stock_match else None
+    if stock_claim is not None and 0 <= stock_claim <= 100000:
+        applied["inventory"] = int(stock_claim)
+        touched.append("inventory")
 
     # 只加深折扣、不加时：按原时长算，才是在回答「折扣本身值不值」。
     if applied.get("discount_after") is not None and "minutes_after" not in applied:
@@ -363,6 +371,8 @@ def describe(params, touched, currency="USD"):
         {"key": "折扣", "value": f'{params["discount_after"] * 100:.0f}%',
          "from": "discount_after" in touched},
         {"key": "人手", "value": who.get(params["packers"], "人手"), "from": "packers" in touched},
+        *([{"key": "库存", "value": f"{params['inventory']} 件（你说的）", "from": True}]
+          if "inventory" in touched else []),
     ]
 
 

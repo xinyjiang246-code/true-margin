@@ -36,8 +36,9 @@
 - 设置页新增「飞书群机器人」：粘贴 Webhook → 保存并测试。保存落本机 `~/.true-margin-feishu.env`（权限 600），只接受 `open.feishu.cn`（国内飞书）与 `open.larksuite.com`（国际 Lark），路径必须带 `/hook/`，其他地址直接拒。
 - 保存后立即生效，不用重启；`/api/investigation/feishu-test` 真发一条文本消息，失败把飞书的错误原样带回页面，不假装成功。
 - 「确认发送」走群机器人卡片（`msg_type=interactive`），标题是活动决策、正文带执行单与待办摘要；录制/演示仍可「打开飞书」手动粘贴，不接机器人也能用。
-- 验证：`tests/test_feishu_config.py` 3 项——双域名保存且 600、拒非法地址、本地 mock webhook 真收到一张卡片且接口回 `sent=true`。
-- 边界：真实群需要店主自己在群设置里加自定义机器人并把 URL 粘进来；本机目前没有 webhook，未实测进真实群。
+- 验证：`tests/test_feishu_config.py` 4 项——双域名保存且 600、拒非法地址、本地 mock webhook 真收到一张卡片且接口回 `sent=true`。
+- 出网实测：用临时假 token 调 `open.feishu.cn`，飞书真返回 `19001 incoming webhook access token invalid`，页面按 400 原样显示，证明请求确实出了本机、不是本地假成功。
+- 边界：真实群需要店主自己在群设置里加自定义机器人并把 URL 粘进来；本机目前没有有效 webhook，未实测进真实群。
 
 ## 六、把售后积压折进售前：一条打包分钟账本
 
@@ -46,12 +47,12 @@
 - 活动页三数卡下加四格账本：取件前可打包 / 开播前积压 / 这一场还能打 / 参照场要发，底部一句「缺口多少分钟 ≈ 多少单；先补打包位，或把积压清掉再谈加时」。
 - 默认场：180 分钟、积压 0、还能打 36 单、参照场要发 315 分钟（63 单），缺口 135 分钟 ≈ 27 单。
 - 口述场：40 单上限 → 200 分钟；积压 20 单 → 100 分钟；剩 100 分钟 = 20 单，和产能卡一致；需求 315 分钟，缺口 215 分钟 ≈ 43 单。
-- 验证：`tests/test_activity_delivery_flow.py::test_pack_minutes_ledger_matches_capacity`，以及全量 252 项。
+- 验证：`tests/test_activity_delivery_flow.py::test_pack_minutes_ledger_matches_capacity`，以及全量 253 项。
 
 ## 验证
 
 ```
-python3 -B -m unittest discover -s tests     # 252 项全绿（新增交付链 4 项 + 飞书 3 项）
+python3 -B -m unittest discover -s tests     # 253 项全绿（新增交付链 4 项 + 飞书 4 项）
 python3 -B -m scripts.acceptance             # 6/6
 python3 -B -m scripts.model_selfcheck        # RESULT PASS
 python3 scripts/preflight.py --full          # 0 阻断
