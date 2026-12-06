@@ -70,7 +70,7 @@ python3 -B -m backend.server --investigation-only --demo-model --port 8800  # �
 ## 验证
 
 ```zsh
-python3 -B -m unittest discover -s tests    # 341 项（含跨页一致性集成测试）
+python3 -B -m unittest discover -s tests    # 349 项（含跨页一致性集成测试）
 python3 -B -m scripts.acceptance            # 赛题六条用例
 ```
 
