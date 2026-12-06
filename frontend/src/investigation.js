@@ -244,7 +244,7 @@ function renderTimeline(s) {
 }
 
 function showForecast(d) {
-  const shown = Boolean(d && d.answer && d.status !== 'incomplete' && !d.ask && !d.unsupported);
+  const shown = Boolean(d && d.answer && d.status !== 'incomplete' && !d.ask && !d.unsupported && !d.unread);
   byId('activity-forecast').hidden = !shown;
 }
 
@@ -495,7 +495,7 @@ function renderActivity(d) {
       : `本地规则（${appliedNames.join('、') || '未改参数'}）`;
     readLine.textContent = `参数来源：${from}`;
     readLine.dataset.by = read.by;
-    readLine.hidden = false;
+    readLine.hidden = Boolean(d.unread);
   }
   if (d.unread) {
     // 没读懂就不摆出一个「判断」：下面是上一组参数的结果，不是这这句话的答案。
@@ -2559,12 +2559,12 @@ function paintSettings(data) {
   const vision = data.vision || {};
   if (!byId('vision-model').value) byId('vision-model').value = vision.model || '';
   byId('vision-note').textContent = vision.configured
-    ? `视觉模型已就绪：${vision.model}${vision.host ? ` · ${vision.host}` : '（沿用主模型接口）'}。补凭证可以直接传图。`
-    : '补凭证时传的截图、PDF、照片由这个模型抄原文。还没配：填模型名即可，接口和密钥会沿用上面那一组。';
+    ? `已就绪：${vision.model}${vision.host ? ` · ${vision.host}` : '（沿用主模型接口）'}`
+    : '截图/PDF 由它抄原文；没填就沿用上面的接口与密钥，只换模型名。';
 
   const feishu = data.feishu || {};
   byId('feishu-config-note').textContent = feishu.configured
-    ? `已接上 ${feishu.host || '飞书'}（${feishu.tail}）。活动定稿或待办起草后，点「推送飞书」会直接进这个群。`
+    ? `已接上 ${feishu.host || '飞书'}（${feishu.tail}）`
     : '还没接群机器人：先在飞书群 → 设置 → 群机器人 → 添加自定义机器人，把 Webhook 粘到下面。没接也能用「打开飞书」复制后手动发。';
 
   const profile = data.profile || {};
