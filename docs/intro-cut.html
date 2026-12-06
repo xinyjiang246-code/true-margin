@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TRUE MARGIN · 片头 45 秒</title>
+<style>
+  :root{
+    --blue:#165DFF; --blue-deep:#0E42D2; --orange:#FF7D00;
+    --ink:#0E0F13; --paper:#F5F7FB; --white:#fff; --mute:#8A8F99;
+    --cn:'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif;
+    --en:'Helvetica Neue','Arial','Inter',sans-serif;
+    --mono:'SF Mono','Menlo',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--ink)}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--ink)}
+  .beat{position:absolute;inset:0;display:none}
+  .beat.on{display:block}
+
+  /* ---------- 1 切片 ---------- */
+  .slice{position:absolute;inset:0;display:none;overflow:hidden}
+  .slice.on{display:block}
+  .slice img{position:absolute;transform-origin:center;filter:saturate(1.05)}
+  .slice .veil{position:absolute;inset:0;background:linear-gradient(120deg,rgba(14,15,19,.35),rgba(14,15,19,.72))}
+
+  /* ---------- 通用排版 ---------- */
+  .wrap{position:absolute;inset:0;padding:96px 120px;display:flex;flex-direction:column;justify-content:center}
+  .kicker{font:600 20px/1 var(--en);letter-spacing:.22em;text-transform:uppercase;color:var(--blue);margin-bottom:26px}
+  .huge{font:900 172px/0.94 var(--en);color:var(--white);letter-spacing:-.04em}
+  .huge .u{font-size:52px;letter-spacing:0;margin-left:14px;color:var(--mute);font-weight:600}
+  .big{font:800 92px/1.02 var(--cn);color:var(--white)}
+  .sub{font:600 34px/1.5 var(--cn);color:#B9C0CC;margin-top:26px}
+  .en{font:600 22px/1.2 var(--en);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-top:18px}
+  .bar{width:4px;height:96px;background:var(--blue);position:absolute;left:0;top:50%;transform:translateY(-50%)}
+
+  /* ---------- 窗口 ---------- */
+  .win{position:absolute;left:50%;top:50%;width:1560px;height:878px;transform:translate(-50%,-50%) scale(.96);
+       border-radius:20px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.09)}
+  .win img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+  .win.on{animation:win .5s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes win{to{transform:translate(-50%,-50%) scale(1)}}
+
+  /* ---------- 三步 ---------- */
+  .steps{display:flex;gap:28px;margin-top:64px}
+  .step{flex:1;padding:40px 36px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(255,255,255,.03);opacity:.28;transition:opacity .25s,border-color .25s,background .25s}
+  .step.on{opacity:1;border-color:rgba(22,93,255,.65);background:rgba(22,93,255,.10)}
+  .step b{display:block;font:800 44px/1.2 var(--cn);color:#fff}
+  .step i{display:block;margin-top:14px;font:500 24px/1.5 var(--cn);color:#9AA3B2;font-style:normal}
+
+  /* ---------- 功能卡片 ---------- */
+  .feat .side{position:absolute;left:110px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;width:520px;z-index:2}
+  .feat .num{font:700 18px/1 var(--mono);color:var(--blue);letter-spacing:.2em;margin-bottom:20px}
+  .feat .t{font:800 84px/1 var(--en);letter-spacing:.02em;color:#fff;text-transform:uppercase}
+  .feat .c{font:700 40px/1.35 var(--cn);color:#E8EBF2;margin-top:20px}
+  .feat .d{font:500 22px/1.62 var(--cn);color:#8F97A6;margin-top:20px;max-width:470px}
+  .feat .shot{position:absolute;right:-90px;top:50%;transform:translateY(-50%) scale(.92);width:1500px;height:900px;
+              border-radius:18px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.08);
+              opacity:0;transition:opacity .3s,transform .7s cubic-bezier(.2,.7,.2,1)}
+  .feat.on .shot{opacity:1;transform:translateY(-50%) scale(1)}
+  .feat .shot img{width:100%;height:100%;object-fit:cover;object-position:top center}
+  .cutmask{position:absolute;inset:0;background:linear-gradient(90deg,#0E0F13 0%,rgba(14,15,19,.92) 38%,rgba(14,15,19,0) 68%)}
+  .tagx{position:absolute;left:110px;bottom:96px;font:600 18px/1 var(--mono);color:#5A6270;letter-spacing:.14em}
+
+  /* ---------- 结尾 ---------- */
+  .end{align-items:center;justify-content:center;flex-direction:column;background:var(--ink)}
+  .end.on{display:flex}
+  .end .brand{font:800 64px/1 var(--en);letter-spacing:.34em;color:#fff}
+  .end .line{font:600 34px/1.5 var(--cn);color:#C9D0DC;margin-top:34px}
+  .end .en2{font:600 18px/1 var(--en);letter-spacing:.2em;color:#5A6270;margin-top:18px;text-transform:uppercase}
+
+  .glyph{display:inline-block}
+  .rise{opacity:0;transform:translateY(14px);animation:rise .5s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .fade{opacity:0;animation:fade .45s ease forwards}
+  @keyframes fade{to{opacity:1}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 1.2s 切片 -->
+  <div class="beat" id="b-slice">
+    <div class="slice on" id="s0"><img src="frames/investigate.png" style="width:3900px;left:-70px;top:-260px"></div>
+    <div class="slice" id="s1"><img src="frames/results.png" style="width:4300px;left:-1150px;top:-200px"></div>
+    <div class="slice" id="s2"><img src="frames/results-diff.png" style="width:4400px;left:-500px;top:-760px"></div>
+    <div class="slice" id="s3"><img src="frames/triage.png" style="width:4000px;left:-260px;top:-380px"></div>
+    <div class="slice" id="s4"><img src="frames/evidence.png" style="width:4200px;left:-900px;top:-120px"></div>
+    <div class="slice" id="s5"><img src="frames/data.png" style="width:3600px;left:-100px;top:-60px"></div>
+    <div class="slice" id="s6"><img src="frames/settings.png" style="width:3800px;left:-520px;top:-420px"></div>
+    <div class="slice" id="s7"><img src="frames/results-diff.png" style="width:3400px;left:-1200px;top:-120px"></div>
+    <div class="slice" id="s8"><img src="frames/triage.png" style="width:3300px;left:-1500px;top:-240px"></div>
+    <div class="slice" id="s9"><img src="frames/evidence.png" style="width:3500px;left:-200px;top:-460px"></div>
+    <div class="slice" id="s10"><img src="frames/results.png" style="width:3200px;left:-1500px;top:-820px"></div>
+    <div class="slice" id="s11"><img src="frames/investigate.png" style="width:3100px;left:-1180px;top:-320px"><div class="veil"></div></div>
+  </div>
+
+  <!-- 2 问题 -->
+  <div class="beat" id="b-problem">
+    <div class="wrap">
+      <div class="kicker" data-rise>PROBLEM / 01</div>
+      <div class="huge" data-rise><span data-num="24">24</span><span class="u">/ 435 单</span></div>
+      <div class="big" data-rise style="margin-top:46px">单晚到了，店主还在群里问<br>「这单到底发没发」</div>
+      <div class="en" data-rise>LATE ORDERS NOBODY IS CHASING</div>
+    </div>
+  </div>
+
+  <!-- 3 用户 -->
+  <div class="beat" id="b-who">
+    <div class="win"><img src="frames/data.png"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(14,15,19,.96) 22%,rgba(14,15,19,.55) 62%,rgba(14,15,19,.25))"></div>
+    <div class="wrap">
+      <div class="kicker" data-rise>WHO / 02</div>
+      <div class="big" data-rise>1 到 3 个人的店<br>没有数据团队，只有导出的表</div>
+      <div class="en" data-rise>A THREE-PERSON SHOP · NO ANALYST</div>
+    </div>
+  </div>
+
+  <!-- 4 解法 -->
+  <div class="beat" id="b-how">
+    <div class="wrap">
+      <div class="kicker" data-rise>HOW / 03</div>
+      <div class="big" data-rise>问一句，它先问清楚，再给待办</div>
+      <div class="steps">
+        <div class="step" id="st0"><b>问一句</b><i>「有单晚了，我该找谁」</i></div>
+        <div class="step" id="st1"><b>先问清楚</b><i>哪款商品、哪段时间、看哪一层</i></div>
+        <div class="step" id="st2"><b>给待办和证据</b><i>哪一单、追哪份凭证、为什么</i></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 功能地图 -->
+  <div class="beat feat" id="b-feat">
+    <div class="side">
+      <div class="num" id="f-num">04 / 06</div>
+      <div class="t" id="f-t">ASK</div>
+      <div class="c" id="f-c">先问一句</div>
+      <div class="d" id="f-d">自由输入，不做表单。</div>
+    </div>
+    <div class="shot"><img id="f-img" src="frames/investigate.png"></div>
+    <div class="cutmask"></div>
+    <div class="tagx" id="f-tag">TRUE MARGIN · 晚到订单核查</div>
+  </div>
+
+  <!-- 6 结尾 -->
+  <div class="beat end" id="b-end">
+    <div class="brand" data-rise>TRUE MARGIN</div>
+    <div class="line" data-rise>只说这一单，现在该追哪份凭证。</div>
+    <div class="en2" data-rise>WHAT TO CHASE, TODAY</div>
+  </div>
+</div>
+
+<script>
+/* 片比 45 秒。先有拍子，再排镜头：每个 beat 的 start 就是切点。 */
+const BEATS = [
+  {id:'b-slice',  start:0.0,  end:1.25},
+  {id:'b-problem',start:1.25, end:6.0},
+  {id:'b-who',    start:6.0,  end:10.4},
+  {id:'b-how',    start:10.4, end:16.4},
+  {id:'b-feat',   start:16.4, end:42.0},
+  {id:'b-end',    start:42.0, end:45.0},
+];
+
+/* 功能地图六屏：英文主标题 / 中文副 / 说明 / 图 / 图内取景 */
+const FEATS = [
+  {t:'ASK',    c:'先问一句',   d:'自由输入，不填表单。', img:'investigate', num:'01 / 06'},
+  {t:'SCOPE',  c:'先划范围',   d:'商品、日期、看哪一层，先落成可核对的区间。', img:'results', num:'02 / 06'},
+  {t:'LATE',   c:'谁最晚',     d:'逐单算晚到天数，最长的那笔单独标出来。', img:'late', num:'03 / 06'},
+  {t:'RECEIPT',c:'追哪张',     d:'每单缺哪份凭证，写清楚找谁要。', img:'triage', num:'04 / 06'},
+  {t:'PROOF',  c:'补一条',     d:'贴承运商原文，只认能对上的那几行。', img:'evidence', num:'05 / 06'},
+  {t:'SHIFT',  c:'证据变了',   d:'待补变成已收到，统计数字不动。', img:'diff', num:'06 / 06'},
+];
+
+const stage = document.getElementById('stage');
+const slices = [...document.querySelectorAll('.slice')];
+const feat = document.getElementById('b-feat');
+const fT = document.getElementById('f-t'), fC = document.getElementById('f-c'),
+      fD = document.getElementById('f-d'), fImg = document.getElementById('f-img'),
+      fNum = document.getElementById('f-num');
+const steps = ['st0','st1','st2'].map(id => document.getElementById(id));
+
+let started = null;
+let current = null, featIndex = -1, sliceIndex = -1, stepIndex = -1;
+
+function resetRise(root){
+  root.querySelectorAll('[data-rise]').forEach((el, i) => {
+    el.classList.remove('rise'); void el.offsetWidth;
+    el.style.animationDelay = `${0.06 + i * 0.13}s`;
+    el.classList.add('rise');
+  });
+}
+
+function enter(id){
+  document.querySelectorAll('.beat').forEach(b => b.classList.toggle('on', b.id === id));
+  const beat = document.getElementById(id);
+  if (['b-problem','b-who','b-how','b-end'].includes(id)) resetRise(beat);
+  if (id === 'b-feat') { featIndex = -1; nextFeat(0); }
+}
+
+function nextFeat(i){
+  const f = FEATS[i % FEATS.length];
+  featIndex = i;
+  fT.textContent = f.t; fC.textContent = f.c; fD.textContent = f.d;
+  fNum.textContent = f.num; fImg.src = `frames/${f.img}.png`;
+  feat.classList.remove('on'); void feat.offsetWidth; feat.classList.add('on');
+}
+
+function tick(){
+  const t = (performance.now() - started) / 1000;
+  const beat = BEATS.find(b => t >= b.start && t < b.end) || BEATS[BEATS.length - 1];
+  if (current !== beat.id){ current = beat.id; enter(beat.id); }
+
+  if (beat.id === 'b-slice'){
+    const local = t - beat.start;
+    const idx = Math.min(11, Math.floor(local / (1.25 / 12)));
+    if (idx !== sliceIndex){
+      sliceIndex = idx;
+      slices.forEach((s, i) => s.classList.toggle('on', i === idx));
+    }
+  }
+
+  if (beat.id === 'b-how'){
+    const local = t - beat.start;
+    const idx = local < 2.0 ? 0 : local < 4.0 ? 1 : 2;
+    if (idx !== stepIndex){
+      stepIndex = idx;
+      steps.forEach((s, i) => s.classList.toggle('on', i <= idx));
+    }
+  }
+
+  if (beat.id === 'b-feat'){
+    const local = t - beat.start;                 // 0 → 25.6
+    const per = 25.6 / FEATS.length;              // 4.27s 一屏
+    const idx = Math.min(FEATS.length - 1, Math.floor(local / per));
+    if (idx !== featIndex) nextFeat(idx);
+  }
+
+  if (t < 45) requestAnimationFrame(tick);
+}
+
+window.__begin = () => {
+  if (started) return;
+  started = performance.now();
+  requestAnimationFrame(tick);
+};
+</script>
+</body>
+</html>
