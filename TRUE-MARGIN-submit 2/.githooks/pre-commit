@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# 提交前体检：拦下冲突标记、密钥、缓存目录、语法错误。
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/preflight.py --staged

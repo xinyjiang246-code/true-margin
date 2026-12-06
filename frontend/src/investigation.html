@@ -664,7 +664,8 @@ border-radius:6px;background:#fff}
 .welcome-dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
 .welcome-dots span.on{background:var(--blue)}
 /* 侧栏折叠 */
-.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none}
+.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.nav-toggle svg{display:block;width:14px;height:14px}
 .nav-toggle:hover{color:var(--blue-deep);border-color:var(--blue)}
 .app-shell.nav-collapsed{grid-template-columns:minmax(0,1fr)}
 .app-shell.nav-collapsed .sidebar{display:none}
@@ -756,7 +757,7 @@ td.num,th.num{text-align:center}
 <div class="app-shell">
 <aside class="sidebar">
   <div class="side-head">
-    <button class="nav-toggle side-toggle" type="button" data-nav-toggle aria-label="收起侧栏" title="收起 / 展开侧栏">◧</button>
+    <button class="nav-toggle side-toggle" type="button" data-nav-toggle aria-label="收起侧栏" title="收起 / 展开侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 2.6v10.8" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 6h1.2M3.4 8.4h1.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
   </div>
   <span class="brand">TRUE MARGIN</span>
   <nav class="side-nav" aria-label="核查工作区">
@@ -788,7 +789,7 @@ td.num,th.num{text-align:center}
 </aside>
 <main class="sheet">
   <header class="masthead">
-    <button id="nav-toggle" class="nav-toggle nav-toggle-float" type="button" data-nav-toggle aria-label="展开侧栏" title="展开侧栏">◧</button>
+    <button id="nav-toggle" class="nav-toggle nav-toggle-float" type="button" data-nav-toggle aria-label="展开侧栏" title="展开侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 2.6v10.8" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 6h1.2M3.4 8.4h1.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
     <strong>经营核查</strong>
     <small id="mode-label" class="sub"></small>
   </header>
