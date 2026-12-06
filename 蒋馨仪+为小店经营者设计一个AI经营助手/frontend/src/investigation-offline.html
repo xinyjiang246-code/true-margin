@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TRUE MARGIN · 履约筛查</title>
+<style>
+:root{color-scheme:light;--blue:#165dff;--blue-deep:#0e42d2;--ink:#1d2129;--sub:#4e5969;--line:#e5e6eb;--paper:#fff}
+body{background:#f7f8fa;color:var(--ink);font:16px/1.6 system-ui;margin:0 auto;max-width:820px;padding:40px 20px}
+main{background:var(--paper);padding:20px 24px}
+section,footer{border-top:1px solid var(--line);padding:20px 0}label{display:block;margin:.55rem 0}
+input,select,button{font:inherit;padding:.3rem .55rem;max-width:100%;border:1px solid #86909c;border-radius:4px}
+button{color:#fff;background:var(--blue);border-color:var(--blue);cursor:pointer}button:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+article{padding:6px 0;overflow-wrap:anywhere}small{display:block;color:var(--sub)}a{color:var(--blue-deep)}
+</style>
+</head>
+<body>
+<main>
+<h1>小店履约筛查</h1>
+<p>离线版 · 筛查 Olist 巴西历史订单并打开晚到记录。模型调查与补证复查在本地服务版提供。</p>
+<section>
+<form id="filters">
+<label>商品 <select id="sku"><option value="">全店样本</option></select></label>
+<label>下单日期从 <input type="date" id="start" required></label>
+<label>到 <input type="date" id="end" required></label>
+<button>检查晚到订单</button>
+</form>
+</section>
+<section aria-live="polite"><h2>历史筛查结果</h2><p id="summary"></p><div id="orders"></div></section>
+<footer><small>Olist 公开历史数据，CC BY-NC-SA 4.0。晚到按自然日比较，正式口径待确认。</small>
+<small><a href="https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce">原始发布</a></small><small id="snapshot"></small></footer>
+</main>
+<script id="dataset" type="application/json">__OFFLINE_DATA__</script>
+<script>
+'use strict';
+const id = name => document.getElementById(name);
+const data = JSON.parse(id('dataset').textContent);
+for (const sku of data.products) id('sku').add(new Option(sku, sku));
+id('sku').value = 'OL-10';
+for (const field of ['start', 'end']) {
+  id(field).min = data.start;
+  id(field).max = data.end;
+  id(field).value = data[field];
+}
+id('snapshot').textContent = '输入快照 ' + data.snapshot;
+function screen() {
+  const start = id('start').value;
+  const end = id('end').value;
+  const sku = id('sku').value;
+  id('orders').replaceChildren();
+  if (start > end) {
+    id('summary').textContent = '起始日期必须早于或等于结束日期。';
+    return;
+  }
+  const rows = data.orders.filter(row => row.date >= start && row.date <= end && (!sku || row.skus.includes(sku)));
+  const comparable = rows.filter(row => row.comparable).length;
+  const late = rows.filter(row => row.late);
+  id('summary').textContent = `${rows.length} 笔订单 · ${comparable} 笔可比较 · ${late.length} 笔晚到 · ${rows.length - comparable} 笔缺日期`;
+  for (const row of late) {
+    const article = document.createElement('article');
+    const title = document.createElement('strong');
+    title.textContent = row.late.order_id;
+    const timeline = document.createElement('small');
+    timeline.textContent = `批准 ${row.late.approved_at ?? '未知'} · 交接 ${row.late.carrier_handoff_at ?? '未知'} · 预计送达 ${row.late.estimated_delivery_at} · 实际送达 ${row.late.delivered_at}`;
+    article.append(title, timeline);
+    id('orders').append(article);
+  }
+}
+id('filters').onsubmit = event => { event.preventDefault(); screen(); };
+screen();
+</script>
+</body>
+</html>
