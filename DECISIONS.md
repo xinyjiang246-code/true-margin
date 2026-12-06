@@ -477,3 +477,10 @@
 - **待办变化表**：`renderDiff` 未变化行原来硬编码 `补证前=均待补`，本轮之前已收到凭证时也在说「待补」。改成按当前项状态取 `evidenceStatus()`，状态不一致时写「状态不一」。
 - 回归：`python3 -B -m unittest discover -s tests -q` 349 项通过；`python3 -B -m scripts.acceptance` 6/6。录屏脚本 `scripts/record_full_demo.py` 可重跑（CSP 下不能用 `wait_for_function`，改用轮询）。
 - 录前清空 `data/case-state.json` 的 `receipts`/`closed`，否则上一轮的补证记录会让「待补→已收到」这条变化消失；旧文件备份在 `/tmp/case-state-backup.json`。
+
+### 2026-12-06 深夜 · 片头改成「一屏一段真录屏」
+
+- 决定：弃用「字卡快切 + 功能地图静图 + 跳转接实录」，改成七个面板，每屏右侧直接播那一段的真录屏（`docs/tour-35s.webm`）。
+- 理由：跳转会把观众的注意力清零，而字卡静图证明不了产品会动。真录屏放进去，问题—用户—解法—功能地图这四件事一屏说一件，不需要旁白也能看懂。
+- 代价：面板右栏必须 1:1 放录屏，只留 921px 宽，所以左侧文案只能放一句；想多讲就只能靠后段完整实录的配音。
+- 复用：`scripts/record_beats_take.py` 产出的 42 秒母带可重切，改文案不用重录。

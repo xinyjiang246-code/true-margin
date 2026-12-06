@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TRUE MARGIN · 七屏走一遍</title>
+<style>
+  :root{
+    --blue:#165DFF; --orange:#FF7D00; --ink:#0E0F13; --white:#fff; --mute:#8A8F99;
+    --cn:'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif;
+    --en:'Helvetica Neue','Arial','Inter',sans-serif;
+    --mono:'SF Mono','Menlo',monospace;
+    --split:999px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--ink)}
+  #stage{position:relative;width:1920px;height:1080px;background:var(--ink);overflow:hidden}
+
+  /* 右侧：真实录屏，1:1 不缩放，只裁掉左侧导航外的空白 */
+  /* 右侧 1:1 露出页面内容列（原图 x 613–1520），不缩放 */
+  #vwrap{position:absolute;left:var(--split);top:0;width:921px;height:1080px;overflow:hidden;
+         border-left:1px solid rgba(255,255,255,.07)}
+  .clip{position:absolute;left:-600px;top:0;width:1920px;height:1080px;opacity:0;transition:opacity .16s linear}
+  .clip.on{opacity:1}
+
+  /* 左侧：文字 */
+  #copy{position:absolute;left:0;top:0;width:var(--split);height:1080px;padding:0 68px;
+        display:flex;flex-direction:column;justify-content:center}
+  #num{font:700 20px/1 var(--mono);letter-spacing:.24em;color:var(--blue);margin-bottom:34px}
+  #en{font:800 124px/0.96 var(--en);letter-spacing:-.015em;color:#fff;text-transform:uppercase}
+  #cn{font:800 44px/1.3 var(--cn);color:#E9EDF5;margin-top:30px}
+  #desc{font:500 23px/1.7 var(--cn);color:#8C94A3;margin-top:26px;max-width:600px}
+  #rule{width:56px;height:4px;background:var(--orange);margin-top:38px}
+
+  /* 底部：进度与品牌 */
+  #bar{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--blue)}
+  #brand{position:absolute;left:68px;bottom:58px;font:600 15px/1 var(--mono);color:#4C5462;letter-spacing:.22em}
+  #count{position:absolute;left:68px;bottom:34px;font:600 15px/1 var(--mono);color:#3E4552;letter-spacing:.2em}
+
+  /* 结尾 */
+  #end{position:absolute;inset:0;background:var(--ink);opacity:0;display:flex;flex-direction:column;
+       align-items:center;justify-content:center;transition:opacity .3s ease}
+  #end.on{opacity:1}
+  #end .brand{position:static;font:800 62px/1 var(--en);letter-spacing:.34em;color:#fff}
+  #end .line{font:600 32px/1.5 var(--cn);color:#C9D0DC;margin-top:32px}
+  #end .en2{font:600 17px/1 var(--en);letter-spacing:.2em;color:#5A6270;margin-top:18px;text-transform:uppercase}
+
+  .rise{opacity:0;transform:translateY(12px);animation:rise .42s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="vwrap">
+  <video class="clip" data-beat="ask"     src="clips/ask.webm"     muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="scope"   src="clips/scope.webm"   muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="late"    src="clips/late.webm"    muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="receipt" src="clips/receipt.webm" muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="proof"   src="clips/proof.webm"   muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="shift"   src="clips/shift.webm"   muted playsinline preload="auto"></video>
+  <video class="clip" data-beat="send"    src="clips/send.webm"    muted playsinline preload="auto"></video>
+  </div>
+
+  <div id="copy">
+    <div id="num">01 / 07</div>
+    <div id="en">ASK</div>
+    <div id="cn">先问一句</div>
+    <div id="desc">自由输入，不填表单。</div>
+    <div id="rule"></div>
+  </div>
+
+  <div id="brand">TRUE MARGIN</div>
+  <div id="count">01 / 07</div>
+  <div id="bar"></div>
+
+  <div id="end">
+    <div class="brand">TRUE MARGIN</div>
+    <div class="line">只说这一单，现在该追哪份凭证。</div>
+    <div class="en2">WHAT TO CHASE, TODAY</div>
+  </div>
+</div>
+
+<script>
+/* 一屏一段真实录屏，切点就是句子说完的那一下；总长 = 各段之和 + 结尾 */
+const BEATS = [
+  {v:'ask',     d:4.60, en:'ASK',     cn:'先问一句',       desc:'自由输入，不填表单。'},
+  {v:'scope',   d:3.70, en:'SCOPE',   cn:'先划范围',       desc:'商品、日期、看哪一层，先落成可核对的区间。'},
+  {v:'late',    d:2.90, en:'LATE',    cn:'谁最晚',         desc:'逐单算晚到天数，最长的那笔单独标出来。'},
+  {v:'receipt', d:4.50, en:'RECEIPT', cn:'追哪张',         desc:'每单缺哪份凭证，写清楚找谁要。'},
+  {v:'proof',   d:5.90, en:'PROOF',   cn:'补一条',         desc:'贴承运商原文，只认能对上的那几行。'},
+  {v:'shift',   d:4.40, en:'SHIFT',   cn:'证据变了',       desc:'待补变成已收到，统计数字不动。'},
+  {v:'send',    d:4.40, en:'SEND',    cn:'发出这一版',     desc:'推给飞书，清单里写清今天先做哪四款。'},
+];
+const END_HOLD = 3.6;
+
+const clips = {};
+document.querySelectorAll('.clip').forEach(el => { clips[el.dataset.beat] = el; });
+const num = document.getElementById('num'), en = document.getElementById('en'),
+      cn = document.getElementById('cn'), desc = document.getElementById('desc'),
+      bar = document.getElementById('bar'), count = document.getElementById('count'),
+      end = document.getElementById('end');
+
+const total = BEATS.reduce((s, b) => s + b.d, 0) + END_HOLD;
+let t0 = null, active = -1, ended = false;
+
+/* 起表前先把第一屏立住：录屏头一两帧会被压暗，裁掉时这里是静止的 ASK */
+clips.ask.classList.add('on');
+clips.ask.pause();
+
+function enter(i){
+  const b = BEATS[i];
+  Object.values(clips).forEach(el => { el.classList.remove('on'); el.pause(); });
+  const v = clips[b.v];
+  v.classList.add('on');
+  try { v.currentTime = 0; } catch (e) {}
+  v.play().catch(() => {});
+  num.textContent = `${String(i + 1).padStart(2,'0')} / 07`;
+  count.textContent = `${String(i + 1).padStart(2,'0')} / 07`;
+  en.textContent = b.en; cn.textContent = b.cn; desc.textContent = b.desc;
+  [num, en, cn, desc].forEach((el, k) => {
+    el.classList.remove('rise'); void el.offsetWidth;
+    el.style.animationDelay = `${k * 0.05}s`; el.classList.add('rise');
+  });
+}
+
+function tick(){
+  if (t0 === null) return;
+  const t = (performance.now() - t0) / 1000;
+  let acc = 0, idx = -1;
+  for (let i = 0; i < BEATS.length; i++){
+    if (t >= acc && t < acc + BEATS[i].d) { idx = i; break; }
+    acc += BEATS[i].d;
+  }
+  if (idx >= 0 && idx !== active){ active = idx; enter(idx); }
+  if (idx === -1 && !ended){
+    ended = true;
+    Object.values(clips).forEach(el => { el.pause(); el.classList.remove('on'); });
+    end.classList.add('on');
+  }
+  bar.style.width = `${Math.min(100, t / total * 100)}%`;
+  if (t < total + 0.2) requestAnimationFrame(tick);
+}
+
+window.__ready = () => Promise.all([...document.querySelectorAll('.clip')].map(
+  v => v.readyState >= 3 ? Promise.resolve() : new Promise(r => {
+    v.addEventListener('canplaythrough', r, {once:true});
+    v.load();
+  })));
+
+window.__begin = () => {
+  if (t0) return;
+  t0 = performance.now();
+  requestAnimationFrame(tick);
+};
+</script>
+</body>
+</html>
