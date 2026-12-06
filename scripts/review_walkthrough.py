@@ -86,7 +86,8 @@ def main(url):
         wait_not_text(page, "#activity-verdict", "正在算")
         page.wait_for_timeout(600)
         findings["activity_default"] = page.inner_text("#activity-verdict") + " / " + page.inner_text("#activity-reason")
-        findings["activity_default_understood"] = page.inner_text("#activity-understood").replace("\n", " ")
+        # 「这次按哪些参数算的」现在写在结论下面那行，原来的参数块已并入这一行。
+        findings["activity_default_read"] = page.inner_text("#activity-read").replace("\n", " ")
         shot(page, "02-activity-nogo")
 
         page.click('#activity-asks button[data-q="主推哪一款？"]')

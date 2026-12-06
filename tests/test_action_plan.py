@@ -28,13 +28,14 @@ class ActionPlanTest(unittest.TestCase):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.15, "packers": 1})
         self.assertTrue(result["feasible"])
         self.assertFalse(result["capacity_ok"])
-        # 需求按参照场 63 单算，1 人 3 小时只接得住 36 单，差 27 单 → 3 个打包位。
-        self.assertIn("先补 3 个打包位", plan["headline"])
-        self.assertIn("接不住 63 单", plan["headline"])
-        self.assertIn("先补 3 个位", item(plan, "场次")["note"])
+        # 需求按历史中位折到 3 小时，1 人只接得住 36 单；补几个位由差额算出来，不写死。
+        gap = int(round(result["demand_estimate"] - result["capacity"]))
         packers_item = item(plan, "打包")
-        self.assertEqual(packers_item["value"], "再加 3 个打包位")
-        self.assertIn("差 27 单", packers_item["note"])
+        self.assertIn(f"接不住 {result['demand_estimate']:.0f} 单", plan["headline"])
+        self.assertIn(packers_item["value"].replace("再加", "先补"), plan["headline"])
+        self.assertIn("先补", item(plan, "场次")["note"])
+        self.assertTrue(packers_item["value"].startswith("再加"))
+        self.assertIn(f"差 {gap} 单", packers_item["note"])
 
     def test_feasible_session_is_told_to_extend(self):
         plan, result = plan_for({"minutes_after": 180, "discount_after": 0.15, "packers": 3})

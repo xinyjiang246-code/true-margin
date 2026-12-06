@@ -1,7 +1,11 @@
 """活动门槛的自检：折扣、处理能力、库存分别卡在哪里。"""
 import unittest
 
-from backend.activity_threshold import DEFAULTS, evaluate, store_shape, unit_contribution
+import json
+from pathlib import Path
+
+from backend.activity_threshold import (DEFAULTS, evaluate, reference_band, scenario,
+                                        store_shape, unit_contribution)
 
 
 class ThresholdTest(unittest.TestCase):
@@ -88,6 +92,35 @@ class ThresholdTest(unittest.TestCase):
                                               DEFAULTS["discount_before"], DEFAULTS)
         self.assertGreater(contribution, 0)
         self.assertAlmostEqual(net, round(DEFAULTS["price"] * 0.85, 2))
+
+
+class ReferenceBandTest(unittest.TestCase):
+    """参照场不是一句"32 单"，要说清几场、中位多少、八成落在哪。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.store = json.loads((Path(__file__).resolve().parents[1] / "data" / "simulated-store.json")
+                               .read_text("utf-8"))
+
+    def test_band_comes_from_finished_sessions(self):
+        band = reference_band(self.store)
+        self.assertGreaterEqual(band["count"], 3)
+        self.assertLess(band["p10"], band["p50"])
+        self.assertLess(band["p50"], band["p90"])
+        self.assertAlmostEqual(band["p50"], 31.5, places=1)
+
+    def test_one_session_is_not_enough_for_a_band(self):
+        thin = dict(self.store, live_sessions=self.store["live_sessions"][:1])
+        self.assertIsNone(reference_band(thin))
+        result = evaluate(scenario(thin, {"sku": "HM-02"}))
+        self.assertIsNone(result["reference_band"])
+        self.assertIn("只有一场", result["reasons"][0])
+
+    def test_demand_scales_with_session_length(self):
+        two = scenario(self.store, {"sku": "HM-02", "minutes_after": 120})
+        three = scenario(self.store, {"sku": "HM-02", "minutes_after": 180})
+        self.assertEqual(two["reference_orders"], 63)
+        self.assertEqual(three["reference_orders"], 94)
 
 
 if __name__ == "__main__":

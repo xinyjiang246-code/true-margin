@@ -22,6 +22,7 @@ DEFAULTS = {
     "minutes_after": 180,
     "reference_orders": 63,
     "reference_minutes": 120,
+    "reference_band": None,
     "fixed_cost_per_hour": 30.00,
     "ad_spend_delta": 60.00,
     "commission_rate": 0.08,
@@ -103,6 +104,8 @@ def evaluate(p=None):
         "reference_orders": reference_orders,
         "reference_minutes": reference_minutes,
         "reference_per_hour": round(reference_per_hour, 1),
+        # 只有一场时这里为 None：页面就别装出"区间"，照实说样本不够。
+        "reference_band": p.get("reference_band"),
         "demand_estimate": reference_orders,
         "demand_basis": "reference_session",
         "demand_verified": False,
@@ -160,12 +163,14 @@ def evaluate(p=None):
         if not economics_ok:
             reasons.append(
                 f"追加时段每小时要卖 {threshold_per_hour:.1f} 单才回本，参照场每小时 "
-                f"{reference_per_hour:.1f} 单，够不到。")
+                f"{reference_per_hour:.1f} 单，够不到。"
+                + _band_sentence(p.get("reference_band"), reference_per_hour))
             blockers.append("经济门槛")
         else:
             reasons.append(
                 f"追加时段每小时卖 {threshold_per_hour:.1f} 单即可回本，参照场每小时 "
-                f"{reference_per_hour:.1f} 单，有空间。")
+                f"{reference_per_hour:.1f} 单，有空间。"
+                + _band_sentence(p.get("reference_band"), reference_per_hour))
     else:
         economics_ok = False
         growth = break_even / reference_orders if reference_orders else 0
@@ -284,6 +289,37 @@ if __name__ == "__main__":
     main()
 
 
+def _band_sentence(band, reference_per_hour):
+    """把"这个参照数有多稳"讲清楚；样本不够就直说不够，不编区间。"""
+    if not band:
+        return "（这家店只有一场可比的历史直播，这个数没有波动范围可参考。）"
+    return (f"（这家店 {band['count']} 场里，中位 {band['p50']:.1f}、"
+            f"八成落在 {band['p10']:.1f}–{band['p90']:.1f}；这是历史波动，不是对本场的预测。）")
+
+
+def _quantile(values, q):
+    """线性插值分位数；样本少于 3 场就不算，返回 None。"""
+    if not values or len(values) < 3:
+        return None
+    ordered = sorted(values)
+    pos = (len(ordered) - 1) * q
+    low = int(pos)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+
+
+def reference_band(store):
+    """这家店历史直播的每小时单量区间：中位与八成区间，样本少于 3 场就不给。"""
+    finished = [row for row in store.get("live_sessions", [])
+                if row.get("status") == "finished" and row.get("orders") and row.get("minutes")]
+    rates = [float(row["orders"]) / float(row["minutes"]) * 60 for row in finished]
+    if len(rates) < 3:
+        return None
+    return {"count": len(rates), "p10": round(_quantile(rates, 0.1), 1),
+            "p50": round(_quantile(rates, 0.5), 1), "p90": round(_quantile(rates, 0.9), 1),
+            "sessions": [row.get("session_id") for row in finished]}
+
+
 def scenario(store, params=None):
     """从店铺数据里把这一场直播的参数拼出来。"""
     params = params or {}
@@ -300,6 +336,7 @@ def scenario(store, params=None):
         "cost": sku.get("unit_cost_usd", base["cost"]),
         "inventory": stock.get("on_hand", base["inventory"]),
         "reference_orders": live.get("orders", base["reference_orders"]),
+        "reference_band": reference_band(store),
         "reference_minutes": live.get("minutes", base["reference_minutes"]),
         "minutes_before": live.get("minutes", base["minutes_before"]),
         "discount_before": live.get("discount", base["discount_before"]),
@@ -308,6 +345,12 @@ def scenario(store, params=None):
     })
     base.update(store_shape(store, sku["sku_id"]))
     base.update({k: v for k, v in params.items() if v is not None})
+    # 参照场是两小时 63 单，不能直接当三小时的预计量：按每小时中位折算到这一场的时长。
+    band = base.get("reference_band")
+    rate = band["p50"] if band else (
+        float(base["reference_orders"]) / float(base["reference_minutes"] or 120) * 60)
+    if rate and base.get("minutes_after"):
+        base["reference_orders"] = int(round(rate * float(base["minutes_after"]) / 60))
     return base
 
 

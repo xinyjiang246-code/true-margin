@@ -71,10 +71,11 @@ class ActivityDeliveryFlow(unittest.TestCase):
         rows = {row["label"]: row for row in data["sheet"]["rows"]}
         # 执行单写 2.5 小时，不能退回原方案 2 小时。
         self.assertEqual(rows["直播时长"]["value"], "2.5 小时")
-        # 备货与库存余按同一份需求算：420 − 34 = 386，不是另一版的「剩 369 件」。
-        self.assertIn("34 件", rows["上架件数（建议备货）"]["value"])
-        self.assertIn("余 386 件", rows["上架件数（建议备货）"]["note"])
-        self.assertNotIn("369", data["preview"])
+        # 备货与库存余按同一份需求算：活动页的 sku_units 多少，执行单就写多少。
+        units = activity["sku_units"]
+        self.assertIn(f"{units} 件", rows["上架件数（建议备货）"]["value"])
+        self.assertIn(f"余 {int(activity['inventory']) - units} 件",
+                      rows["上架件数（建议备货）"]["note"])
         # 交运日从这一场（12-12）起算，不能早于活动当天。
         self.assertGreaterEqual(rows["最晚交承运商"]["value"], "2026-12-12")
 
@@ -89,8 +90,10 @@ class ActivityDeliveryFlow(unittest.TestCase):
         self.assertEqual(ledger["backlog_minutes"], 100)
         self.assertEqual(ledger["free_minutes"], 100)
         self.assertEqual(ledger["free_orders"], activity["capacity"])
-        self.assertEqual(ledger["demand_minutes"], 315)
-        self.assertEqual(ledger["gap_orders"], 43)
+        # 需求分钟数由「预计单量 × 每单分钟」推出来，和活动页同一份需求。
+        self.assertEqual(ledger["demand_minutes"], round(activity["demand_estimate"] * 5))
+        self.assertEqual(ledger["gap_orders"],
+                         max(0, round(activity["demand_estimate"] - activity["capacity"])))
 
     def test_alternatives_are_computed_not_hardcoded(self):
         status, activity = self.post("/api/investigation/activity", {
@@ -100,10 +103,11 @@ class ActivityDeliveryFlow(unittest.TestCase):
         rows = activity["alternatives"]
         self.assertGreaterEqual(len(rows), 3)
         first = rows[0]
-        self.assertEqual(first["title"], "加 1 个打包位")
-        self.assertEqual(first["params"]["packers"], 2)
-        self.assertEqual(first["capacity"], activity["capacity"] + 36)
-        self.assertEqual(first["gap_orders"], 0)
+        # 第一套备选要真的加人、真的多接单，数字由同一套计算得出。
+        self.assertGreater(first["params"]["packers"], activity["params"]["packers"])
+        self.assertGreater(first["capacity"], activity["capacity"])
+        self.assertEqual(first["gap_orders"],
+                         max(0, round(activity["demand_estimate"] - first["capacity"])))
         # 每套都能原样套回开关，不是只给一段建议文字。
         self.assertEqual(set(first["params"]), {"minutes_after", "discount_after", "packers"})
 

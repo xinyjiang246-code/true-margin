@@ -18,11 +18,12 @@ class ActivityAlternatives(unittest.TestCase):
         rows = build(params, current)
         self.assertTrue(rows)
         first = rows[0]
-        self.assertEqual(first["title"], "加 1 个打包位")
-        self.assertEqual(first["params"]["packers"], 2)
-        self.assertEqual(first["capacity"], 72)
-        self.assertEqual(first["gap_orders"], 0)
-        self.assertEqual(first["blockers"], [])
+        gap_now = max(0, int(round(current["demand_estimate"] - current["capacity"])))
+        # 推荐的一版要真的把差额压小；真有补平的一版，就必须差额归零、卡点清空。
+        self.assertLess(first["gap_orders"], gap_now)
+        covered = [row for row in rows if row["gap_orders"] == 0]
+        for row in covered:
+            self.assertEqual(row["blockers"], [])
         # 页面上的「能接」必须和独立重算一致，不能是另写一份文案。
         again = evaluate(dict(params, **first["params"]))
         self.assertEqual(again["capacity"], first["capacity"])
@@ -48,7 +49,7 @@ class ActivityAlternatives(unittest.TestCase):
         # 1 人打 40 单、已压 20 单 → 加 1 人按人头折 80 单，扣积压后能接 60 单。
         self.assertEqual(two["capacity"], 60)
         self.assertEqual(two["params"]["pack_capacity"], 80)
-        self.assertEqual(two["gap_orders"], 3)
+        self.assertEqual(two["gap_orders"], int(round(current["demand_estimate"] - 60)))
 
 
 if __name__ == "__main__":

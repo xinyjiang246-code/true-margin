@@ -91,8 +91,12 @@ def attach(source, rows, provider="external"):
     from .live_schedule import _clean  # 复用同一套校验，避免两处口径漂移
 
     clean = _clean(_normalize(rows))
+    today = date.today().isoformat()
     for row in clean:
         row["origin"] = "外部"
+        # 平台多半不交「今天/已播/待播」，这里按日期补，免得整张表都写待播。
+        if row.get("status") not in ("今天", "已播"):
+            row["status"] = "今天" if row["date"] == today else ("已播" if row["date"] < today else "待播")
     payload = _read()
     payload[source or "sample"] = {
         "provider": str(provider or "external")[:40],

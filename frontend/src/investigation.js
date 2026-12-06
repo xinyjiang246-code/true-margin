@@ -118,7 +118,7 @@ async function loadSchedule() {
   }
 }
 
-const SCHED_ORIGIN = {店铺场次: 'data', 生成: 'gen', 手动: ''};
+const SCHED_ORIGIN = {店铺场次: 'data', 生成: 'gen', 外部: 'ext', 手动: ''};
 
 function renderSchedule() {
   const table = byId('sched-table');
@@ -146,6 +146,8 @@ function renderSchedulePort(data) {
   const port = data.port || {};
   const contract = port.contract || {};
   const external = port.mode === 'external';
+  const summary = byId('sched-contract').querySelector('summary');
+  if (summary) summary.textContent = external ? '真实店铺排期接口（已接入，只读）' : '真实店铺排期接口（已预留，当前未接入）';
   box.innerHTML = external
     ? `<span class="live">已接入</span> 排期来自 <b>${esc(port.provider || '外部')}</b>，`
       + `${port.rows || 0} 场，${esc(port.updated_at || '')} 更新；平台那边改了要重新接一次。`
@@ -238,7 +240,8 @@ function renderTimeline(s) {
     `${esc(item.name)} ${item.days_to >= 0 ? `还有 ${item.days_to} 天` : '已结束'}`).join(' · ');
   parts.push(`<span class="tl-note">${events ? `活动日历：${events}。` : ''}` +
     `本场${s.kind === '大促场' ? '踩在活动窗口里，看加时和折扣值不值' : '是日常场，先看这一天发不发得完'}；` +
-    `每天都有直播的话，日常场和大促场的目标不同，排期表还没导入，导入后才能按天列出每场的目的。</span>`);
+    `每天都有直播，日常场和大促场的目的不同，下面排期表按天分开写了；点某行的「用这行算」，` +
+    `就把那场的时长和折扣带进上面的问句。</span>`);
   box.innerHTML = parts.join('');
   box.hidden = false;
 }
@@ -370,7 +373,7 @@ function renderPlanDiff(d) {
       return `<tr><td>${esc(label)}</td><td class="num">${esc(before)}</td>`
         + `<td class="num${diff ? ' chg' : ''}">${esc(after)}</td><td>${mark}</td></tr>`;
     }).join('') + '</tbody>'
-    + `<tfoot><tr><td colspan="4">共 ${changed} 项变化；原方案按这场原定时长与折扣重算，不是上一轮页面的缓存。</td></tr></tfoot>`;
+    + `<tfoot><tr><td colspan="4">共 ${changed} 项变化；按原方案和这一版逐项对照。</td></tr></tfoot>`;
   byId('activity-diff').hidden = false;
 }
 
@@ -398,9 +401,9 @@ function renderAlternatives(d) {
         + `<td class="num">${Math.round(Number(alt.discount_after) * 100)}%</td>`
         + `<td class="num">${esc(alt.packers)} 人</td>`
         + `<td class="num">${esc(alt.capacity)} 单</td>`
-        + `<td class="num${gap ? ' chg' : ''}">${gap ? `还差 ${esc(gap)}` : '0'}</td>`
+        + `<td class="num${gap ? ' chg' : ' ok'}">${gap ? `还差 ${esc(gap)}` : '0'}</td>`
         + `<td class="num">${unit}${Number(alt.unit_contribution).toFixed(2)}</td>`
-        + `<td class="${bad ? 'neg' : ''}">${esc(alt.verdict || '')}</td>`
+        + `<td class="${bad ? 'neg' : 'ok'}">${esc(alt.verdict || '')}</td>`
         + `<td><button type="button" data-alt="${index}">用这套</button></td></tr>`;
     }).join('') + '</tbody>'
     + '<tfoot><tr><td colspan="9">这几套只是把可调的旋钮多走几步；外部条件变了，数会跟着变，不能当成承诺。</td></tr></tfoot>';
@@ -480,6 +483,35 @@ function renderActivity(d) {
   verdict.textContent = d.answer.verdict || '';
   verdict.dataset.tone = d.answer.tone || 'muted';
   byId('activity-reason').textContent = d.answer.lead || '';
+
+  // 这一轮是谁读的：规则 / 模型 / 一句都没读出来。读不到就别装懂。
+  const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
+  const read = (d.read && typeof d.read === 'object')
+    ? d.read : { by: d.source === 'model' ? 'model' : 'rule' };
+  // 只说店主能改的四样；库存这类内部补的参数不往外念。
+  const appliedNames = (read.applied || []).filter(key => manualNames[key]).map(key => manualNames[key]);
+  const readLine = byId('activity-read');
+  if (readLine) {
+    if (Array.isArray(d.manual) && d.manual.length) {
+      readLine.textContent = `这一轮按你刚改的${d.manual.map(key => manualNames[key] || key).join('、')}算，问句只作背景。`;
+      readLine.dataset.by = 'manual';
+    } else if (read.by === 'none') {
+      readLine.textContent = `没提取到参数（“${read.said || ''}”）。我只认：多播多久、折扣多深、`
+        + '几个人打包、主推哪款；这四样之外的说法，我听不懂就不装懂。';
+      readLine.dataset.by = 'none';
+    } else if (read.by === 'model') {
+      readLine.textContent = '这句由模型读成参数'
+        + (appliedNames.length ? `（${appliedNames.join('、')}）` : '')
+        + '；模型只提参数，钱和单量仍由计算器算。';
+      readLine.dataset.by = 'model';
+    } else {
+      readLine.textContent = '这句由本地规则读成参数'
+        + (appliedNames.length ? `（${appliedNames.join('、')}）` : '')
+        + '，模型这一轮没参与；开关和它是同一组数，改哪个都算同一笔账。';
+      readLine.dataset.by = 'rule';
+    }
+    readLine.hidden = false;
+  }
   if (d.unread) {
     // 没读懂就不摆出一个「判断」：下面是上一组参数的结果，不是这这句话的答案。
     verdict.textContent = '这句没读懂';
@@ -577,6 +609,10 @@ function renderActivity(d) {
     rows.push(['库存推算', stock.weeks_to_clear
       ? `按近 8 周周销算，清完要 ${stock.weeks_to_clear} 周` : '没有足够的销量记录']);
   }
+  const band = d.reference_band;
+  rows.push(['参照场', band
+    ? `这家店 ${band.count} 场历史直播，中位 ${band.p50.toFixed(1)}、八成落在 ${band.p10.toFixed(1)}–${band.p90.toFixed(1)} 单/小时；波动是历史波动，不是对本场的预测`
+    : '只有 1 场历史直播，这个数没有波动范围可参考']);
   rows.push(['打包口径', '只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算']);
   rows.push(['没算进去', '少一个出镜主播对成交的影响、临时工上手慢，都偏乐观']);
   if (Array.isArray(d.blockers)) rows.push(['卡在哪', d.blockers.length ? d.blockers.join('、') : '没有卡点']);
@@ -823,6 +859,7 @@ function cell(row, text, className) {
 }
 
 function head(table, labels, numeric = []) {
+  const thead = document.createElement('thead');
   const tr = document.createElement('tr');
   labels.forEach((label, index) => {
     const th = document.createElement('th');
@@ -830,7 +867,8 @@ function head(table, labels, numeric = []) {
     if (numeric.includes(index)) th.className = 'num';
     tr.append(th);
   });
-  table.replaceChildren(tr);
+  thead.append(tr);
+  table.replaceChildren(thead);
   return tr;
 }
 
@@ -1291,7 +1329,7 @@ function renderDiagnosis(data) {
     label.className = 'label';
     label.textContent = '模型结论未通过数字校验，已隐藏';
     const text = document.createElement('span');
-    text.textContent = `${verdictText} 本轮证据与待核项仍可查看，也可重新核查。`;
+    text.textContent = `${verdictText} 这次证据和待核项仍可查看，也可重新核查。`;
     verdict.append(label, text);
   } else {
     verdict.textContent = verdictText;
@@ -2252,7 +2290,7 @@ byId('tracking-extract').onclick = async () => {
     if (!response.ok) throw new Error(result.error?.message || '无法提取轨迹。');
     // 谁读的要说清：模型只挑一行原文，是否算首扫、时间是否在窗口内仍由规则判。
     const who = result.mode === 'demo'
-      ? '这一轮是本地替身读的（演示，不联网）。'
+      ? '下面这段是按原文摘的；算不算首扫、时间在不在窗口内，仍按时间窗口判。'
       : '下面只摘出这一行原文；算不算首扫、时间在不在窗口内，仍按规则判。';
     byId('tracking-status').textContent = who + result.message;
     if (result.status !== 'ready') return;
@@ -2516,17 +2554,23 @@ function settingMsg(id, text, tone) {
 function paintSettings(data) {
   settingsCache = data;
   const model = data.model || {};
-  const demo = model.mode === 'demo';
   const state = byId('model-state');
-  state.replaceChildren();
-  const dot = document.createElement('span');
-  dot.className = `state-dot${model.configured ? ' on' : ''}`;
-  const words = demo
-    ? `演示模式：模型调用由本地替身接管，不联网。已保存的接口 ${model.host || '—'} · ${model.model || '—'} · 密钥 ${model.key_tail || '未设置'}（${model.key_from || '—'}）。要真跑，启动时去掉 --demo-model。`
-    : model.configured
-      ? `已配置：${model.host} · ${model.model} · 密钥 ${model.key_tail}（${model.key_from}）。页面不会回显完整密钥。`
-      : '还没有配置模型：接口地址、模型名、密钥三项都要有；不配也能用规则模式跑完整个核查。';
-  state.append(dot, document.createTextNode(words));
+  state.textContent = model.configured
+    ? `已接上 ${model.host} · ${model.model}。密钥只存本机，不回显完整值。`
+    : '还没配置模型；不配也能用规则把这场算完。';
+
+  // 接口接了就要看得出有没有被调用；演示模式不许假装在联网。
+  const callsLine = byId('model-calls');
+  if (callsLine) {
+    const trace = data.trace || {};
+    const calls = Number(trace.calls || 0);
+    const demo = model.mode === 'demo';
+    callsLine.textContent = !calls
+      ? '本轮还没有调用记录——算一次活动或核一单，这里会记下来。'
+      : (demo
+        ? `本轮共记下 ${calls} 次调用；演示模式下由本地替身扮演模型，实际联网 0 次。`
+        : `本轮共记下 ${calls} 次调用，其中模型读的 ${Number(trace.model_calls || 0)} 次。`);
+  }
 
   if (!byId('model-endpoint').value) byId('model-endpoint').value = model.endpoint || '';
   if (!byId('model-name').value) byId('model-name').value = model.model || '';
@@ -2629,7 +2673,108 @@ async function loadSettings() {
   } catch (error) {
     settingMsg('model-msg', `读配置失败：${error.message}`, 'warn');
   }
+  loadFeed();
 }
+
+// ---- 直播排期接口：用户自己填地址和鉴权，服务端转发，只读场次 ----
+async function loadFeed() {
+  const state = byId('feed-state');
+  if (!state) return;
+  try {
+    const response = await fetch(`/api/investigation/feed?source=${encodeURIComponent(sourceId)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '读不到接口配置');
+    paintFeed(data);
+  } catch (error) {
+    state.textContent = `接口配置没读出来：${error.message}`;
+  }
+}
+
+function paintFeed(data) {
+  const config = data.config || {};
+  const port = data.port || {};
+  byId('feed-state').textContent = config.configured
+    ? `已配接口：${config.method} ${config.url}${config.token_tail ? `，Token ${config.token_tail}` : '，无鉴权'}；`
+      + `当前排期${port.mode === 'external' ? `来自 ${port.provider || '外部'}（${port.rows || 0} 场）` : '还是本机生成，点「测试并接入」才会换'}。`
+    : '还没配接口。填地址后先「测试拉取」，能读到再「测试并接入」；不知道填什么就点「填本机示例」跑一遍。';
+  for (const [id, value] of [['feed-url', config.url], ['feed-header', config.header]]) {
+    const box = byId(id);
+    if (box && !box.value) box.value = value || '';
+  }
+  if (byId('feed-method') && config.method) byId('feed-method').value = config.method;
+  const token = byId('feed-token');
+  if (token && config.token_tail) token.placeholder = `已保存 ${config.token_tail}，要换就贴新的`;
+}
+
+async function postFeed(body) {
+  const response = await fetch('/api/investigation/feed', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({source: sourceId, actor: actor(), ...body}),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message || '接口没有保存');
+  return data;
+}
+
+function feedForm() {
+  return {url: byId('feed-url').value.trim(), method: byId('feed-method').value,
+          header: byId('feed-header').value.trim(), token: byId('feed-token').value.trim()};
+}
+
+async function feedPull(testOnly) {
+  const form = feedForm();
+  if (!form.url) { settingMsg('feed-msg', '先填接口地址。', 'warn'); return; }
+  settingMsg('feed-msg', testOnly ? '正在拉一次看前几场…' : '正在拉取并接入排期…', '');
+  try {
+    await postFeed({action: 'save', ...form});
+    byId('feed-token').value = '';
+    const data = await postFeed({action: testOnly ? 'test' : 'pull'});
+    const result = data.result || {};
+    const preview = (result.preview || []).map(row =>
+      `${row.date} ${row.purpose || '（没写目的）'} ${row.minutes || '—'} 分钟`).join('；');
+    if (testOnly) {
+      settingMsg('feed-msg', `读到了 ${result.count} 场：${preview}。确认没问题再点「测试并接入」。`, 'ok');
+    } else {
+      settingMsg('feed-msg', `已接入 ${result.count} 场，排期表已换成 ${result.provider} 的数据。`, 'ok');
+      await loadSchedule();
+    }
+    paintFeed({config: data.config, port: data.port});
+  } catch (error) {
+    settingMsg('feed-msg', `没成功：${error.message}`, 'warn');
+  }
+}
+
+byId('feed-example').onclick = () => {
+  byId('feed-url').value = `${location.origin}/api/investigation/feed/mock`;
+  byId('feed-method').value = 'GET';
+  byId('feed-header').value = '';
+  byId('feed-token').value = '';
+  settingMsg('feed-msg', '已填本机示例地址（返回 3 场演示数据）。点「测试拉取」就能看到效果。', '');
+};
+byId('feed-save').onclick = async () => {
+  const form = feedForm();
+  if (!form.url) { settingMsg('feed-msg', '先填接口地址。', 'warn'); return; }
+  try {
+    await postFeed({action: 'save', ...form});
+    byId('feed-token').value = '';
+    settingMsg('feed-msg', '接口已保存到本机。点「测试拉取」看能不能读到。', 'ok');
+    loadFeed();
+  } catch (error) {
+    settingMsg('feed-msg', `没有保存：${error.message}`, 'warn');
+  }
+};
+byId('feed-test').onclick = () => feedPull(true);
+byId('feed-pull').onclick = () => feedPull(false);
+byId('feed-clear').onclick = async () => {
+  try {
+    await postFeed({action: 'clear'});
+    settingMsg('feed-msg', '接口已断开，排期回到按店铺生成。', 'ok');
+    await loadSchedule();
+    loadFeed();
+  } catch (error) {
+    settingMsg('feed-msg', `断开失败：${error.message}`, 'warn');
+  }
+};
 
 if (byId('actor').value === '') byId('actor').value = actor();
 byId('actor').onchange = event => {

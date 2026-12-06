@@ -492,8 +492,17 @@ def _cards(result, params, focus, unit, ranking=None):
                  else (f"{window:.0f} 分钟打包窗口" + (f"，已扣积压 {backlog} 单" if backlog else "")),
          "key": "capacity", "hot": demand > cap},
         {"label": "预计能卖", "value": f"{demand:.0f} 单",
-         "note": "按参照场折算，需求未验证", "key": "demand"},
+         "note": _demand_note(result), "key": "demand"},
     ]
+
+
+def _demand_note(result):
+    """预计能卖的依据：几场参照、八成落在哪。样本不够就直说。"""
+    band = result.get("reference_band")
+    if not band:
+        return "只有一场历史参照，需求未验证"
+    return (f"按 {band['count']} 场中位折算（八成 {band['p10']:.1f}–{band['p90']:.1f} 单/小时），"
+            "需求未验证")
 
 
 def answer(result, params, intent, ranking=None, currency="USD"):

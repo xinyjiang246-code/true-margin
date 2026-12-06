@@ -27,6 +27,7 @@ from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
 from . import vision_extract
 from . import schedule as store_schedule
+from . import live_feed
 from . import live_port
 from . import live_schedule
 from .activity_threshold import evaluate as evaluate_activity, scenario
@@ -79,6 +80,13 @@ LOCAL_PAGES = {
 }
 MAX_BODY = 16384
 UPLOAD_BODY = MAX_FILE * 4 // 3 + 8192
+
+# 「测试接口」用的示例场次：和演示店的日期一致，填本机示例地址就能跑通整条链路。
+FEED_MOCK = [
+    {"starts_at": "2026-12-06", "live_title": "周末场（接口示例）", "duration_minutes": 120, "discount_rate": 0.15},
+    {"starts_at": "2026-12-10", "live_title": "自播前预热（接口示例）", "duration_minutes": 120, "discount_rate": 0.15},
+    {"starts_at": "2026-12-12", "live_title": "年末自播（接口示例）", "duration_minutes": 180, "discount_rate": 0.18},
+]
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -440,7 +448,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif self.server.investigation_only and route not in ("/investigation", "/investigation.js", "/api/investigation",
                                                               "/api/investigation/triage", "/api/investigation/template",
                                                               "/api/trace", "/api/config", "/api/plugins", "/api/audit",
-                                                              "/api/investigation/schedule"):
+                                                              "/api/investigation/schedule",
+                                                              "/api/investigation/feed",
+                                                              "/api/investigation/feed/mock"):
             self._error(404, "预提交运行包仅提供履约调查。")
         elif route in ("/", "/offline"):
             html = self.server.live_html if route == "/" else self.server.offline_html
@@ -477,6 +487,13 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         elif route in ("/api/config", "/api/plugins", "/api/audit"):
             self._json(200, self._settings(route))
+        elif route == "/api/investigation/feed":
+            source = query.get("source") or "sample"
+            self._json(200, {"config": live_feed.status(source), "port": live_port.status(source)})
+            return
+        elif route == "/api/investigation/feed/mock":
+            self._json(200, {"items": FEED_MOCK})
+            return
         elif route == "/api/investigation/schedule":
             try:
                 _, store, _state = self._source(query=query)
@@ -529,6 +546,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/extract-image",
                         "/api/investigation/tracking", "/api/investigation/schedule",
+                        "/api/investigation/feed",
                         "/api/investigation/clarify", "/api/investigation/feishu",
                         "/api/investigation/feishu-message", "/api/investigation/open-feishu",
                         "/api/investigation/feishu-config", "/api/investigation/feishu-test",
@@ -609,6 +627,24 @@ class DemoHandler(BaseHTTPRequestHandler):
                 store_audit.record("profile", request.get("actor"), picked["title"], {"id": wanted})
                 self._json(200, {"profile": {"id": picked["id"], "title": picked["title"],
                                              "version": picked["version"]}})
+                return
+            if self.path == "/api/investigation/feed":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                source = request.get("source") or "sample"
+                action = request.get("action") or "save"
+                result = None
+                if action == "clear":
+                    live_feed.clear(source)
+                elif action in ("test", "pull"):
+                    result = live_feed.fetch(source, pull=action == "pull")
+                else:
+                    live_feed.save(source, request.get("url"), request.get("method"),
+                                   request.get("header"), request.get("token"), request.get("actor"))
+                store_audit.record("config", request.get("actor"), f"排期接口（{source}）",
+                                   {"action": action}, source=source)
+                self._json(200, {"config": live_feed.status(source), "port": live_port.status(source),
+                                 "result": result})
                 return
             if self.path == "/api/investigation/schedule":
                 if not isinstance(request, dict):

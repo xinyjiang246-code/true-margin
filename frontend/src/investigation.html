@@ -220,8 +220,6 @@ font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;color:
 .setting-actions button{padding:7px 14px;font-size:12.5px}
 .setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
 .setting-msg.ok{color:#00a344}.setting-msg.warn{color:#c4620a}
-.state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:6px}
-.state-dot.on{background:#00b42a}
 .plugin-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12px}
 .plugin-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .plugin-list code{font-family:inherit;color:var(--faint);font-size:11px}
@@ -524,7 +522,8 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .alt-head h4{margin:0;font-size:13px}
 .alt-head p{margin:0;font-size:12px;color:var(--faint)}
 #activity-alternatives td.alt-name{min-width:190px}
-#activity-alternatives td.neg{color:#b4261b;font-weight:600}
+#activity-alternatives td.neg{color:#b4261b;font-weight:650}
+#activity-alternatives td.ok{color:#1a7f45;font-weight:650}
 #activity-alternatives td.alt-name small{display:block;color:var(--faint);font-size:11px;margin-top:2px}
 #activity-alternatives tr.pick td{background:var(--wash)}
 #activity-alternatives button{padding:4px 8px;border:1px solid var(--control);border-radius:5px;background:var(--paper);font:12px/1.2 inherit;cursor:pointer;white-space:nowrap}
@@ -558,8 +557,9 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .sched-table th{text-align:left;color:var(--sub);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .sched-table td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .sched-table input,.sched-table select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff;color:var(--ink)}
-.sched-table input[type=date]{min-width:148px}
-.sched-table th:nth-child(3),.sched-table td:nth-child(3){width:38%}
+.sched-table input[type=date]{min-width:138px}
+.sched-table th:nth-child(3),.sched-table td:nth-child(3){width:35%}
+.sched-table td:nth-child(2),.sched-table td:nth-child(6){white-space:nowrap}
 .sched-table input.num{width:74px;text-align:right}
 .sched-table .purpose{min-width:220px}
 .sched-table tr.today td{background:#fff7e6}
@@ -567,6 +567,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .sched-badge{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
 .sched-badge.data{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
 .sched-badge.gen{border-color:#f3d19e;background:#fff7e6;color:#b45309}
+.sched-badge.ext{border-color:#bcd4ff;background:#eef4ff;color:#0e42d2}
 .sched-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .sched-actions .primary{background:var(--blue);color:#fff;border:1px solid var(--blue)}
 .sched-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
@@ -580,6 +581,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .sched-contract code{font:12px/1.6 ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:0 4px}
 .sched-contract ul{margin:4px 0;padding-left:18px}
 .sched-ops{white-space:nowrap}
+.sched-ops .link{font-size:12px}
 .sched-ops .link+.link{margin-left:8px}
 .timeline{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;color:var(--sub)}
 .timeline .tl{display:inline-flex;align-items:baseline;gap:5px;padding:4px 9px;border:1px solid var(--line);
@@ -637,7 +639,6 @@ border-radius:6px;background:#fff}
 .answer .act-go{grid-column:2;grid-row:2;text-align:right}
 }
 /* 活动页：分步过程动效 */
-@keyframes step-in{to{opacity:1;transform:none}}
 /* 活动页：定稿与执行单闭环 */
 .decision-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule)}
 .decision-bar .sub{font-size:11.5px;color:var(--faint)}
@@ -674,6 +675,62 @@ border-radius:6px;background:#fff}
 .side-nav a[aria-current="page"] .nav-mark.trace-mark{background:#fff;color:#165dff}
 .side-nav a[aria-current="page"] .nav-mark.trace-mark.error{color:#f53f3f}
 .side-nav a[aria-current="page"] .nav-mark.trace-mark.pending{color:#ff7d00}
+
+/* ---- 表格：行、列和数值要有层次，不再是一张淡淡的网 ---- */
+table{background:var(--paper);border:1px solid #dfe3e9}
+thead th{background:#e7ecf2;color:#344054;font-size:11.5px;font-weight:650;letter-spacing:.03em;
+  padding:10px 12px;border-bottom:2px solid #c3cad4;border-right:1px solid #dfe3e9;vertical-align:middle}
+thead th:last-child{border-right:0}
+tbody td{padding:11px 12px;border-bottom:1px solid #e1e5eb;border-right:1px solid #edf0f4;
+  vertical-align:middle;background:var(--paper)}
+tbody td:last-child{border-right:0}
+tbody tr:nth-child(even) td{background:#fafbfc}
+tbody tr:hover td{background:#f1f6ff}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+tbody tr.hi td,tbody tr.hi:hover td{background:#fff3e6}
+td.num,th.num{font-family:inherit;font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:0}
+tfoot td{background:#f7f8fa;border-top:2px solid #dfe3e9;border-right:0;color:var(--faint);
+  font-size:11.5px;line-height:1.6;padding:9px 12px}
+#activity-diff th:nth-child(2),#activity-diff td:nth-child(2){background:#f9fafb;color:#4e5969}
+#activity-diff th:nth-child(3),#activity-diff td:nth-child(3){background:#edf5ff;font-weight:650}
+#activity-diff td:nth-child(4){font-weight:650}
+#activity-diff td.chg{color:#b4261b}
+#activity-alternatives th{padding:9px 10px}
+#activity-alternatives td{padding:9px 10px}
+#activity-alternatives td.num{font-weight:650}
+#activity-alternatives tr:hover td{background:#eef5ff}
+#sched-table th{background:#e7ecf2;color:#344054;font-size:11px;font-weight:650;padding:8px 9px;
+  border-bottom:2px solid #c3cad4}
+#sched-table td{padding:8px 9px;border-right:1px solid #edf0f4}
+#sched-table td:last-child{border-right:0}
+#sched-table tr.today td{background:#fff4e6}
+#sched-table tr.today td:first-child{box-shadow:inset 3px 0 0 #ff7d00}
+#sched-table tr.done td{color:var(--faint)}
+#triage th{background:#e7ecf2;color:#344054;font-size:11.5px;font-weight:650;border-bottom:2px solid #c3cad4}
+#triage tbody td{border-right:1px solid #edf0f4}
+#triage tbody td:last-child{border-right:0}
+#triage tbody tr:nth-child(even) td{background:#fafbfc}
+#triage tbody tr:nth-child(even) td:first-child{background:#fafbfc}
+#triage tbody tr:hover td{background:#f1f6ff}
+#triage tbody tr:hover td:first-child{background:#f1f6ff}
+.decision table{border:1px solid #dfe3e9}
+.decision th{background:#e7ecf2;color:#344054;font-size:11px;font-weight:650;border-bottom:2px solid #c3cad4}
+.decision td{padding:8px 10px;border-right:1px solid #edf0f4}
+.decision td:last-child{border-right:0}
+.decision td:first-child{font-weight:600;color:var(--ink)}
+.decision td:nth-child(2){font-weight:650;color:var(--ink);background:#f7faff}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0;margin:10px 0 0;
+  border:1px solid #dfe3e9;border-radius:8px;overflow:hidden;background:var(--paper)}
+.kv dt{margin:0;padding:8px 10px;background:#f4f6f9;color:#344054;font-weight:600;
+  border-bottom:1px solid #e1e5eb;border-right:1px solid #dfe3e9}
+.kv dd{margin:0;padding:8px 10px;border-bottom:1px solid #e1e5eb;background:var(--paper)}
+.kv dt:nth-last-of-type(1),.kv dd:nth-last-of-type(1){border-bottom:0}
+.metrics .k{font-weight:600;color:#4e5969}
+.metrics .v{font-size:23px}
+@media(max-width:620px){
+  thead th,tbody td{padding-left:9px;padding-right:9px}
+  .kv{grid-template-columns:112px minmax(0,1fr)}
+}
 </style>
 <script src="/investigation.js" defer></script>
 </head>
@@ -806,6 +863,7 @@ border-radius:6px;background:#fff}
         这一场还没播。下面是拿历史参照场、库存和打包产能外推的估计，不是已经发生的事实；播完用实际数回填，才知道准不准。
       </p>
       <p class="why" id="activity-reason"></p>
+      <p class="ai-read" id="activity-read" hidden></p>
       <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
       <div class="ledger" id="activity-ledger" hidden></div>
@@ -1064,6 +1122,7 @@ border-radius:6px;background:#fff}
     <div class="card">
       <h3>模型接口</h3>
       <p class="source-note" id="model-state">正在读配置…</p>
+      <p class="source-note" id="model-calls"></p>
       <div class="setting-cell">
         <label for="model-endpoint">接口地址</label>
         <input id="model-endpoint" placeholder="https://api.deepseek.com/chat/completions" autocomplete="off">
@@ -1159,6 +1218,39 @@ border-radius:6px;background:#fff}
       </div>
       <p class="setting-msg" id="oauth-msg" role="status"></p>
       <p class="setting-msg">凭证只写本机 data/shop-credentials.json（权限 600），页面只显示令牌尾号。填了授权码就走真实换 token；只贴 access_token 就直接接上，重启后仍生效。</p>
+    </div>
+
+    <div class="card" id="settings-feed">
+      <h3>直播排期接口</h3>
+      <p class="source-note" id="feed-state">正在读接口配置…</p>
+      <div class="setting-grid">
+        <div class="setting-cell wide">
+          <label for="feed-url">接口地址</label>
+          <input id="feed-url" type="text" autocomplete="off" spellcheck="false"
+            placeholder="https://你的服务/api/live-sessions，返回 JSON 数组即可">
+        </div>
+        <div class="setting-cell">
+          <label for="feed-method">请求方式</label>
+          <select id="feed-method"><option value="GET">GET</option><option value="POST">POST</option></select>
+        </div>
+        <div class="setting-cell">
+          <label for="feed-header">鉴权头</label>
+          <input id="feed-header" type="text" autocomplete="off" placeholder="Authorization，没有就留空">
+        </div>
+        <div class="setting-cell wide">
+          <label for="feed-token">Token</label>
+          <input id="feed-token" type="password" autocomplete="off" placeholder="只写本机，不回显；保存后只显示尾号">
+        </div>
+      </div>
+      <div class="setting-actions">
+        <button id="feed-save" type="button">保存接口</button>
+        <button id="feed-test" type="button" class="ghost">测试拉取</button>
+        <button id="feed-pull" type="button">测试并接入</button>
+        <button id="feed-clear" type="button" class="ghost">断开</button>
+        <button id="feed-example" type="button" class="ghost">填本机示例</button>
+      </div>
+      <p class="setting-msg" id="feed-msg" role="status"></p>
+      <p class="setting-msg">接口由本机服务转发，页面不会直连第三方；只读场次，不写回平台。返回数组，或 <code>data / items / rows / sessions</code> 里的数组；字段名见排期表下面的「真实店铺排期接口」。地址和 Token 只写本机 data/live-feed.json（600）。</p>
     </div>
 
     <div class="card">

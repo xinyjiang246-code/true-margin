@@ -32,3 +32,5 @@ data/case-state.json
 # ---- 走查/录制中间帧（每次重跑都会新生成，体积大且无引用）----
 output/**/frames/
 data/live-schedule.json
+data/live-port.json
+data/live-feed.json
