@@ -8,9 +8,11 @@
    编造的「12%」不能再借日期里的「12」过关。
 """
 
+import json
 import unittest
+from pathlib import Path
 
-from backend.activity_threshold import scenario, store_shape
+from backend.activity_threshold import evaluate, scenario, store_shape
 from backend.clarify import OPENERS, PROPOSAL_LABELS
 from backend.contracts import InputError
 from backend.store_investigation import _untraceable
@@ -251,6 +253,63 @@ class NumberBacktrackTest(unittest.TestCase):
 
     def test_amount_string_counts_as_stat(self):
         self.assertEqual(_untraceable("这单实付 24.00 美元。", self.PAYLOADS), [])
+
+
+class ReviewCounterexampleTest(unittest.TestCase):
+    """评审当场能复现的三组反例，锁住「同一页的数字不能推翻自己的结论」。
+
+    1. 播 4 小时、折扣 18%、3 人打包：保本 143 单 > 按历史折算 126 单，不能给可以延；
+    2. 只有未来计划变长：历史时速始终 31.5，计划场折算单独记；
+    3. 从 2 小时缩到 1 小时：走缩场分支，不能读成「这就是原方案」。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.store = json.loads((root / "data" / "simulated-store.json").read_text(encoding="utf-8"))
+
+    def ev(self, controls):
+        return evaluate(scenario(self.store, dict(controls, sku="HM-02")))
+
+    def test_four_hours_deeper_discount_is_not_called_extendable(self):
+        result = self.ev({"minutes_after": 240, "discount_after": 0.18, "packers": 3})
+        self.assertEqual(result["recommendation"], "no_go")
+        self.assertIn("经济门槛", result["blockers"])
+        # 卖满历史也到不了保本：门槛 143，计划 126。
+        self.assertGreater(result["break_even_total"], result["planned_orders"])
+
+    def test_history_rate_is_not_rewritten_by_a_future_plan(self):
+        short = self.ev({"minutes_after": 180, "discount_after": 0.18, "packers": 1})
+        long = self.ev({"minutes_after": 240, "discount_after": 0.18, "packers": 1})
+        self.assertEqual(short["reference_per_hour"], 31.5)
+        self.assertEqual(long["reference_per_hour"], 31.5)
+        self.assertAlmostEqual(short["planned_orders"], 94.5, places=1)
+        self.assertAlmostEqual(long["planned_orders"], 126.0, places=1)
+
+    def test_shrink_is_not_read_as_unchanged(self):
+        result = self.ev({"minutes_after": 60, "discount_after": 0.15, "packers": 1})
+        self.assertEqual(result["mode"], "shrink")
+        self.assertEqual(result["recommendation"], "shrink")
+        self.assertIn("只核产能", result["reasons"][0])
+        # 1 小时窗口只接得住 12 单，按历史折算要 31.5 单，缩场也不能说没问题。
+        self.assertFalse(result["capacity_ok"])
+
+    def test_break_even_total_is_reference_plus_marginal_only(self):
+        # 追加门槛只覆盖追加时段；把计划场折算值再加一遍会双重计数。
+        for controls in ({"minutes_after": 240, "discount_after": 0.18, "packers": 3},
+                         {"minutes_after": 180, "discount_after": 0.18, "packers": 1},
+                         {"minutes_after": 240, "discount_after": 0.15, "packers": 3}):
+            result = self.ev(controls)
+            self.assertEqual(result["break_even_total"],
+                             int(result["reference_orders"]) + result["break_even_extra"])
+
+    def test_a_session_that_pays_back_can_still_be_extended(self):
+        # 保本 ≤ 按历史折算 ≤ 窗口：三条同时成立才配说可以延。
+        result = self.ev({"minutes_after": 240, "discount_after": 0.15, "packers": 3})
+        self.assertEqual(result["recommendation"], "go")
+        self.assertTrue(result["feasible"])
+        self.assertLessEqual(result["break_even_total"], result["planned_orders"])
+        self.assertLessEqual(result["planned_orders"], result["capacity"])
 
 
 if __name__ == "__main__":

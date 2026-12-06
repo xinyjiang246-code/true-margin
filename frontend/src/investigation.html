@@ -99,7 +99,6 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .model-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex:none}
 .model-pick select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
 .model-uses{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--sub);display:grid;gap:3px}
-.model-line{margin:6px 0 0;font-size:12px;color:var(--sub)}
 .ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
 .ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
@@ -612,6 +611,14 @@ border-radius:6px;background:#fff}
 .ai-read{margin:8px 0 0;font-size:12px;color:var(--faint)}
 .act-next{margin:14px 0 0;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#f7faf7;font-size:14px;line-height:1.6}
 .act-next b{font-weight:600}
+.act-next .next-kicker{display:block;font-size:10.5px;letter-spacing:.06em;color:var(--faint);margin-bottom:3px}
+.act-next .next-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:9px 0 0}
+.act-next .next-form label{font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:5px}
+.act-next .next-form input{width:88px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.act-next .next-form button{padding:6px 11px;border:1px solid #b7cdf5;border-radius:6px;background:var(--blue-soft);color:var(--blue-deep);font:inherit;font-size:12.5px;cursor:pointer}
+.act-next .next-form button:hover{background:#e8f1ff}
+.act-next em{display:block;margin-top:8px;font-style:normal;font-size:11.5px;line-height:1.6;color:var(--faint)}
+.follow-note{margin:8px 0 0;font-size:11.5px;line-height:1.65;color:var(--faint)}
 .missing{margin:14px 0 0;padding:12px 14px;border:1px dashed #d4a017;background:#fffbe8;font-size:13.5px;line-height:1.7}
 .missing b{color:#8a6100}
 .reply-row{display:flex;gap:8px;align-items:center;margin:12px 0 0}
@@ -888,7 +895,6 @@ td.num,th.num{text-align:center}
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
       <p class="forecast" id="activity-forecast" hidden>这一场还没播，下面是外推估计。</p>
       <p class="why" id="activity-reason"></p>
-      <p class="footnote model-line" id="activity-model-line" hidden></p>
       <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
       <div class="ledger" id="activity-ledger" hidden></div>
@@ -984,6 +990,7 @@ td.num,th.num{text-align:center}
       <h3>确认执行</h3>
       <div class="plan" id="activity-plan" hidden></div>
       <div class="follow" id="activity-follow"></div>
+      <p class="follow-note" id="activity-follow-note" hidden></p>
       <div class="decision-bar" id="activity-decision-bar" hidden>
         <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
         <span class="sub">定稿后这版数字就锁住；改时长、折扣或人手要重新确认。</span>

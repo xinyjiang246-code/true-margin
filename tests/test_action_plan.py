@@ -40,8 +40,9 @@ class ActionPlanTest(unittest.TestCase):
         self.assertIn(f"差 {gap} 单", packers_item["note"])
 
     def test_session_that_cannot_be_covered_is_not_told_to_extend(self):
-        # 3 小时 / 3 人：门槛 120 单，窗口只有 108 单。接满都不够，就不该说可以延。
-        plan, result = plan_for({"minutes_after": 180, "discount_after": 0.15, "packers": 3})
+        # 3 小时 / 18% / 3 人：保本 126 单（参照场 63 + 追加 63），窗口只有 108 单。
+        # 接满都不够，就不该说可以延；15% 那版保本 108 单刚好等于窗口，卡的是每小时门槛。
+        plan, result = plan_for({"minutes_after": 180, "discount_after": 0.18, "packers": 3})
         self.assertEqual(result["recommendation"], "no_go")
         self.assertIn("接满也不够", result["blockers"])
         self.assertEqual(result["answer"]["verdict"], "先别做")

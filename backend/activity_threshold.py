@@ -54,6 +54,10 @@ DEFAULTS = {
     "backlog_orders": 0,
     # 店主直接说「取件前总共能打 N 单」时用这个数，不再拿每小时 12 单的默认费率去猜。
     "pack_capacity": None,
+    # 压仓货的持有成本：每件每月多少钱 × 按几个月折。默认 0 = 不算，结论与之前完全一致；
+    # 只在对照脚本里打开，用来回答「把清货的真实收益算进来，门槛会降到哪」。
+    "holding_cost_per_unit_month": 0.0,
+    "holding_months": 3.0,
 }
 
 
@@ -106,10 +110,15 @@ def evaluate(p=None):
     demand_estimate = planned_orders
     estimate_units = demand_estimate * p["units_per_order"] * p["sku_unit_share"]
 
+    # 每清掉一件压仓货，省下的持有成本（仓储、资金占用、滞销折价的机会成本）。
+    holding_value = max(0.0, float(p.get("holding_cost_per_unit_month") or 0.0)) \
+        * max(0.0, float(p.get("holding_months") or 0.0))
     common = {
         "sku": p["sku"], "name": p["name"],
         "unit_contribution_before": round(before, 2),
         "unit_contribution_after": round(after, 2),
+        "holding_value_per_unit": round(holding_value, 2),
+        "holding_months": float(p.get("holding_months") or 0.0),
         "net_price_before": round(net_before, 2), "net_price_after": round(net_after, 2),
         "sku_order_share": share,
         "reference_orders": reference_orders,
@@ -175,6 +184,7 @@ def evaluate(p=None):
 
     baseline_sku = reference_orders * share
     baseline_loss = baseline_sku * max(0.0, before - after)
+
     # 口径：默认按整场四款的实际订单组合算；只有没有组合数据时才退回「只看主推款」。
     # 这样「整场至少卖多少」不再拿大号的单件贡献代表另外三款。
     mix = p.get("product_mix") or []
@@ -219,20 +229,22 @@ def evaluate(p=None):
                         weighted_unit_after=round(weighted_after, 2),
                         reasons=["四款按现在的组合卖，折后每件加权贡献是负的；"
                                  "这场卖得越多亏得越多，门槛不存在。先改价格或组合。"])
-        break_even_units = (added_fixed + baseline_loss) / weighted_after
+        break_even_units = (added_fixed + baseline_loss) / (weighted_after + holding_value)
         break_even = break_even_units / p["units_per_order"]
         break_even_sku = break_even_units * share
     else:
         # 单款口径：主推款自己承担追加成本，不再把成本乘份额后又除回去。
-        break_even_sku = (added_fixed + baseline_loss) / after
+        break_even_sku = (added_fixed + baseline_loss) / (after + holding_value)
         break_even = break_even_sku
         break_even_units = break_even_sku
         weighted_before, weighted_after = before, after
 
     break_even_extra = int(-(-break_even // 1))  # 向上取整到整单
-    # 保本总单量按「计划场这一版的折算需求」加追加门槛，不能再拿两小时参照场 63 单当基线：
-    # 计划场是三小时 94.5 单，63 + 31 = 94 会把保本下限说低一整场。
-    break_even_total = int(-(-(planned_orders + break_even) // 1))
+    # 保本总数 = 参照场实测单量 + 追加门槛。
+    # 追加门槛只覆盖「多出来的时段要多卖几单」，计划场折算值里已经含了这段需求；
+    # 再拿 planned_orders 当基线，等于把追加时段算两遍（4 小时方案会出现
+    # 126 + 80 = 206 单，而这家店按历史整场只能卖 126 单，任何参数都过不去）。
+    break_even_total = int(reference_orders) + break_even_extra
     threshold_per_hour = (break_even / extra_hours) if extra_hours > 0 else None
 
     mode = "extend" if extra_hours > 0 else "discount_only"
@@ -267,8 +279,9 @@ def evaluate(p=None):
             f"每单少赚 {max(0.0, before - after):.2f} 美元，合计 {baseline_loss:.0f} 美元，这部分也算进门槛。")
 
     reasons.append(
-        f"整场至少要卖 {break_even_total} 单（这版按历史折算约 {planned_orders:.0f} 单，追加门槛约 "
-        f"{break_even_extra} 单）才不亏；这是保本下限，不是预计成交。")
+        f"整场至少要卖 {break_even_total} 单（参照场实测 {reference_orders:.0f} 单 + 追加门槛 "
+        f"{break_even_extra} 单）才不亏；这版按历史折算约 {planned_orders:.0f} 单；"
+        "这是保本下限，不是预计成交。")
 
     if demand_estimate > capacity:
         backlog_note = f"，其中 {backlog} 单是开播前就压着的" if backlog else ""
@@ -537,8 +550,8 @@ def narrate(result, params):
         return {"verdict": "只打折不值", "reason": result["reasons"][0], "tone": "no"}
     if not result.get("applicable", True):
         return {"verdict": "不涉及", "reason": result["reasons"][0], "tone": "muted"}
-    if result.get("feasible") is False:
-        return {"verdict": "别加码", "reason": result["reasons"][0], "tone": "no"}
+    if result.get("feasible") is False and not result.get("blockers"):
+        return {"verdict": "先别做", "reason": result["reasons"][0], "tone": "no"}
     threshold, reference = result["threshold_per_hour"], result["reference_per_hour"]
     blockers = result.get("blockers", [])
     if not blockers:
@@ -554,6 +567,9 @@ def narrate(result, params):
                   f"{result['capacity']:.0f} 单。")
     elif "经济门槛" in blockers:
         reason = f"每小时要卖 {threshold:.0f} 单，参照场只有 {reference:.0f} 单，余量不够。"
+    elif "接满也不够" in blockers:
+        reason = (f"整场接满 {result['capacity']:.0f} 单，也够不到保本下限 "
+                  f"{result['break_even_total']} 单。")
     else:
         reason = f"库存 {result['inventory']} 件，盖不住按参照场估的 {result['demand_estimate']:.0f} 单。"
     return {"verdict": "先别做", "reason": reason, "tone": "no"}

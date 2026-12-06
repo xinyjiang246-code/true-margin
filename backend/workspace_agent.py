@@ -79,7 +79,9 @@ def call_model(config, messages, *, investigation_mode=False):
 def call_tool_model(config, messages, tools):
     """One turn of a tool-calling loop. Returns {"content": str, "tool_calls": [{"name","arguments"}]}."""
     endpoint, model, key = config
-    payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 1100,
+    # reasoner 的思考也占 max_tokens，1100 在工具循环里容易被思考吃光、正文和调用一起丢。
+    reasoning = "reasoner" in model.lower()
+    payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 3000 if reasoning else 1100,
                "tools": tools, "tool_choice": "auto"}
     if os.getenv("TRUE_MARGIN_MODEL_THINKING"):
         payload["thinking"] = {"type": os.getenv("TRUE_MARGIN_MODEL_THINKING")}
@@ -88,7 +90,7 @@ def call_tool_model(config, messages, tools):
     message = None
     for attempt in range(2):
         try:
-            with urlopen(request, timeout=40) as response:
+            with urlopen(request, timeout=90 if reasoning else 40) as response:
                 message = json.loads(response.read(512 * 1024))["choices"][0]["message"]
             break
         except HTTPError as error:

@@ -143,8 +143,8 @@ def parse(question, params, store):
         if total and 1 <= total <= 12:
             applied["minutes_after"] = int(total * 60)
             touched.append("minutes_after")
-    if "minutes_after" in touched or any(word in q for word in ("多播", "再播", "延长", "加播", "播久", "播长")):
-        signals.append(("duration", _earliest(q, ("多播", "再播", "延长", "加播", "播久", "播长", "小时"))))
+    if "minutes_after" in touched or any(word in q for word in ("多播", "再播", "延长", "加播", "播久", "播长", "加时")):
+        signals.append(("duration", _earliest(q, ("多播", "再播", "延长", "加播", "播久", "播长", "加时", "小时"))))
 
     points = None
     match = DISCOUNT_POINTS.search(q)
@@ -168,6 +168,12 @@ def parse(question, params, store):
                 if 0 <= value < 1:
                     applied["discount_after"] = value
                     touched.append("discount_after")
+    # 店主明说「优惠不变」：按上一场的折扣算，别拿计划里默认加深的三个点当他的决定。
+    if "discount_after" not in applied and "不变" in q \
+            and any(word in q for word in ("优惠", "折扣", "价格")):
+        applied["discount_after"] = params["discount_before"]
+        touched.append("discount_after")
+
     if "discount_after" in touched or any(word in q for word in ("折扣", "优惠", "便宜", "让利")):
         signals.append(("discount", _earliest(q, ("折扣", "优惠", "便宜", "让利", "让", "折"))))
 
@@ -619,8 +625,9 @@ def answer(result, params, intent, ranking=None, currency="USD"):
     if focus == "duration":
         extra_hours = (params['minutes_after'] - params['minutes_before']) / 60
         lead = (f"多播这 {extra_hours:g} 小时，"
-                f"整场至少要卖 {break_even_total} 单（这版按历史折算约 {demand:.0f} 单，"
-                f"追加门槛约 {extra} 单）才回本")
+                f"整场至少要卖 {break_even_total} 单（参照场实测 "
+                f"{result['reference_orders']:.0f} 单 + 追加门槛 {extra} 单）才回本；"
+                f"按历史折算这版约 {demand:.0f} 单")
         if thr is None:
             # 问的是「多播」，但这一版实际没加时（只改了折扣）：不能拿空门槛去格式化。
             lead = (f"这次没加时长，折扣从 {params['discount_before']:.0%} 让到 "
@@ -629,7 +636,7 @@ def answer(result, params, intent, ranking=None, currency="USD"):
         elif "接满也不够" in blockers:
             # 已经说了「接满也够不到」，就别再接一句「发不完」：同一件事说两遍。
             lead += (f"，换算成每小时 {thr:.0f} 单（参照场 {ref:.0f} 单）；"
-                     f"而窗口整场接满只有 {cap:.0f} 单。")
+                     f"就算窗口整场接满 {cap:.0f} 单，也够不到 {break_even_total} 单。")
         elif "经济门槛" in blockers:
             lead += f"，换算成每小时 {thr:.0f} 单，参照场只有 {ref:.0f} 单，够不到。"
         else:
@@ -676,16 +683,22 @@ def answer(result, params, intent, ranking=None, currency="USD"):
         if not result["stock_ok"]:
             notes.append(f"库存只够 {stock['on_hand']} 件，撑不起按参照场估的单量。")
     else:
-        lead = (f"整场至少要卖 {break_even_total} 单（这版按历史折算约 {demand:.0f} 单，"
-                f"追加门槛约 {extra} 单）才回本")
-        if "经济门槛" in blockers and thr is not None:
-            lead += f"，换算成每小时 {thr:.0f} 单，参照场只有 {ref:.1f} 单"
-        lead += f"；这个打包窗口最多接 {cap:.0f} 单，按历史折算的 {demand:.0f} 单发不完。"
-        if "经济门槛" not in blockers:
-            lead = (f"整场保本下限 {break_even_total} 单，参照场 {demand:.0f} 单，"
-                    f"这个窗口能接 {cap:.0f} 单。")
-        if len(blockers) == 0:
-            lead += f"这场之后约 {round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。"
+        lead = (f"整场至少要卖 {break_even_total} 单（参照场实测 "
+                f"{result['reference_orders']:.0f} 单 + 追加门槛 {extra} 单）才回本；"
+                f"按历史折算这版约 {demand:.0f} 单。")
+        # 三种卡点不能共用一句：发得完却被门槛挡住时，写「发不完」是自打脸。
+        if demand > cap:
+            lead += f"这个打包窗口最多接 {cap:.0f} 单，这版发不完。"
+        elif "接满也不够" in blockers:
+            lead += f"就算窗口接满 {cap:.0f} 单，也够不到 {break_even_total} 单。"
+        elif "经济门槛" in blockers and thr is not None:
+            lead += (f"还差 {max(0, break_even_total - int(demand))} 单才到保本：追加时段每小时要 "
+                     f"{thr:.1f} 单，参照场只有 {ref:.1f} 单。")
+        elif blockers:
+            lead += f"这个窗口能接 {cap:.0f} 单，够发。"
+        else:
+            lead += (f"这个窗口能接 {cap:.0f} 单，接得住；这场之后约 "
+                     f"{round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。")
 
     verdict = "先别做" if blockers else "可以延"
     if focus == "sku" and ranking and ranking["rows"]:

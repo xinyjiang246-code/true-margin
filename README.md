@@ -52,6 +52,7 @@ python3 -B -m backend.server --investigation-only --demo-model --port 8800  # �
 
 - **程序算**：门槛、单位贡献、产能、晚到推算、库存消化，全部确定性代码，同输入同输出。
 - **模型说**：把店主的口语问题翻成结构化参数（问的是时长、折扣、人手还是主推款），翻不出来就反问，不硬猜。
+- **看得见的模型**：顶栏常驻当前模型名，「算一下」和「发送问题」旁可选模型（DeepSeek 端点默认 `deepseek-chat` / `deepseek-reasoner`），结果下方写明这几个数是谁读的；选 `reasoner` 时由 `deepseek-chat` 先读草稿、`reasoner` 复核。
 - **规则兜底**：模型不可用时退回默认参数，并在页面标出当前是替身。
 
 金额的单位、退货和残值口径都写在页面「怎么算出来的」折叠里，可以逐行核。
@@ -59,7 +60,7 @@ python3 -B -m backend.server --investigation-only --demo-model --port 8800  # �
 ## 验证
 
 ```zsh
-python3 -B -m unittest discover -s tests    # 317 项（含跨页一致性集成测试）
+python3 -B -m unittest discover -s tests    # 334 项（含跨页一致性集成测试）
 python3 -B -m scripts.acceptance            # 赛题六条用例
 ```
 

@@ -90,14 +90,12 @@ async function loadActivity(question, manual, answers) {
 function clearActivityResult() {
   for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-mix', 'activity-notes',
                     'activity-detail', 'activity-plan', 'activity-diff', 'activity-blocker',
-                    'activity-next', 'activity-missing', 'activity-alternatives']) byId(id).innerHTML = '';
+                    'activity-next', 'activity-missing', 'activity-alternatives', 'activity-follow-note']) byId(id).innerHTML = '';
   for (const id of ['activity-ranking', 'activity-mix', 'activity-notes', 'activity-plan', 'activity-evidence',
-                    'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing',
+                    'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing', 'activity-follow-note',
                     'activity-alts-head', 'activity-alts-wrap']) byId(id).hidden = true;
   activityAlternatives = [];
   byId('activity-note').textContent = '';
-  byId('activity-model-line').hidden = true;
-  byId('activity-model-line').textContent = '';
   byId('activity-decision-bar').hidden = true;
   byId('activity-decision').hidden = true;
   byId('activity-forecast').hidden = true;
@@ -327,7 +325,7 @@ function renderLedger(ledger) {
     + '</div>'
     + `<p class="ledger-note">${ledger.gap_minutes
       ? `缺口 ${ledger.gap_minutes} 分钟 ≈ ${ledger.gap_orders} 单；先补打包位，或把积压清掉再谈加时。`
-      : '这本账够了；加时前只要确认积压没有继续涨。'}</p>`;
+      : '这本账够了；加时前只要确认积压没有继续涨。'} 只扣开播前压着、且同一取件窗口要发的单；全店历史晚到不自动算。</p>`;
 }
 
 function renderBlocker(d) {
@@ -342,11 +340,6 @@ function renderBlocker(d) {
   if (!blockers.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   box.innerHTML = `<b>卡在 ${esc(blockers.join('、'))}</b>：这一版接不住或回不了本。`;
-  const next = byId('activity-next');
-  next.hidden = false;
-  next.innerHTML = d.plan && d.plan.headline
-    ? `下一步：<b>${esc(d.plan.headline)}</b>`
-    : '下一步：先把卡点补上，或者换一个方案再算。';
 }
 
 function renderPlanDiff(d) {
@@ -411,6 +404,69 @@ function renderAlternatives(d) {
     + '<tfoot><tr><td colspan="9">都只改参数、不改外部条件；数会跟着变，不是承诺。</td></tr></tfoot>';
   head.hidden = false;
   wrap.hidden = false;
+}
+
+function renderNextAction(d, planBlocked, visiblePlan) {
+  const next = byId('activity-next');
+  if (!next) return;
+  if (d.status === 'incomplete' || d.ask || d.unsupported) {
+    next.hidden = true; next.innerHTML = ''; return;
+  }
+  if (visiblePlan && visiblePlan.headline) {
+    next.hidden = false;
+    next.innerHTML = `下一步：<b>${esc(visiblePlan.headline)}</b>`;
+    return;
+  }
+  if (!planBlocked) {
+    next.hidden = false;
+    next.textContent = '这一步先不生成执行单：当前只回答了比较问题，没有可执行的一版。';
+    return;
+  }
+
+  const p = d.params || {};
+  const blockers = Array.isArray(d.blockers) ? d.blockers : [];
+  const hours = p.minutes_after ? Math.round(p.minutes_after / 6) / 10 : null;
+  const stay = hours ? `先维持 ${hours} 小时，不加场。` : '先维持原时长，不加场。';
+  const blockedCapacity = blockers.includes('打包能力') || blockers.includes('接满也不够');
+  const blockedEconomics = blockers.includes('经济门槛');
+
+  if (blockedCapacity) {
+    // 打包是硬约束：下一步不是继续换参数，而是去问一个现场能核的数。
+    const ledger = d.pack_ledger || {};
+    const capacity = Number(ledger.gross_orders);
+    const value = Number.isFinite(capacity) ? Math.round(capacity) : '';
+    const stated = ledger.basis === 'stated';
+    const capText = Number.isFinite(capacity) ? `${Math.round(capacity)} 单` : '你填的数';
+    next.innerHTML = '<span class="next-kicker">明天先做这一件事</span>'
+      + (stated
+        ? `<b>按 ${capText} 算，整场仍接不住 ${d.break_even_total} 单。</b><span>不加场；先清积压或换主推组合，再算一版。</span>`
+        : `<b>${esc(stay)}</b><span>去问承运商：取件前实际还能打多少单？</span>`)
+      + '<div class="next-form"><label>'
+      + (stated ? '改这个数再算 ' : '取件前实际能打 ')
+      + '<input id="next-capacity" type="number" min="0" max="999" step="1" inputmode="numeric" '
+      + `value="${value}" aria-label="取件前实际能打多少单"> 单</label>`
+      + '<button type="button" data-next-capacity>按这个数重算</button></div>'
+      + '<em>历史晚到待办不自动算进本场；只有和这场共用同一打包人、同一取件窗口的积压，才从产能里扣。'
+      + (blockedEconomics ? ' 这个数变好，也不代表经济门槛会过；够不够还要看价格和组合。' : '')
+      + '</em>';
+    next.hidden = false;
+    return;
+  }
+
+  if (blockedEconomics) {
+    const before = Number(p.discount_before);
+    const canUndo = Number.isFinite(before) && before >= 0;
+    next.innerHTML = '<span class="next-kicker">明天先做这一件事</span>'
+      + `<b>${esc(stay)}</b><span>把折扣收回或换主推组合，再算一版；不加时也不靠加深折扣硬推。</span>`
+      + (canUndo ? `<div class="next-form"><button type="button" data-next-discount="${before}">按原折扣重算</button></div>` : '')
+      + '<em>这一步只改自己的价格条件，不碰外部假设。</em>';
+    next.hidden = false;
+    return;
+  }
+
+  next.hidden = false;
+  next.innerHTML = '<span class="next-kicker">明天先做这一件事</span>'
+    + `<b>${esc(stay)}</b><span>先把卡点补上，或者换一个方案再算；没有可执行的一版就不生成执行单。</span>`;
 }
 
 function renderActivity(d) {
@@ -494,7 +550,6 @@ function renderActivity(d) {
   }
 
   const cards = d.answer.cards || [];
-  renderModelLine(d);
   // 三张卡各回答一个问题：保本下限 / 产能上限 / 参照场折算。卡点用红色，不做平均用力。
   byId('activity-tri').innerHTML = cards.map(card =>
     `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
@@ -509,15 +564,7 @@ function renderActivity(d) {
   const planBlocked = (d.blockers || []).some(name => name === '经济门槛' || name === '接满也不够');
   const visiblePlan = planBlocked ? null : d.plan;
   renderPlan(visiblePlan);
-  if (visiblePlan && visiblePlan.headline) {
-    const next = byId('activity-next');
-    next.hidden = false;
-    next.innerHTML = `下一步：<b>${esc(visiblePlan.headline)}</b>`;
-  } else if (planBlocked) {
-    const next = byId('activity-next');
-    next.hidden = false;
-    next.textContent = '这一步先不生成执行单：整场门槛或经济门槛过不去，先改价格、折扣或主推组合。';
-  }
+  renderNextAction(d, planBlocked, visiblePlan);
   byId('activity-evidence').hidden = !(cards.length || visiblePlan);
 
   const ranking = d.answer.ranking;
@@ -568,7 +615,7 @@ function renderActivity(d) {
   const stock = d.stock || {};
   if (late.late_orders !== undefined && stock.units_sold !== undefined) {
     const lateNote = late.late_orders > 0
-      ? `你得多花 ${late.extra_minutes} 分钟跟单；全店 ${d.orders_total || 0} 笔里已有 ${d.late_total || 0} 笔要跟 →`
+      ? `这场预计晚到 ${Math.round(late.late_orders)} 单，按每单 ${late.minutes_each || 12} 分钟估；占跟单时间，不占打包位。`
       : '当前样本没有晚到记录';
     byId('activity-follow').innerHTML = `
       <a href="#triage"><small>这场之后要跟的单</small>
@@ -577,8 +624,17 @@ function renderActivity(d) {
       <div><small>库存还压着</small>
         <b>这场清 ${stock.units_sold} 件，剩 ${stock.remaining} 件</b>
         <em>只清 ${Math.round(stock.cleared_ratio * 100)}%，光靠直播还要 ${stock.sessions_needed} 场</em></div>`;
+    const historyLate = Number(d.late_total || 0);
+    const backlog = Number((d.params || {}).backlog_orders || 0);
+    const followNote = byId('activity-follow-note');
+    followNote.hidden = !(historyLate || backlog);
+    followNote.textContent = historyLate || backlog
+      ? `全店历史另有 ${historyLate} 笔晚到待办；只有与本场同一打包人、同一取件窗口的积压（当前 ${backlog} 单）才从可用产能里扣。`
+      : '';
   } else {
     byId('activity-follow').innerHTML = '';
+    byId('activity-follow-note').hidden = true;
+    byId('activity-follow-note').textContent = '';
   }
 
   const rows = [];
@@ -632,32 +688,6 @@ function renderActivity(d) {
   byId('activity-decision-bar').hidden = !visiblePlan;
   byId('activity-decision').hidden = true;
   byId('activity-decision-status').textContent = '';
-  if (!visiblePlan) {
-    byId('activity-next').hidden = false;
-    byId('activity-next').innerHTML = planBlocked
-      ? '这一步先不生成执行单：整场门槛或经济门槛过不去，先改价格、折扣或主推组合。'
-      : '这一步先不生成执行单：当前只回答了比较问题，没有可执行的一版。';
-  }
-}
-
-function renderModelLine(d) {
-  // 评委要能看见这一句是谁读的：单个模型读，或一个读草稿一个复核。
-  const line = byId('activity-model-line');
-  const chain = Array.isArray(d.model_chain) ? d.model_chain : [];
-  if (d.model_error) {
-    line.hidden = false;
-    line.textContent = d.model_error;
-    return;
-  }
-  if (!chain.length) {
-    line.hidden = true;
-    line.textContent = '';
-    return;
-  }
-  line.hidden = false;
-  line.textContent = chain.length > 1
-    ? `这几个数：${chain[0]} 读，${chain[chain.length - 1]} 复核。`
-    : `这几个数由 ${chain[0]} 读出。`;
 }
 
 function activePanel() {
@@ -3109,6 +3139,33 @@ byId('activity-custom-apply').addEventListener('click', () => {
   }
   paintSeg();
   loadActivity(undefined, manual);
+});
+
+byId('activity-next').addEventListener('click', event => {
+  const capButton = event.target.closest('[data-next-capacity]');
+  if (capButton) {
+    const input = byId('next-capacity');
+    const value = Number(input ? input.value : NaN);
+    if (!Number.isFinite(value) || value < 0 || value > 999) {
+      byId('activity-reason').textContent = '取件前能打的单数填 0–999；问到的实际数填进来再重算。';
+      if (input) input.focus();
+      return;
+    }
+    ACTIVITY.pack_capacity = Math.round(value);
+    const custom = byId('custom-capacity');
+    if (custom) custom.value = ACTIVITY.pack_capacity;
+    paintSeg();
+    loadActivity(undefined, ['pack_capacity']);
+    return;
+  }
+  const undoButton = event.target.closest('[data-next-discount]');
+  if (undoButton) {
+    const before = Number(undoButton.dataset.nextDiscount);
+    if (!Number.isFinite(before) || before < 0) return;
+    ACTIVITY.discount_after = before;
+    paintSeg();
+    loadActivity(undefined, ['discount_after']);
+  }
 });
 
 byId('activity-alternatives').addEventListener('click', event => {
