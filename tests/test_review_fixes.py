@@ -125,6 +125,13 @@ class NumberBacktrackTest(unittest.TestCase):
         self.assertEqual(_untraceable("演示记录，07-30 15:30，与历史交接相差 13 分钟。",
                                       [{"minutes_from_historical_handoff": 13}] + self.PAYLOADS), [])
 
+    def test_sku_code_digits_are_not_stats(self):
+        self.assertEqual(_untraceable("HM-02 共有 21 笔订单，晚到 2 笔。", self.PAYLOADS), [])
+
+    def test_spaced_chinese_full_date_passes(self):
+        payloads = self.PAYLOADS + [{"delivered_at": "2027-01-01"}]
+        self.assertEqual(_untraceable("E19 于 2027 年 1 月 1 日送达。", payloads), [])
+
     def test_amount_string_counts_as_stat(self):
         self.assertEqual(_untraceable("这单实付 24.00 美元。", self.PAYLOADS), [])
 

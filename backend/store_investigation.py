@@ -612,9 +612,9 @@ def _date_parts(payloads):
 def _date_traceable(token, parts):
     years, months, days, texts = parts
     clock = re.search(r"\d{1,2}:\d{2}(?::\d{2})?", token)
-    if clock and not re.search(r"\d{4}[-/年]|\d{1,2}月", token):
+    if clock and not re.search(r"\d{4}\s*[-/年]|\d{1,2}\s*月", token):
         return any(clock.group(0) in text for text in texts)
-    full = re.match(r"(\d{4})[-/年](\d{1,2})(?:[-/月](\d{1,2}))?", token)
+    full = re.match(r"(\d{4})\s*[-/年]\s*(\d{1,2})(?:\s*[-/月]\s*(\d{1,2}))?", token)
     if full:
         year, month = int(full.group(1)), int(full.group(2))
         canonical = f"{year:04d}-{month:02d}"
@@ -643,6 +643,9 @@ def _untraceable(diagnosis, payloads):
     body = _REF_TOKEN.sub(" ", diagnosis)
     bad = {token for token in _DATETIME_TOKEN.findall(body) if not _date_traceable(token, parts)}
     body = _DATETIME_TOKEN.sub(" ", body)
+    # 商品编码/订单号这类标识符（HM-02、SIM000092）里的数字不是统计值，
+    # 模型引用编码是正当的；标识符本身的合法性由 scope 与引用校验负责。
+    body = _CODE_TOKEN.sub(" ", body)
     bad.update(token for token in _FIGURES.findall(body)
                if len(token) > 1 and not _traceable(token, allowed))
     return sorted(bad)
@@ -677,10 +680,11 @@ _AGENT_RULES = (
 MAX_STEPS = 6
 _FIGURES = re.compile(r"\d+(?:[.,]\d+)?%?")
 _DATETIME_TOKEN = re.compile(
-    r"\d{4}[-/年]\d{1,2}(?:[-/月]\d{1,2}日?)?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?"
+    r"\d{4}\s*[-/年]\s*\d{1,2}(?:\s*[-/月]\s*\d{1,2}\s*日?)?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?"
     r"|\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?"
     r"|\d{2}-\d{2}(?!\d)"
     r"|\d{1,2}:\d{2}(?::\d{2})?")
+_CODE_TOKEN = re.compile(r"[A-Za-z]{1,12}[-_]?\d{2,6}(?![%\d])")
 _REF_TOKEN = re.compile(r"\bE\d+\b")
 def _fn(name, description, properties=None, required=None):
     schema = {"type": "object", "properties": properties or {}}
