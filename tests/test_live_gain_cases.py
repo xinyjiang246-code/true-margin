@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 from scripts.evaluate_live_gain import CASES, base_params, load_demo, params_from, verdict_of
-from backend.activity_intent import parse
+from backend.activity_intent import answer, parse
+from backend.activity_threshold import evaluate
 from backend.olist_store import load_store
 
 STORE = Path(__file__).resolve().parents[1] / "data" / "simulated-store.json"
@@ -46,6 +47,18 @@ class LiveGainRuleTest(unittest.TestCase):
         intent = parse(self.case("L5")["text"], self.base, self.store)
         self.assertEqual(intent["applied"].get("inventory"), 30)
         self.assertEqual(intent["applied"].get("minutes_after"), 120)
+
+    def test_taking_back_discount_reads_like_a_cut_not_a_raise(self):
+        # 文案不能说「折扣从 15% 让到 15%」：收回让利要写成收回。
+        intent = parse("时间别动，就把多让的三个点收回来", self.base, self.store)
+        applied = dict(intent.get("applied") or {})
+        applied["discount_after"] = self.base["discount_before"]
+        params = params_from(self.base, applied)
+        result = evaluate(params)
+        lead = answer(result, params, {"focus": "discount", "applied": {}, "mentioned": []},
+                      None, "USD")["lead"]
+        self.assertIn("收回", lead)
+        self.assertNotIn("让到 15%", lead)
 
     def test_window_answer_changes_capacity(self):
         intent = parse(self.case("L1")["text"] + "；取件前只有半小时打包，按这个算", self.base, self.store)

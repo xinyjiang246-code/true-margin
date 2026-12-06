@@ -50,6 +50,22 @@ def build(params, current, limit=4):
     if minutes > base_minutes + 1:
         raw.append(_candidate(params, "早半小时收播", "缩短时段，先把利润守住",
                               minutes_after=max(base_minutes, minutes - 30)))
+    # 只改一个旋钮经常过不去：加人抬门槛、加时补不上产能。
+    # 再给几组「一起改」的组合，否则店主看到的全是否决，等于没给下一步。
+    for extra in (60, 120):
+        for keep in (False, True):
+            for hands in range(max(3, packers), min(8, packers + 3) + 1):
+                changes = {"minutes_after": minutes + extra, "packers": hands}
+                if keep:
+                    changes["discount_after"] = min(discount, before_discount)
+                parts = [f"多播 {_hours(extra)} 小时"]
+                if keep and discount > before_discount + 1e-9:
+                    parts.append("收回折扣")
+                parts.append(f"{hands} 人打包")
+                item = _candidate(params, " + ".join(parts),
+                                  "三项一起改，单独改一项不够", **changes)
+                item["combo"] = True
+                raw.append(item)
 
     seen = set()
     rows = []
@@ -67,6 +83,8 @@ def build(params, current, limit=4):
             continue
         demand = float(result.get("demand_estimate") or 0)
         capacity = float(result.get("capacity") or 0)
+        # 这一列是「发得完吗」：需求减窗口。保本差多少单另在判断列里说，
+        # 两个数不能混用一列，否则会出现「差 0 单」却判「接满也不够」。
         gap = max(0.0, demand - capacity)
         blockers = list(result.get("blockers") or [])
         contribution = float(result.get("unit_contribution_after") or 0)
@@ -89,13 +107,24 @@ def build(params, current, limit=4):
             "blockers": blockers,
             "verdict": _verdict(result, gap, blockers),
             "why": _why(q, result, gap, blockers, demand, capacity, contribution),
+            "_combo": bool(item.get("combo")),
         })
 
     severity = {"接满也不够": 3, "经济门槛": 2, "折扣单改": 2, "打包能力": 1, "库存": 1}
     rows.sort(key=lambda row: (len(row["blockers"]),
                                max([severity.get(name, 1) for name in row["blockers"]] or [0]),
                                row["gap_orders"], -row["unit_contribution"]))
-    return rows[:limit]
+    # 「一起改」最多留两条：全给组合，店主就没法看出到底是哪一项在起作用。
+    picked, combos = [], 0
+    for row in rows:
+        if row.pop("_combo", False):
+            if combos >= 2:
+                continue
+            combos += 1
+        picked.append(row)
+        if len(picked) >= limit:
+            break
+    return picked
 
 
 def _verdict(result, gap, blockers):
@@ -104,7 +133,9 @@ def _verdict(result, gap, blockers):
     if not blockers:
         return "接得住"
     if "接满也不够" in blockers:
-        return "接满也不够"
+        short = max(0.0, float(result.get("break_even_total") or 0)
+                    - float(result.get("capacity") or 0))
+        return f"接满也差 {int(-(-short // 1))} 单"
     if "经济门槛" in blockers:
         return "经济门槛过不去"
     if "打包能力" in blockers:
@@ -115,17 +146,23 @@ def _verdict(result, gap, blockers):
 
 
 def _why(params, result, gap, blockers, demand, capacity, contribution):
+    total = result.get("break_even_total")
+    gap_orders = int(-(-gap // 1))
     text = (f'{_hours(params["minutes_after"])} 小时 / '
             f'{params["discount_after"]:.0%} / {params["packers"]} 人：'
             f'能接 {capacity:.0f} 单')
-    if gap:
-        text += f'，按历史折算 {demand:.0f} 单还差 {gap:.0f} 单'
+    if gap_orders:
+        text += f'，按历史折算 {demand:.0f} 单还差 {gap_orders} 单'
     else:
-        text += f'，覆盖历史折算 {demand:.0f} 单'
-    text += f'；每单净贡献 ${contribution:.2f}，保本 {result.get("break_even_total")} 单'
+        text += f'，覆盖按历史折算的 {demand:.0f} 单'
+    text += f'；每单净贡献 ${contribution:.2f}，保本 {total} 单'
     threshold = result.get("threshold_per_hour")
-    if "经济门槛" in blockers and threshold is not None:
-        text += f'；每小时要卖 {threshold:.0f} 单，参照场只有 {result.get("reference_per_hour"):.0f} 单'
+    if "接满也不够" in blockers:
+        short = int(-(-(float(total or 0) - capacity) // 1))
+        text += f'，窗口接满也差 {short} 单'
+    elif "经济门槛" in blockers and threshold is not None:
+        text += (f'；每小时要卖 {threshold:.1f} 单，参照场只有 '
+                 f'{result.get("reference_per_hour"):.1f} 单')
     elif "打包能力" in blockers:
-        text += f'；这个窗口就是接不住 {demand:.0f} 单'
+        text += '；这个窗口发不完'
     return text + "。"

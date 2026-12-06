@@ -270,6 +270,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         session_date = planned_session_date(store)
         params["session_date"] = session_date
         params["data_until"] = store.get("history_end")
+        # 这句有没有真的动折扣：只有动过，结论里才提「折扣从 X 改到 Y」。
+        params["discount_touched"] = ("discount_after" in
+                                      (list(intent.get("touched") or []) + list(intent.get("mentioned") or [])
+                                       + list(manual or [])))
         currency = store.get("currency") or "USD"
         from_question = list(dict.fromkeys(key for key in intent["touched"] + intent.get("mentioned", [])
                                         if key not in manual))

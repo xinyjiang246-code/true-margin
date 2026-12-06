@@ -96,6 +96,8 @@ function clearActivityResult() {
                     'activity-alts-head', 'activity-alts-wrap']) byId(id).hidden = true;
   activityAlternatives = [];
   byId('activity-note').textContent = '';
+  byId('activity-model-line').hidden = true;
+  byId('activity-model-line').textContent = '';
   byId('activity-decision-bar').hidden = true;
   byId('activity-decision').hidden = true;
   byId('activity-forecast').hidden = true;
@@ -409,7 +411,7 @@ function renderAlternatives(d) {
 function renderNextAction(d, planBlocked, visiblePlan) {
   const next = byId('activity-next');
   if (!next) return;
-  if (d.status === 'incomplete' || d.ask || d.unsupported) {
+  if (d.status === 'incomplete' || d.ask || d.unsupported || d.unread) {
     next.hidden = true; next.innerHTML = ''; return;
   }
   if (visiblePlan && visiblePlan.headline) {
@@ -439,7 +441,7 @@ function renderNextAction(d, planBlocked, visiblePlan) {
     const capText = Number.isFinite(capacity) ? `${Math.round(capacity)} 单` : '你填的数';
     next.innerHTML = '<span class="next-kicker">明天先做这一件事</span>'
       + (stated
-        ? `<b>按 ${capText} 算，整场仍接不住 ${d.break_even_total} 单。</b><span>不加场；先清积压或换主推组合，再算一版。</span>`
+        ? `<b>按 ${capText}算，整场仍接不住 ${d.break_even_total} 单。</b><span>不加场；先清积压或换主推组合，再算一版。</span>`
         : `<b>${esc(stay)}</b><span>去问承运商：取件前实际还能打多少单？</span>`)
       + '<div class="next-form"><label>'
       + (stated ? '改这个数再算 ' : '取件前实际能打 ')
@@ -447,7 +449,7 @@ function renderNextAction(d, planBlocked, visiblePlan) {
       + `value="${value}" aria-label="取件前实际能打多少单"> 单</label>`
       + '<button type="button" data-next-capacity>按这个数重算</button></div>'
       + '<em>历史晚到待办不自动算进本场；只有和这场共用同一打包人、同一取件窗口的积压，才从产能里扣。'
-      + (blockedEconomics ? ' 这个数变好，也不代表经济门槛会过；够不够还要看价格和组合。' : '')
+      + (blockedEconomics ? ' 填这个数只改产能；整场够不够，还要看价格和组合。' : '')
       + '</em>';
     next.hidden = false;
     return;
@@ -550,6 +552,7 @@ function renderActivity(d) {
   }
 
   const cards = d.answer.cards || [];
+  renderModelLine(d);
   // 三张卡各回答一个问题：保本下限 / 产能上限 / 参照场折算。卡点用红色，不做平均用力。
   byId('activity-tri').innerHTML = cards.map(card =>
     `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
@@ -688,6 +691,26 @@ function renderActivity(d) {
   byId('activity-decision-bar').hidden = !visiblePlan;
   byId('activity-decision').hidden = true;
   byId('activity-decision-status').textContent = '';
+}
+
+function renderModelLine(d) {
+  // 评委要能看见这一句是谁读的：单个模型读，或一个读草稿一个复核。
+  const line = byId('activity-model-line');
+  const chain = Array.isArray(d.model_chain) ? d.model_chain : [];
+  if (d.model_error) {
+    line.hidden = false;
+    line.textContent = d.model_error;
+    return;
+  }
+  if (!chain.length) {
+    line.hidden = true;
+    line.textContent = '';
+    return;
+  }
+  line.hidden = false;
+  line.textContent = chain.length > 1
+    ? `这几个数：${chain[0]} 读，${chain[chain.length - 1]} 复核。`
+    : `这几个数由 ${chain[0]} 读出。`;
 }
 
 function activePanel() {

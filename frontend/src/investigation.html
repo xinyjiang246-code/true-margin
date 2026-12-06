@@ -99,6 +99,7 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .model-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex:none}
 .model-pick select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
 .model-uses{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--sub);display:grid;gap:3px}
+.model-line{margin:6px 0 0;font-size:12px;color:var(--sub)}
 .ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
 .ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
@@ -895,6 +896,7 @@ td.num,th.num{text-align:center}
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
       <p class="forecast" id="activity-forecast" hidden>这一场还没播，下面是外推估计。</p>
       <p class="why" id="activity-reason"></p>
+      <p class="footnote model-line" id="activity-model-line" hidden></p>
       <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
       <div class="ledger" id="activity-ledger" hidden></div>

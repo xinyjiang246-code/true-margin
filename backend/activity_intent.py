@@ -460,6 +460,16 @@ def _money(value, unit):
     return f"-{unit}{abs(value):.2f}" if value < 0 else f"{unit}{value:.2f}"
 
 
+def _margin_note(demand, break_even_total):
+    """贴着保本就直说：多出来的量落在历史波动里，这一版经不起抖。"""
+    margin = int(round(demand)) - int(break_even_total)
+    if margin < 0:
+        return ""
+    if margin <= max(3, break_even_total * 0.1):
+        return f"只多 {margin} 单，历史波动就足以吃掉；这是贴着保本的一版。"
+    return ""
+
+
 def _cards(result, params, focus, unit, ranking=None):
     thr, ref = result.get("threshold_per_hour"), result["reference_per_hour"]
     demand, cap = result["demand_estimate"], result["capacity"]
@@ -641,12 +651,19 @@ def answer(result, params, intent, ranking=None, currency="USD"):
             lead += f"，换算成每小时 {thr:.0f} 单，参照场只有 {ref:.0f} 单，够不到。"
         else:
             lead += f"，每小时 {thr:.0f} 单，参照场 {ref:.0f} 单，有空间。"
+            lead += _margin_note(demand, break_even_total)
         if thr is not None and demand > cap and "接满也不够" not in blockers:
             lead += f"而且这个打包窗口最多接 {cap:.0f} 单，按历史折算 {demand:.0f} 单发不完。"
     elif focus == "discount":
-        lead = (f"折扣从 {params['discount_before']:.0%} 让到 {params['discount_after']:.0%}，"
-                f"每单少赚 {unit}{delta:.2f}，这款原有 {sku_orders:.0f} 单一共少赚 "
-                f"{unit}{result['baseline_loss']:.0f}，整场保本下限被抬到 {break_even_total} 单。")
+        if abs(params["discount_after"] - params["discount_before"]) < 1e-9:
+            # 「把多让的三个点收回来」：折后回到上一场，别写成「让到同一个数」。
+            lead = (f"折扣收回到 {params['discount_after']:.0%}，和上一场持平：这版不再额外让利，"
+                    f"每单净贡献 {unit}{result['unit_contribution_after']:.2f}；"
+                    f"整场保本下限 {break_even_total} 单。")
+        else:
+            lead = (f"折扣从 {params['discount_before']:.0%} 让到 {params['discount_after']:.0%}，"
+                    f"每单少赚 {unit}{delta:.2f}，这款原有 {sku_orders:.0f} 单一共少赚 "
+                    f"{unit}{result['baseline_loss']:.0f}，整场保本下限被抬到 {break_even_total} 单。")
         if "打包能力" in blockers:
             lead += f"而且这个窗口最多接 {cap:.0f} 单。"
     elif focus == "capacity":
@@ -699,6 +716,7 @@ def answer(result, params, intent, ranking=None, currency="USD"):
         else:
             lead += (f"这个窗口能接 {cap:.0f} 单，接得住；这场之后约 "
                      f"{round(late['late_orders'])} 单要跟，库存清掉 {stock['units_sold']} 件。")
+            lead += _margin_note(demand, break_even_total)
 
     verdict = "先别做" if blockers else "可以延"
     if focus == "sku" and ranking and ranking["rows"]:

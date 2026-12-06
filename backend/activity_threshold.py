@@ -145,7 +145,7 @@ def evaluate(p=None):
     if hours_after < hours_before - 1e-9:
         shrink_note = (f"已从 {hours_before:g} 小时缩到 {hours_after:g} 小时："
                        "没有追加时段，这版只核产能，不做回本测算。")
-        if discount_changed:
+        if discount_changed and p.get("discount_touched"):
             shrink_note += (f"折扣同时从 {p['discount_before']:.0%} 改到 "
                             f"{p['discount_after']:.0%}，少赚的部分也没算进来。")
         return dict(common, applicable=False, recommendation="shrink", mode="shrink",
