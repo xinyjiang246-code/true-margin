@@ -35,6 +35,13 @@ def wait_text(page, sel, sub, timeout=90000):
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def open_group(page, name):
+    """侧导航按组折叠：点链接前先把所在组展开，否则链接不可见。"""
+    page.evaluate("(g) => { const b = document.querySelector(`.nav-group[data-group=\"${g}\"]`);"
+                  " if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }", name)
+    page.wait_for_timeout(200)
+
+
 def first_scan_line(order_id):
     """Pick a first-scan timestamp that sits inside the order's real window."""
     store = json.loads((ROOT / "data" / "simulated-store.json").read_text(encoding="utf-8"))
@@ -72,6 +79,7 @@ def main(url):
         findings["model_mode"] = page.inner_text("#mode-label")
         shot(page, "01-home")
 
+        open_group(page, "aftersale")
         page.click('.side-nav a[data-panel="investigate"]')
         page.wait_for_timeout(300)
         page.evaluate("() => { for (const id of ['#consent', '#activity-consent', '#tracking-consent']) {"
@@ -81,22 +89,21 @@ def main(url):
                                             " act: !!document.querySelector('#activity-consent')?.checked,"
                                             " track: !!document.querySelector('#tracking-consent')?.checked})")
 
+        open_group(page, "presale")
         page.click('.side-nav a[data-panel="activity"]')
         page.wait_for_timeout(300)
         page.fill("#activity-question", "大号压货了，明晚想多卖点，把场子拉长到三个钟头，折扣再让两个点，人也不够")
         page.click("#activity-ask")
-        page.wait_for_selector("#activity-understood:not([hidden])", timeout=60000)
         page.wait_for_function("() => { const v = document.querySelector('#activity-verdict');"
                                " return v && v.textContent.trim() && v.textContent.trim() !== '正在算'; }",
                                timeout=60000)
         page.wait_for_timeout(400)
-        findings["activity_understood"] = page.inner_text("#activity-understood")
         findings["activity_verdict"] = page.inner_text("#activity-verdict")
         findings["activity_reason"] = page.inner_text("#activity-reason")
         findings["activity_plan"] = page.inner_text("#activity-plan")[:400] if not page.locator("#activity-plan").is_hidden() else ''
-        findings["activity_compare"] = page.inner_text("#activity-compare")[:260] if not page.locator("#activity-compare").is_hidden() else ""
         shot(page, "02-activity-model")
 
+        open_group(page, "aftersale")
         page.click('.side-nav a[data-panel="investigate"]')
         page.wait_for_timeout(300)
         options = page.locator("#sku option").evaluate_all("els => els.map(e => e.value)")
@@ -111,6 +118,7 @@ def main(url):
         findings["diagnosis"] = page.inner_text("#answer")[:400]
         shot(page, "04-results-model")
 
+        open_group(page, "setup")
         page.click('.side-nav a[data-panel="trace"]')
         page.wait_for_timeout(600)
         findings["trace_rows"] = page.locator("#trace tr").count() - 1
@@ -118,6 +126,7 @@ def main(url):
         findings["trace_text"] = page.inner_text("#trace")[:600]
         shot(page, "05-trace-model")
 
+        open_group(page, "aftersale")
         page.click('.side-nav a[data-panel="supplement"]')
         page.wait_for_selector("#order option", state="attached")
         orders = page.locator("#order option").evaluate_all("els => els.map(e => e.value).filter(v => v)")

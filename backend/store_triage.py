@@ -44,6 +44,34 @@ def _parse_day(value, label):
         raise InputError(f"{label}要用 2026-06-18 这样的日期。")
 
 
+def _item_share(row, item):
+    """整单实付摊到这一行商品：优先按行金额（单价×件数）占比，没有行金额就按件数占比。
+
+    多 SKU 订单不能把整单 payment 记到每个 SKU 头上——那会把同一笔钱重复计进几款商品，
+    待办按金额排序就失真了。分摊后同一单各 SKU 的金额之和仍等于整单实付。
+    """
+    items = row.get("items") or []
+
+    def line_amount(entry):
+        try:
+            return float(entry.get("item_price_usd") or entry.get("item_price_brl") or 0) * \
+                float(entry.get("quantity", 1) or 1)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def qty(entry):
+        try:
+            return float(entry.get("quantity", 1) or 1)
+        except (TypeError, ValueError):
+            return 1.0
+
+    total = sum(line_amount(entry) for entry in items)
+    if total > 0:
+        return line_amount(item) / total
+    count = sum(qty(entry) for entry in items) or 1.0
+    return qty(item) / count
+
+
 def triage(store, settled=(), receipts=(), start=None, end=None):
     """settled：已结案的订单号；receipts：已登记的凭证。
 
@@ -84,7 +112,8 @@ def triage(store, settled=(), receipts=(), start=None, end=None):
                 bucket["late"] += 1
                 bucket["late_orders"].append(row["order_id"])
                 try:
-                    bucket["amount"] += float((row.get("payment_usd") or row.get("payment_brl")) or 0)
+                    bucket["amount"] += float((row.get("payment_usd") or row.get("payment_brl")) or 0) \
+                        * _item_share(row, item)
                 except (TypeError, ValueError):
                     pass
                 wanted = _required_kinds(row, _days_late(row))

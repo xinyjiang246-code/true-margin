@@ -9,6 +9,9 @@
 所有费率、成本、残值都是合成参数，正式口径【待 PO 确认】。
 """
 
+from datetime import date, timedelta
+
+from .contracts import InputError
 from .pack_ledger import build as build_ledger
 
 DEFAULTS = {
@@ -322,7 +325,10 @@ def reference_band(store):
 def scenario(store, params=None):
     """从店铺数据里把这一场直播的参数拼出来。"""
     params = params or {}
-    sku = next((row for row in store["products"] if row["sku_id"] == params.get("sku", "HM-02")),
+    wanted = params.get("sku")
+    if wanted and not any(row["sku_id"] == wanted for row in store["products"]):
+        raise InputError("所选商品不在当前数据里。")
+    sku = next((row for row in store["products"] if row["sku_id"] == (wanted or "HM-02")),
                store["products"][0])
     live = next((row for row in store.get("live_sessions", []) if row["status"] == "finished"), {})
     planned = next((row for row in store.get("live_sessions", []) if row["status"] == "planned"), {})
@@ -369,7 +375,14 @@ def store_shape(store, sku_id):
     late = [row for row in orders
             if row.get("delivered_at") and row.get("estimated_delivery_at")
             and row["delivered_at"][:10] > row["estimated_delivery_at"][:10]]
-    recent = [row for row in mine if row.get("purchased_at", "") >= "2026-10-10"]
+    # 近 8 周窗口跟着数据截止日走，不写死日期：导入店的历史区间不同，写死会把周销算成 0。
+    end = str(store.get("history_end") or max(
+        (str(row.get("purchased_at", ""))[:10] for row in orders), default=""))[:10]
+    try:
+        cutoff = (date.fromisoformat(end) - timedelta(days=55)).isoformat()
+    except ValueError:
+        cutoff = ""
+    recent = [row for row in mine if cutoff <= str(row.get("purchased_at", ""))[:10] <= end]
     recent_units = sum(item.get("quantity", 1) for row in recent for item in row.get("items", [])
                        if item.get("sku_id") == sku_id)
     return {

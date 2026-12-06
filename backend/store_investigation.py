@@ -551,10 +551,8 @@ def _finish(arguments, inspected, handles, focus, late, result, stats, baseline)
         if kind == "verify_supplement" and any(ref != focus for ref in refs):
             return {"error": "verify_supplement 只能核对本轮补充凭证。"}
         validated.append({"kind": kind, "label": NEXT_CHECKS[kind], "refs": list(dict.fromkeys(refs))})
-    allowed = _numbers([stats, baseline, result["summary"], result["evidence"], result.get("supplement")])
-    body = _REF_TOKEN.sub(" ", diagnosis)
-    figures = sorted({token for token in _FIGURES.findall(body)
-                      if len(token) > 1 and not _traceable(token, allowed)})
+    payloads = [stats, baseline, result["summary"], result["evidence"], result.get("supplement")]
+    figures = _untraceable(diagnosis, payloads)
     base = {"cites": list(dict.fromkeys(cites)), "checks": validated, "unverified_figures": figures}
     if figures and not result.get("_numbers_retry"):
         result["_numbers_retry"] = True
@@ -567,9 +565,87 @@ def _finish(arguments, inspected, handles, focus, late, result, stats, baseline)
     return {"ok": True}
 
 
+def _walk_values(payload):
+    if isinstance(payload, dict):
+        for value in payload.values():
+            yield from _walk_values(value)
+    elif isinstance(payload, (list, tuple)):
+        for value in payload:
+            yield from _walk_values(value)
+    else:
+        yield payload
+
+
 def _numbers(payloads):
-    text = json.dumps(payloads, ensure_ascii=False)
-    return {round(float(token.replace(",", "").rstrip("%")), 3) for token in _FIGURES.findall(text)}
+    """允许集合只认统计值：数值类型，以及整串就是数字的字符串（如金额 "24.00"）。
+
+    不再从整份 JSON 文本里抽数——日期、订单号、时间戳的子串以前会混进允许集合，
+    让「12%」这类编造数字借日期里的「12」蒙混过关。日期与时刻另走 _date_traceable。
+    """
+    allowed = set()
+    for value in _walk_values(payloads):
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, (int, float)):
+            allowed.add(round(float(value), 3))
+        elif isinstance(value, str):
+            try:
+                allowed.add(round(float(value.strip().replace(",", "").rstrip("%")), 3))
+            except ValueError:
+                pass
+    return allowed
+
+
+def _date_parts(payloads):
+    """证据里出现过的年、月、日分量与全部原文，供日期/时刻回溯。"""
+    years, months, days, texts = set(), set(), set(), []
+    for value in _walk_values(payloads):
+        if isinstance(value, str):
+            texts.append(value)
+            for match in re.finditer(r"(\d{4})-(\d{2})-(\d{2})", value):
+                years.add(int(match.group(1)))
+                months.add(int(match.group(2)))
+                days.add(int(match.group(3)))
+    return years, months, days, texts
+
+
+def _date_traceable(token, parts):
+    years, months, days, texts = parts
+    clock = re.search(r"\d{1,2}:\d{2}(?::\d{2})?", token)
+    if clock and not re.search(r"\d{4}[-/年]|\d{1,2}月", token):
+        return any(clock.group(0) in text for text in texts)
+    full = re.match(r"(\d{4})[-/年](\d{1,2})(?:[-/月](\d{1,2}))?", token)
+    if full:
+        year, month = int(full.group(1)), int(full.group(2))
+        canonical = f"{year:04d}-{month:02d}"
+        if full.group(3):
+            canonical += f"-{int(full.group(3)):02d}"
+        date_ok = any(canonical in text for text in texts)
+        if clock:
+            date_ok = date_ok and any(clock.group(0) in text for text in texts)
+        return date_ok
+    cn = re.match(r"(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?", token)
+    if cn:
+        month = int(cn.group(1))
+        day = int(cn.group(2)) if cn.group(2) else None
+        return month in months and (day is None or day in days)
+    md = re.match(r"(\d{2})-(\d{2})$", token)
+    if md:
+        return int(md.group(1)) in months and int(md.group(2)) in days
+    return False
+
+
+def _untraceable(diagnosis, payloads):
+    """结论里回溯不到工具结果的数字与日期。日期先按时间线核对，再从正文剔除，
+    剩下的数字只对照统计值允许集合，避免日期子串给编造数字放行。"""
+    allowed = _numbers(payloads)
+    parts = _date_parts(payloads)
+    body = _REF_TOKEN.sub(" ", diagnosis)
+    bad = {token for token in _DATETIME_TOKEN.findall(body) if not _date_traceable(token, parts)}
+    body = _DATETIME_TOKEN.sub(" ", body)
+    bad.update(token for token in _FIGURES.findall(body)
+               if len(token) > 1 and not _traceable(token, allowed))
+    return sorted(bad)
 
 
 def _traceable(token, allowed):
@@ -600,6 +676,11 @@ _AGENT_RULES = (
 )
 MAX_STEPS = 6
 _FIGURES = re.compile(r"\d+(?:[.,]\d+)?%?")
+_DATETIME_TOKEN = re.compile(
+    r"\d{4}[-/年]\d{1,2}(?:[-/月]\d{1,2}日?)?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?"
+    r"|\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?"
+    r"|\d{2}-\d{2}(?!\d)"
+    r"|\d{1,2}:\d{2}(?::\d{2})?")
 _REF_TOKEN = re.compile(r"\bE\d+\b")
 def _fn(name, description, properties=None, required=None):
     schema = {"type": "object", "properties": properties or {}}

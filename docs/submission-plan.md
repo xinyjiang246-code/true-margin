@@ -1,5 +1,7 @@
 # TRUE MARGIN 参赛冲刺定案
 
+> **历史文档（2026-12-04），不代表当前产品与提交状态。** 本计划写于「晚到订单核查 + Olist 样本」阶段；产品其后收敛为「一隅收纳」合成店的活动决策＋履约核查，真实模型已于 12-06 跑通并完成 AI 增益对照。当前提交说明见 [submission-guide.md](submission-guide.md)，进度见根目录 PROGRESS.md。文中「本机尚无可用配置」「ZIP 待完成」等表述均已过期。
+
 交付一款面向小店经营者的履约调查助手。唯一演示主线为发现历史晚到 → AI 逐单取证 → 产出待核验事项 → 导入新证据后重查。以同一匿名 Olist 卖家的已有样本为底稿。沿用 [店铺档案](personal-ai-store.md) 的交付日期口径【待 PO 确认】。平台参照 [TikTok Shop 履约指南](https://seller-us.tiktok.com/university/essay?knowledge_id=3668989549299511)，仅借鉴分段取证，目标部门及资源需等材料确认。
 
 ## 交付形态
