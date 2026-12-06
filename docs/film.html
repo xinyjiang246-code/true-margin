@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TRUE MARGIN · long film</title>
+<style>
+  :root{
+    --ink:#111110; --ink-2:#3B3B37; --ink-3:#74746C; --ink-4:#A5A59C;
+    --paper:#F5F4F1; --line:#E3E2DC; --blue:#2B4BFF; --red:#C0392B;
+    --sans:"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    --serif:"Songti SC","Times New Roman",serif;
+    --mono:"SF Mono","Menlo",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+  body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  #lead{position:fixed;inset:0;background:#000;z-index:99}
+  #stage{position:fixed;inset:0;background:var(--paper);opacity:0;transition:opacity .5s ease}
+  #stage.on{opacity:1}
+
+  /* ---------- panel layout (default) ---------- */
+  .copy{position:absolute;left:104px;top:132px;width:530px;opacity:0;transition:opacity .55s ease .1s,transform .55s ease .1s;transform:translateY(10px)}
+  .stage.vis .copy{opacity:1;transform:none}
+  .kicker{font-size:13px;letter-spacing:.2em;color:var(--ink-3);text-transform:uppercase;font-weight:600}
+  .h1{font-family:var(--serif);font-size:47px;line-height:1.28;color:var(--ink);margin-top:26px;letter-spacing:.01em}
+  .en{font-size:15px;color:var(--ink-4);margin-top:18px;letter-spacing:.02em;font-family:var(--sans)}
+  .body{font-size:17px;line-height:2.0;color:var(--ink-2);margin-top:22px}
+  .body b{font-weight:600;color:var(--ink)}
+
+  .screen{position:absolute;overflow:hidden;background:#fff;border:1px solid var(--line);
+          box-shadow:0 24px 60px rgba(17,17,16,.10),0 2px 6px rgba(17,17,16,.05);
+          transition:left .62s cubic-bezier(.22,.61,.24,1),top .62s cubic-bezier(.22,.61,.24,1),
+                     width .62s cubic-bezier(.22,.61,.24,1),height .62s cubic-bezier(.22,.61,.24,1),
+                     border-radius .62s ease}
+  .screen video{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1);transition:transform 6s linear}
+
+  /* panel geometry */
+  .lay-panel .copy{left:104px;top:158px;width:452px}
+  .lay-panel .screen{left:604px;top:190px;width:1240px;height:698px;border-radius:10px}
+  .lay-panel .h1{font-size:42px}
+  .lay-panel .body{font-size:16px;line-height:1.95}
+  .lay-panel .en{font-size:14px}
+
+  /* wide geometry */
+  .lay-wide .copy{left:104px;top:50px;width:1240px;transform:none}
+  .lay-wide .h1{font-size:30px;margin-top:0;display:inline-block}
+  .lay-wide .kicker{display:inline-block;margin-right:18px;position:relative;top:-5px}
+  .lay-wide .en,.lay-wide .body{display:none}
+  .lay-wide .screen{left:112px;top:126px;width:1696px;height:954px;border-radius:8px}
+  .lay-wide .rail,.lay-wide .meta{display:none}
+  .lay-wide .brand{top:52px;bottom:auto}
+
+  /* title layout */
+  .lay-title .screen{display:none}
+  .lay-title .copy{left:150px;top:250px;width:1560px}
+  .lay-title .kicker{color:var(--ink-3)}
+  .lay-title .h1{font-size:64px;margin-top:34px;line-height:1.5}
+  .lay-title .body{font-size:21px;color:var(--ink-3);margin-top:44px;letter-spacing:.03em;line-height:1.9}
+  .lay-title .h1 .dim{color:var(--ink-4)}
+  .lay-title .h1 .hot{color:var(--red)}
+
+  /* stage progress + meta */
+  .meta{position:absolute;left:104px;bottom:74px;width:520px;font-family:var(--mono);font-size:12px;color:var(--ink-4);letter-spacing:.08em;display:flex;justify-content:space-between;align-items:center}
+  .lay-wide .meta,.lay-title .meta{width:1712px}
+  .rail{position:absolute;left:104px;bottom:56px;width:520px;height:2px;background:var(--line);display:flex;gap:6px}
+  .lay-wide .rail,.lay-title .rail{width:1712px}
+  .rail i{flex:1;background:var(--line);position:relative;overflow:hidden}
+  .rail i span{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink)}
+  .brand{position:absolute;right:104px;top:64px;text-align:right;opacity:0;transition:opacity .5s}
+  .stage.vis .brand{opacity:1}
+  .lay-wide .brand{top:auto;bottom:74px}
+  .brand .n{font-size:15px;letter-spacing:.34em;color:var(--ink)}
+  .brand .s{font-family:var(--mono);font-size:11px;color:var(--ink-4);margin-top:8px;letter-spacing:.1em}
+
+  /* end card */
+  .lay-end .screen{display:none}
+  .lay-end .copy{left:150px;top:210px;width:1620px}
+  .lay-end .h1{font-size:52px}
+  .bound{margin-top:56px;border-top:1px solid var(--line);padding-top:34px;display:flex;gap:70px}
+  .bound div{flex:1}
+  .bound .k{font-family:var(--mono);font-size:11px;color:var(--ink-4);letter-spacing:.14em}
+  .bound .v{font-size:19px;color:var(--ink-2);line-height:1.7;margin-top:12px}
+  .cap{position:absolute;left:610px;top:906px;font-family:var(--mono);font-size:11px;color:var(--ink-4);letter-spacing:.12em;opacity:0;transition:opacity .5s}
+  .stage.vis .cap{opacity:1}
+  .lay-wide .cap{display:none}
+  .foot{position:absolute;left:150px;bottom:90px;font-family:var(--mono);font-size:12px;color:var(--ink-4);letter-spacing:.14em}
+</style>
+</head>
+<body>
+<div id="lead"></div>
+<div id="stage"></div>
+
+<script>
+/* ---------------- chapter data ---------------- */
+const CLIPS = {ask:6.05, scope:6.31, late:2.61, receipt:4.58, method:7.67, proof:24.31,
+               shift:4.40, send:3.82, data:9.48, end:3.40};
+
+const CH = [
+  {id:'why', lay:'title', vo:11.85, kicker:'WHY THIS EXISTS', num:'00',
+   h1:'上架有人排，投流有人盯。<br><span class="hot">晚到订单，没有。</span>',
+   en:'', body:'全店 1,185 单 · 46 单晚到 · 13 单缺送达时间 —— 这些数字，目前只能靠人一单一单翻出来。'},
+
+  {id:'ask', lay:'panel', vo:14.12, clip:'ask', zoom:[1.22,'38%','70%'], kicker:'STEP 01 · ASK', num:'01',
+   h1:'一句话问<br>它先圈范围',
+   en:'One sentence in. It shows its reading before it acts.',
+   body:'店主只说问题，不说口径。<br>它先把理解摊开：查哪款、查哪段、什么算晚。<b>人点头，它才动。</b>'},
+
+  {id:'scope', lay:'panel', vo:15.80, clip:'scope', zoom:[1.16,'50%','42%'], kicker:'STEP 02 · SCOPE', num:'02',
+   h1:'先给一个能对账的数',
+   en:'435 scanned · 24 late · 3 undecidable',
+   body:'435 单里，24 单确认晚到，3 单缺送达时间。<br><b>判不了的不算合格</b>，单独列出来 —— 这行字比结论重要。'},
+
+  {id:'late', lay:'panel', vo:8.00, clip:'late', zoom:[1.20,'50%','58%'], kicker:'STEP 03 · LATE', num:'03',
+   h1:'每一单，<br>落到具体哪天',
+   en:'Per order, per day — not a batch guess.',
+   body:'晚了几天、该追谁、追哪份凭证，一单一行。<br>最长那单，26 天。'},
+
+  {id:'receipt', lay:'panel', vo:12.01, clip:'receipt', zoom:[1.18,'50%','30%'], kicker:'STEP 04 · RECEIPT', num:'04',
+   h1:'全店七款，<br>先问谁',
+   en:'Ranked by missing documents, not by who shouts.',
+   body:'1,185 单、46 单晚到，摊到七款商品上。<br><b>按缺凭证的份数排</b>，不按谁催得急。'},
+
+  {id:'method', lay:'panel', vo:19.45, clip:'method', zoom:[1.14,'52%','60%'], kicker:'STEP 05 · METHOD', num:'05',
+   h1:'数字是算的，<br>话是说的',
+   en:'Numbers by code. Language by model.',
+   body:'筛选、天数、比率，全部由确定性代码跑。<br>模型只做三件事：听懂、选工具、讲人话。<br><b>读不到后台，也写不了后台。</b>'},
+
+  {id:'proof', lay:'wide', vo:21.41, clip:'proof', zoom:[1.10,'50%','52%'], kicker:'STEP 06 · PROOF', num:'06',
+   h1:'两份凭证，一份也不收',
+   en:'', body:''},
+
+  {id:'shift', lay:'panel', vo:6.31, clip:'shift', zoom:[1.20,'50%','34%'], kicker:'STEP 07 · SHIFT', num:'07',
+   h1:'补完一份，<br>待办少一格',
+   en:'42 → 41. Only when evidence lands.',
+   body:'确认入库之后，全店待办从 42 变 41。<br>改了哪一格，看得见。'},
+
+  {id:'send', lay:'panel', vo:6.45, clip:'send', zoom:[1.18,'42%','64%'], kicker:'STEP 08 · SEND', num:'08',
+   h1:'结论推到飞书',
+   en:'A handoff with an owner and a next step.',
+   body:'谁负责、追哪份、到哪一步 —— 一次说清，<br>而不是丢一句“这个客户很生气”。'},
+
+  {id:'data', lay:'panel', vo:12.45, clip:'data', zoom:[1.16,'50%','52%'], kicker:'STEP 09 · DATA', num:'09',
+   h1:'换店、换表，<br>不改代码',
+   en:'Wrong file rejected. New store, new baseline.',
+   body:'格式不对直接拒；换一家店，基线和口径跟着变；<br>想退回样本，点一下就回来。'},
+
+  {id:'end', lay:'panel', vo:10.41, clip:'end', zoom:[1.14,'50%','50%'], kicker:'END · WHAT IT IS NOT', num:'10',
+   h1:'它不解释生意，<br>只递出下一步',
+   en:'Judgment stays with the owner.',
+   body:'该追哪份凭证、找谁、什么时候能清 ——<br>判断权始终在店主手里。'},
+
+  {id:'card', lay:'end', vo:0, dur:6.2, kicker:'TRUE MARGIN', num:'—',
+   h1:'只读，只走一层，只到证据',
+   en:'', body:''}
+];
+
+/* ---------------- timeline ---------------- */
+const GAP = 0.9, CARD_LEAD = 0.55, RATE = 0.85;
+let t = 0;
+CH.forEach(c=>{
+  if(c.dur){ c.dur = c.dur; }
+  else { c.dur = c.vo + GAP; }
+  c.start = t; t += c.dur;
+});
+const TOTAL = t;
+
+/* ---------------- build DOM ---------------- */
+const root = document.getElementById('stage');
+const totalTicks = CH.length - 1;
+CH.forEach((c,i)=>{
+  const s = document.createElement('section');
+  s.className = 'stage lay-' + c.lay;
+  s.dataset.i = i;
+  s.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .5s ease';
+  s.innerHTML = `
+    <div class="copy">
+      <div class="kicker">${c.kicker}</div>
+      <div class="h1">${c.h1}</div>
+      ${c.en?`<div class="en">${c.en}</div>`:''}
+      ${c.body?`<div class="body">${c.body}</div>`:''}
+      ${c.lay==='end'?`<div class="bound">
+        <div><div class="k">READ-ONLY</div><div class="v">不写后台<br>不改价、不改履约状态</div></div>
+        <div><div class="k">ONE LAYER</div><div class="v">只查是否延迟送达<br>不判断责任归属</div></div>
+        <div><div class="k">EVIDENCE ONLY</div><div class="v">结论是“该追哪份”<br>不是“谁该赔”</div></div>
+      </div>`:''}
+    </div>
+    ${c.clip?`<div class="screen"><video src="clips-real/${c.clip}.webm" preload="auto" muted playsinline></video></div>`:''}
+    ${c.clip?`<div class="cap">RECORDED LIVE · deepseek-chat · 1920×1080</div>`:''}
+    <div class="brand"><div class="n">TRUE MARGIN</div><div class="s">TIKTOK SHOP · US</div></div>
+    <div class="rail">${Array.from({length:11},()=>'<i><span></span></i>').join('')}</div>
+    <div class="meta"><div>${c.num} / 10</div><div class="tc">00:00 / 00:00</div></div>
+    ${c.lay==='end'?`<div class="foot">BYTE AI CHALLENGE · 2026 · 单机演示 · 只读</div>`:''}
+  `;
+  root.appendChild(s);
+  c.el = s;
+  c.video = s.querySelector('video');
+});
+
+const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------------- clock ---------------- */
+let t0 = null, cur = -1;
+function begin(){
+  document.getElementById('lead').style.opacity = 0;
+  document.getElementById('lead').style.transition = 'opacity .5s';
+  document.getElementById('stage').classList.add('on');
+  t0 = performance.now() / 1000;
+  requestAnimationFrame(loop);
+}
+window.__begin = begin;
+window.__total = TOTAL;
+
+function loop(){
+  const now = performance.now()/1000 - t0;
+  // find current chapter
+  let i = 0;
+  for(let k=0;k<CH.length;k++){ if(now >= CH[k].start) i = k; }
+  if(i !== cur){
+    if(cur >= 0){
+      const p = CH[cur];
+      p.el.style.opacity = 0;
+      p.el.classList.remove('vis');
+      if(p.video){ p.video.pause(); }
+    }
+    cur = i;
+    const c = CH[i];
+    c.el.style.opacity = 1;
+    c.el.classList.add('vis');
+    c.el.style.zIndex = 10 + i;
+    if(c.video){
+      c.video.currentTime = 0;
+      c.video.playbackRate = RATE;
+      c.video.style.transition = 'none';
+      c.video.style.transform = 'scale(1)';
+      setTimeout(()=>{ c.video.play().catch(()=>{}); }, CARD_LEAD*1000);
+    }
+    // ticks
+    c.el.querySelectorAll('.rail i').forEach((el,k)=>{
+      el.querySelector('span').style.width = k < i ? '100%' : '0%';
+    });
+  }
+  // freeze-zoom after clip ends
+  const c = CH[cur];
+  if(c && c.video && !c.held && c.video.ended){
+    c.held = true;
+    const rest = Math.max(1.2, (c.start + c.dur) - now - 0.2);
+    const [z,ox,oy] = c.zoom;
+    c.video.style.transition = `transform ${rest}s linear`;
+    c.video.style.transformOrigin = `${ox} ${oy}`;
+    requestAnimationFrame(()=>{ c.video.style.transform = `scale(${z})`; });
+  }
+  // progress on current tick
+  if(c){
+    const p = Math.min(1,(now - c.start)/c.dur);
+    const spans = c.el.querySelectorAll('.rail i span');
+    if(spans[cur]) spans[cur].style.width = (p*100).toFixed(1)+'%';
+    c.el.querySelector('.tc').textContent = `${fmt(now)} / ${fmt(TOTAL)}`;
+  }
+  if(now < TOTAL + 0.6) requestAnimationFrame(loop);
+}
+window.addEventListener('load', ()=>{ setTimeout(begin, 1200); });
+</script>
+</body>
+</html>
