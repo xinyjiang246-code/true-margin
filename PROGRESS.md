@@ -698,3 +698,4 @@
 - 入口：启动预览.command 检测本机密钥自动选真模型/演示模式，运行中服务模式不符也会重启；TRUE_MARGIN_DEMO=1 强制演示。
 - AI 增益：`scripts.evaluate_ai_gain --live --repeats 3` 实跑，真实模型 36/36、基线 6/12；报告 docs/ai-gain-evaluation.md 更新，原始记录随包 docs/ai-gain-live.json（已扫无密钥）。
 - 录像：scripts/live_walkthrough.py 适配分组折叠导航与最新活动页（删 understood/compare 等待），对 8811 真模型服务重录最终界面走查。
+- 收尾续（15:40–16:00）：录最终真模型走查时发现并修掉 P1 级口语时长解析 bug（「拉长到三个钟头」读成 2 小时；隐式兜底盖掉模型显式读取），见 DECISIONS 同日追加；317 项单测、验收 6/6。最终录像 docs/demo-final.webm（3 小时 / 17% / 产能 36 / 判决先别做 / 不合格凭证被拒，0 控制台错误）。静态预览页 4 个待办金额格按新分摊口径补丁（$815/$782/$254/$63）。AI 增益用最终代码复跑 36/36 vs 6/12，docs/ai-gain-live.json 随包。重打包 TRUE-MARGIN-submit.zip 并解压复跑验证。

@@ -21,7 +21,9 @@
 
 ## 当前证据范围
 
-基线结果来自实际代码执行。真实模型组为空时，不能据此宣称 AI 已提升正确率或稳定性。单元测试中的规划器替身只检查接口和拒绝行为。
+基线结果来自实际代码执行。**真实模型组已于 2026-12-06 运行**（最终提交代码复跑）：DeepSeek（`deepseek-chat`，OpenAI 兼容协议），12 条用例各重复 3 次，36/36 通过；基线同批复跑 6/12 通过。增益集中在澄清路由（C1/C3/C4/C5/C6：关键词基线把 unsupported、volume、时间参照等问法一律读成 late）与多事件选行（T2）。原始输入、预期、逐次返回、模型消息与耗时见 `docs/ai-gain-live.json`。
+
+样例是固定夹具上的能力探查（问法合成、订单关联 Olist 公开样本），不能据此推断真实店铺的总体成功率；单元测试中的规划器替身只检查接口和拒绝行为。
 
 结构化预期由代码逐字段判定。澄清问题是否贴切、是否让店主少补充一次、解释是否完整，仍需人工阅读原始记录。当前未测真人用时；接口没有返回 token 用量和计费，本实验只记录耗时与调用次数。
 
@@ -32,7 +34,7 @@ T2 检查多事件中最早明确揽收，T3–T6 检查正确拒绝。到达网
 ```sh
 python3 -B -m scripts.evaluate_ai_gain --output docs/ai-gain-results.json --report docs/ai-gain-evaluation.md
 # 配置本机模型环境变量后执行真实模型组
-python3 -B -m scripts.evaluate_ai_gain --live --repeats 3 --output output/ai-gain-live.json --report output/ai-gain-live.md
+python3 -B -m scripts.evaluate_ai_gain --live --repeats 3 --output output/ai-gain-live.json --report docs/ai-gain-evaluation.md
 ```
 
 原始 JSON 保存输入、预期、实际返回、模型调用消息、耗时和代码哈希。临时数据含公开样本订单号，转交前按提交范围核对。
