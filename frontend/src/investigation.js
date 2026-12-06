@@ -200,6 +200,31 @@ function renderAskDialogue(dialogue) {
   if (!ask) { byId('activity-reply').value = ''; }
 }
 
+function renderLedger(ledger) {
+  // 一场直播能接多少，不看播多久，看取件前剩多少「人·分钟」；积压先占，再谈这场。
+  const box = byId('activity-ledger');
+  if (!ledger) { box.hidden = true; box.innerHTML = ''; return; }
+  const minutes = value => `${Math.round(value)} 分钟`;
+  const first = ledger.basis === 'stated'
+    ? `<small>你给的上限</small><b>${ledger.gross_orders} 单</b><em>折 ${ledger.gross_minutes} 分钟`
+    : `<small>取件前可打包</small><b>${minutes(ledger.gross_minutes)}</b><em>${ledger.packers} 人 × ${ledger.window_minutes} 分钟`;
+  box.hidden = false;
+  box.innerHTML = `<p class="ledger-title">打包分钟账本<span>售前、售后共用同一本</span></p>`
+    + '<div class="ledger-grid">'
+    + `<div>${first}</div>`
+    + `<div class="${ledger.backlog_minutes ? 'neg' : ''}"><small>开播前积压</small>`
+      + `<b>${ledger.backlog_minutes ? '−' + minutes(ledger.backlog_minutes) : '0 分钟'}</b>`
+      + `<em>${ledger.backlog_orders} 单 × ${ledger.minutes_per_order} 分钟</em></div>`
+    + `<div><small>这一场还能打</small><b>${minutes(ledger.free_minutes)}</b>`
+      + `<em>${ledger.free_orders} 单</em></div>`
+    + `<div class="${ledger.gap_minutes ? 'neg' : ''}"><small>参照场要发</small>`
+      + `<b>${minutes(ledger.demand_minutes)}</b><em>${ledger.demand_orders} 单</em></div>`
+    + '</div>'
+    + `<p class="ledger-note">${ledger.gap_minutes
+      ? `缺口 ${ledger.gap_minutes} 分钟 ≈ ${ledger.gap_orders} 单；先补打包位，或把积压清掉再谈加时。`
+      : '这本账够了；加时前只要确认积压没有继续涨。'}</p>`;
+}
+
 function renderBlocker(d) {
   const box = byId('activity-blocker');
   const blockers = Array.isArray(d.blockers) ? d.blockers.filter(Boolean) : [];
@@ -327,6 +352,7 @@ function renderActivity(d) {
     `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
     `<b>${esc(card.value)}</b><em>${esc(card.note)}</em></div>`).join('');
 
+  renderLedger(d.pack_ledger);
   renderBlocker(d);
   renderPlanDiff(d);
   renderAskDialogue(d.dialogue);
@@ -2376,6 +2402,11 @@ function paintSettings(data) {
     ? `视觉模型已就绪：${vision.model}${vision.host ? ` · ${vision.host}` : '（沿用主模型接口）'}。补凭证可以直接传图。`
     : '补凭证时传的截图、PDF、照片由这个模型抄原文。还没配：填模型名即可，接口和密钥会沿用上面那一组。';
 
+  const feishu = data.feishu || {};
+  byId('feishu-config-note').textContent = feishu.configured
+    ? `已接上 ${feishu.host || '飞书'}（${feishu.tail}）。活动定稿或待办起草后，点「推送飞书」会直接进这个群。`
+    : '还没接群机器人：先在飞书群 → 设置 → 群机器人 → 添加自定义机器人，把 Webhook 粘到下面。没接也能用「打开飞书」复制后手动发。';
+
   const profile = data.profile || {};
   const select = byId('profile');
   select.replaceChildren();
@@ -2523,6 +2554,30 @@ byId('vision-save').onclick = async () => {
     loadSettings();
   } catch (error) {
     settingMsg('vision-msg', `没有保存：${error.message}`, 'warn');
+  }
+};
+
+byId('feishu-save').onclick = async () => {
+  const webhook = byId('feishu-webhook').value.trim();
+  if (!webhook) { settingMsg('feishu-msg', '先粘贴群机器人 Webhook；要换地址就填新的。', 'warn'); return; }
+  settingMsg('feishu-msg', '正在保存并往群里发一条测试…', '');
+  try {
+    const saved = await fetch('/api/investigation/feishu-config', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({webhook}),
+    });
+    const data = await saved.json();
+    if (!saved.ok) throw new Error(data.error?.message || '保存失败');
+    byId('feishu-webhook').value = '';
+    feishuWired = true;
+    const tested = await fetch('/api/investigation/feishu-test', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}',
+    });
+    const result = await tested.json();
+    if (!tested.ok) throw new Error(result.error?.message || '测试发送失败');
+    settingMsg('feishu-msg', `已保存（${data.host}，${data.tail}），测试消息已发到群里。`, 'ok');
+    loadSettings();
+  } catch (error) {
+    settingMsg('feishu-msg', `飞书没有接上：${error.message}`, 'warn');
   }
 };
 

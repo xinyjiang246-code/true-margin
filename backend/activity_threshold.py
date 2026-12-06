@@ -9,6 +9,8 @@
 所有费率、成本、残值都是合成参数，正式口径【待 PO 确认】。
 """
 
+from .pack_ledger import build as build_ledger
+
 DEFAULTS = {
     "sku": "HM-02",
     "name": "折叠收纳盒·大号",
@@ -113,6 +115,7 @@ def evaluate(p=None):
         "stock": stock_view(estimate_units, p),
         "after_sales": after_sales(demand_estimate, p),
     }
+    common["pack_ledger"] = build_ledger(p, common)
 
     if extra_hours <= 0 and not discount_changed:
         return dict(common, applicable=False, recommendation="no_change", mode="no_change",

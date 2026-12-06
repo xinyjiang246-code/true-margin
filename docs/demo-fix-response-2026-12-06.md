@@ -31,10 +31,27 @@
 - 规则已明确读到的字段优先于模型：真模型若把「半小时」读回 3 小时，补答里的 2.5 小时/40 单不会被覆盖。
 - 真模型实测与录屏：`output/live/live-2026-12-06-activity.webm`、`26-live-model.png`、`27-live-answered.png`、`28-live-sheet.png`。
 
+## 五、飞书群机器人接成可配的入口
+
+- 设置页新增「飞书群机器人」：粘贴 Webhook → 保存并测试。保存落本机 `~/.true-margin-feishu.env`（权限 600），只接受 `open.feishu.cn`（国内飞书）与 `open.larksuite.com`（国际 Lark），路径必须带 `/hook/`，其他地址直接拒。
+- 保存后立即生效，不用重启；`/api/investigation/feishu-test` 真发一条文本消息，失败把飞书的错误原样带回页面，不假装成功。
+- 「确认发送」走群机器人卡片（`msg_type=interactive`），标题是活动决策、正文带执行单与待办摘要；录制/演示仍可「打开飞书」手动粘贴，不接机器人也能用。
+- 验证：`tests/test_feishu_config.py` 3 项——双域名保存且 600、拒非法地址、本地 mock webhook 真收到一张卡片且接口回 `sent=true`。
+- 边界：真实群需要店主自己在群设置里加自定义机器人并把 URL 粘进来；本机目前没有 webhook，未实测进真实群。
+
+## 六、把售后积压折进售前：一条打包分钟账本
+
+- 原来「最多能接 36 单」只按直播时长除法，积压与取件窗口是两本账，店主看不懂「为什么今晚只能接这么点」。
+- 新增 `backend/pack_ledger.py`，统一折成「人·分钟」：本场毛产能 = 上限单数 × 单均分钟；减去开播前积压占用的分钟；剩下的才是这一场还能打的单，和 `capacity` 同源，不再两处各算一套。
+- 活动页三数卡下加四格账本：取件前可打包 / 开播前积压 / 这一场还能打 / 参照场要发，底部一句「缺口多少分钟 ≈ 多少单；先补打包位，或把积压清掉再谈加时」。
+- 默认场：180 分钟、积压 0、还能打 36 单、参照场要发 315 分钟（63 单），缺口 135 分钟 ≈ 27 单。
+- 口述场：40 单上限 → 200 分钟；积压 20 单 → 100 分钟；剩 100 分钟 = 20 单，和产能卡一致；需求 315 分钟，缺口 215 分钟 ≈ 43 单。
+- 验证：`tests/test_activity_delivery_flow.py::test_pack_minutes_ledger_matches_capacity`，以及全量 252 项。
+
 ## 验证
 
 ```
-python3 -B -m unittest discover -s tests     # 248 项全绿（新增 3 条交付链集成测试）
+python3 -B -m unittest discover -s tests     # 252 项全绿（新增交付链 4 项 + 飞书 3 项）
 python3 -B -m scripts.acceptance             # 6/6
 python3 -B -m scripts.model_selfcheck        # RESULT PASS
 python3 scripts/preflight.py --full          # 0 阻断
@@ -42,7 +59,7 @@ python3 scripts/preflight.py --full          # 0 阻断
 
 ## 仍然没做到的
 
-- 本机未配 `TRUE_MARGIN_FEISHU_WEBHOOK`，没有实测「确认发送」真的进群；只验证了起草、复制、打开客户端/网页版与按钮禁用逻辑。
-- 本机只装了国际版 Lark，国内飞书客户端未装；代码支持两个都装时并列两个入口，但没有在装双端的机器上复验。
+- 本机没有真实 `TRUE_MARGIN_FEISHU_WEBHOOK`，没有实测「确认发送」真的进某个群；保存/测试/真发卡片只用本地 mock webhook 验过。
+- 本机只装了国际版 Lark，国内飞书客户端未装；代码支持两个域名，但没有在装双端的机器上复验。
 - 与真实 TikTok Shop 的双向同步仍是模拟写预览；比赛范围内不做真实平台写操作。
 - 窄屏（≤620px）只做了网格塌缩，没有逐页走查。

@@ -22,6 +22,7 @@ from .product_names import name_map
 from .store_triage import triage
 from .clarify import resolve
 from .feishu_daily import WEBHOOK_ENV, build_card, preview, send, scripted_planner as grading_planner
+from . import feishu_settings
 from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
 from . import vision_extract
@@ -332,10 +333,13 @@ class DemoHandler(BaseHTTPRequestHandler):
             return {"items": store_audit.recent(20), "file": str(store_audit.PATH)}
         webhook = os.environ.get(WEBHOOK_ENV, "")
         return {
+            "feishu": {"configured": bool(webhook), "env": WEBHOOK_ENV,
+                       "tail": f"…{webhook[-6:]}" if webhook else "",
+                       "host": feishu_settings.state()["host"],
+                       "file": str(feishu_settings.FILE),
+                       "file_exists": feishu_settings.FILE.exists()},
             "model": model_settings.state(demo=self.server.demo_model),
             "vision": vision_extract.state(),
-            "feishu": {"configured": bool(webhook), "env": WEBHOOK_ENV,
-                       "tail": f"…{webhook[-6:]}" if webhook else ""},
             "oauth": store_oauth.status(),
             "profile": {"id": profile["id"], "title": profile["title"],
                         "version": profile["version"], "note": profile["note"]} if profile else None,
@@ -578,6 +582,20 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self._save_state(source, after)
                 store_audit.record("reopen", request.get("actor"), order_id, source=source)
                 self._json(200, {"reopened": order_id, "closed_total": len(after["closed"])})
+                return
+            if self.path == "/api/investigation/feishu-config":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                self._json(200, feishu_settings.save(request.get("webhook")))
+                return
+            if self.path == "/api/investigation/feishu-test":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                try:
+                    feishu_settings.test()
+                except RuntimeError as error:
+                    raise InputError(str(error))
+                self._json(200, {"tested": True, **feishu_settings.state()})
                 return
             if self.path == "/api/investigation/feishu-message":
                 if not isinstance(request, dict):
@@ -824,6 +842,7 @@ def default_sku(store):
 
 
 def main():
+    feishu_settings.load()
     parser = argparse.ArgumentParser(description="Start the local TRUE MARGIN synthetic demo.")
     parser.add_argument("--port", type=int, default=0, help="Local port; omit to use an available port.")
     parser.add_argument("--workspace", type=Path, help="Optional SQLite workspace file.")

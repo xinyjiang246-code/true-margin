@@ -78,6 +78,20 @@ class ActivityDeliveryFlow(unittest.TestCase):
         # 交运日从这一场（12-12）起算，不能早于活动当天。
         self.assertGreaterEqual(rows["最晚交承运商"]["value"], "2026-12-12")
 
+    def test_pack_minutes_ledger_matches_capacity(self):
+        status, activity = self.post("/api/investigation/activity", {
+            "source": "sample", "question": QUESTION, "answers": [ANSWER],
+            "minutes_after": 180, "discount_after": 0.18, "packers": 1})
+        self.assertEqual(status, 200)
+        ledger = activity["pack_ledger"]
+        # 40 单上限折 200 分钟；积压 20 单占 100 分钟；剩 100 分钟 = 20 单，与 capacity 同源。
+        self.assertEqual(ledger["gross_minutes"], 200)
+        self.assertEqual(ledger["backlog_minutes"], 100)
+        self.assertEqual(ledger["free_minutes"], 100)
+        self.assertEqual(ledger["free_orders"], activity["capacity"])
+        self.assertEqual(ledger["demand_minutes"], 315)
+        self.assertEqual(ledger["gap_orders"], 43)
+
     def test_ambiguous_window_is_asked_then_recomputed(self):
         status, first = self.post("/api/investigation/activity", {
             "source": "sample", "question": QUESTION,
