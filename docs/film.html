@@ -27,6 +27,7 @@
   .strip{position:absolute;left:104px;top:40px;opacity:0;white-space:nowrap}
   .strip .kicker{display:inline-block;margin-right:16px;position:relative;top:-4px}
   .strip .h1{display:inline;font-size:26px;margin:0}
+  .strip .en-s{font-size:14px;color:var(--ink-4);margin-left:26px;letter-spacing:.02em}
 
   .screen{position:absolute;overflow:hidden;background:#fff;border:1px solid var(--line);
           box-shadow:0 22px 56px rgba(17,17,16,.10),0 2px 6px rgba(17,17,16,.05);border-radius:12px}
@@ -153,7 +154,7 @@ CH.forEach((c,i)=>{
         <div><div class="k">EVIDENCE ONLY</div><div class="v">结论是“该追哪份”<br>不是“谁该赔”</div></div>
       </div>`:''}
     </div>
-    ${c.kind==='demo'?`<div class="strip"><span class="kicker">${c.kicker}</span><span class="h1">${c.h1.replace(/<br>/g,' ')}</span></div>
+    ${c.kind==='demo'?`<div class="strip"><span class="kicker">${c.kicker}</span><span class="h1">${c.h1.replace(/<br>/g,' ')}</span>${c.en?`<span class="en-s">${c.en}</span>`:''}</div>
     <div class="screen"><video src="clips-real/${c.clip}.webm" preload="auto" muted playsinline></video></div>
     <div class="cap">RECORDED LIVE · deepseek-chat · 1920×1080</div>`:''}
     <div class="brand"><div class="n">TRUE MARGIN</div><div class="s">TIKTOK SHOP · US</div></div>
