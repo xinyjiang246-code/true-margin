@@ -1,0 +1,383 @@
+{
+  "version": "live-gain-v1",
+  "date": "2026-12-06",
+  "store": "一隅收纳（演示店）",
+  "base": {
+    "sku": "HM-02",
+    "name": "折叠收纳盒·大号",
+    "minutes_before": 120,
+    "minutes_after": 180,
+    "discount_before": 0.15,
+    "discount_after": 0.18,
+    "packers": 1,
+    "inventory": 420
+  },
+  "model": "deepseek-chat",
+  "rows": [
+    {
+      "id": "L1",
+      "text": "半小时够吗？播完还得打包发货呢。",
+      "why": "「半小时」是直播时长，还是取件前能打包的窗口？答错，产能差一倍。",
+      "expect": {
+        "ask": "window"
+      },
+      "rule": {
+        "applied": {},
+        "ask": true,
+        "ask_field": "window",
+        "unread": null,
+        "checks": {
+          "ask": true
+        }
+      },
+      "seconds": 0.0,
+      "model": null,
+      "merged": {},
+      "merged_checks": {
+        "ask": true
+      },
+      "expected_outcome": {
+        "ask": "window"
+      },
+      "rule_outcome": {
+        "ask": "window"
+      },
+      "merged_outcome": {
+        "ask": "window"
+      },
+      "followup": {
+        "answer": "取件前只有半小时打包，按这个算",
+        "applied": {
+          "fulfil_minutes": 30
+        },
+        "outcome": {
+          "verdict": "先别做",
+          "tone": "no",
+          "threshold": 42.8,
+          "capacity": 6.0,
+          "demand": 94.5,
+          "inventory": 420,
+          "minutes": 180,
+          "discount": 0.18
+        }
+      }
+    },
+    {
+      "id": "L2",
+      "text": "原定两小时太长了，缩到 90 分钟吧。",
+      "why": "缩短时长，不是加时；规则只认「多播」，容易读不到。",
+      "expect": {
+        "minutes_after": 90
+      },
+      "rule": {
+        "applied": {},
+        "ask": false,
+        "ask_field": null,
+        "unread": {
+          "said": "原定两小时太长了，缩到 90 分钟吧。",
+          "why": "这句里没有我能读成参数的词",
+          "offers": [
+            {
+              "label": "多播一小时值不值",
+              "text": "多播一小时，值不值？"
+            },
+            {
+              "label": "折扣再让三个点",
+              "text": "优惠再让三个点，还能赚吗？"
+            },
+            {
+              "label": "主推哪一款",
+              "text": "主推哪一款？"
+            }
+          ]
+        },
+        "checks": {
+          "minutes_after": false
+        }
+      },
+      "seconds": 0.77,
+      "model": {
+        "model": "deepseek-chat",
+        "runs": [
+          {
+            "minutes_after": 90
+          }
+        ],
+        "applied": {
+          "minutes_after": 90
+        },
+        "checks": {
+          "minutes_after": true
+        },
+        "stable": true
+      },
+      "merged": {
+        "minutes_after": 90
+      },
+      "merged_checks": {
+        "minutes_after": true
+      },
+      "expected_outcome": {
+        "verdict": "缩短时段",
+        "tone": "muted",
+        "threshold": 0.0,
+        "capacity": 18.0,
+        "demand": 47.2,
+        "inventory": 420,
+        "minutes": 90,
+        "discount": 0.18
+      },
+      "rule_outcome": {
+        "ask": "unread"
+      },
+      "merged_outcome": {
+        "verdict": "缩短时段",
+        "tone": "muted",
+        "threshold": 0.0,
+        "capacity": 18.0,
+        "demand": 47.2,
+        "inventory": 420,
+        "minutes": 90,
+        "discount": 0.18
+      }
+    },
+    {
+      "id": "L3",
+      "text": "时间别动，就把多让的三个点收回来。",
+      "why": "只动折扣、时长保持不变；要按当前折扣往回减 3 个点。",
+      "expect": {
+        "discount_after": 0.15,
+        "minutes_after": 180
+      },
+      "rule": {
+        "applied": {},
+        "ask": false,
+        "ask_field": null,
+        "unread": {
+          "said": "时间别动，就把多让的三个点收回来。",
+          "why": "这句里没有我能读成参数的词",
+          "offers": [
+            {
+              "label": "多播一小时值不值",
+              "text": "多播一小时，值不值？"
+            },
+            {
+              "label": "折扣再让三个点",
+              "text": "优惠再让三个点，还能赚吗？"
+            },
+            {
+              "label": "主推哪一款",
+              "text": "主推哪一款？"
+            }
+          ]
+        },
+        "checks": {
+          "discount_after": false,
+          "minutes_after": true
+        }
+      },
+      "seconds": 0.8,
+      "model": {
+        "model": "deepseek-chat",
+        "runs": [
+          {
+            "discount_after": 0.15
+          }
+        ],
+        "applied": {
+          "discount_after": 0.15
+        },
+        "checks": {
+          "discount_after": true,
+          "minutes_after": true
+        },
+        "stable": true
+      },
+      "merged": {
+        "discount_after": 0.15
+      },
+      "merged_checks": {
+        "discount_after": true,
+        "minutes_after": true
+      },
+      "expected_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 27.6,
+        "capacity": 36.0,
+        "demand": 94.5,
+        "inventory": 420,
+        "minutes": 180,
+        "discount": 0.15
+      },
+      "rule_outcome": {
+        "ask": "unread"
+      },
+      "merged_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 27.6,
+        "capacity": 36.0,
+        "demand": 94.5,
+        "inventory": 420,
+        "minutes": 180,
+        "discount": 0.15
+      }
+    },
+    {
+      "id": "L4",
+      "text": "这场换小号主推，再多叫一个人来打包。",
+      "why": "同时换商品和人手；按产品口径「多叫一个人打包」是临时工档 = 3。",
+      "expect": {
+        "sku": "HM-01",
+        "packers": 3
+      },
+      "rule": {
+        "applied": {
+          "packers": 3,
+          "sku": "HM-01"
+        },
+        "ask": false,
+        "ask_field": null,
+        "unread": null,
+        "checks": {
+          "sku": true,
+          "packers": true
+        }
+      },
+      "seconds": 0.79,
+      "model": {
+        "model": "deepseek-chat",
+        "runs": [
+          {
+            "packers": 3
+          }
+        ],
+        "applied": {
+          "packers": 3
+        },
+        "checks": {
+          "sku": false,
+          "packers": true
+        },
+        "stable": true
+      },
+      "merged": {
+        "packers": 3,
+        "sku": "HM-01"
+      },
+      "merged_checks": {
+        "sku": true,
+        "packers": true
+      },
+      "expected_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 53.4,
+        "capacity": 108.0,
+        "demand": 94.5,
+        "inventory": 420,
+        "minutes": 180,
+        "discount": 0.18
+      },
+      "rule_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 53.4,
+        "capacity": 108.0,
+        "demand": 94.5,
+        "inventory": 420,
+        "minutes": 180,
+        "discount": 0.18
+      },
+      "merged_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 53.4,
+        "capacity": 108.0,
+        "demand": 94.5,
+        "inventory": 420,
+        "minutes": 180,
+        "discount": 0.18
+      }
+    },
+    {
+      "id": "L5",
+      "text": "大号还剩 30 件，播两小时，卖得完吗？",
+      "why": "口述库存覆盖表里的 420 件；两小时而不是原定三小时。",
+      "expect": {
+        "inventory": 30,
+        "minutes_after": 120
+      },
+      "rule": {
+        "applied": {
+          "minutes_after": 120,
+          "inventory": 30
+        },
+        "ask": false,
+        "ask_field": null,
+        "unread": null,
+        "checks": {
+          "inventory": true,
+          "minutes_after": true
+        }
+      },
+      "seconds": 0.59,
+      "model": {
+        "model": "deepseek-chat",
+        "runs": [
+          {
+            "sku": "HM-02"
+          }
+        ],
+        "applied": {
+          "sku": "HM-02"
+        },
+        "checks": {
+          "inventory": false,
+          "minutes_after": false
+        },
+        "stable": true
+      },
+      "merged": {
+        "sku": "HM-02",
+        "minutes_after": 120,
+        "inventory": 30
+      },
+      "merged_checks": {
+        "inventory": true,
+        "minutes_after": true
+      },
+      "expected_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 10.6,
+        "capacity": 24.0,
+        "demand": 63.0,
+        "inventory": 30,
+        "minutes": 120,
+        "discount": 0.18
+      },
+      "rule_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 10.6,
+        "capacity": 24.0,
+        "demand": 63.0,
+        "inventory": 30,
+        "minutes": 120,
+        "discount": 0.18
+      },
+      "merged_outcome": {
+        "verdict": "先别做",
+        "tone": "no",
+        "threshold": 10.6,
+        "capacity": 24.0,
+        "demand": 63.0,
+        "inventory": 30,
+        "minutes": 120,
+        "discount": 0.18
+      }
+    }
+  ]
+}

@@ -200,7 +200,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         if picked and picked not in names:
             raise InputError("所选商品不在当前数据里。")
         controls = {key: request.get(key) for key in
-                    ("minutes_after", "discount_after", "packers", "pack_capacity", "backlog_orders")
+                    ("minutes_after", "discount_after", "packers", "pack_capacity", "backlog_orders",
+                     "scope")
                     if request.get(key) is not None}
         profile = self._profile()
         # 口径包里的产能/费率直接进计算：换一份 profile，结论会真的变，不是只换个名字。
@@ -210,11 +211,26 @@ class DemoHandler(BaseHTTPRequestHandler):
         intent = rule_intent
         planner = None
         by_model = None
-        if not self.server.demo_model and not intent["ask"] and model_config() is not None \
-                and request.get("consent") is True:
-            config = model_config()
-            planner = lambda messages: call_model(config, messages, investigation_mode=True)
-            by_model = parse_with_model(planner, question, base, store)
+        model_name = None
+        model_error = None
+        model_chain = []
+        if not self.server.demo_model and not intent["ask"] and request.get("consent") is True:
+            config, model_name = model_settings.resolve(model_config(), request.get("model"))
+            if config is not None:
+                if "reasoner" in str(model_name).lower():
+                    # 推理型模型直接读口语会长时间自我论证、把 token 烧在思考上；让它复核抽取模型的草稿。
+                    extract = (config[0], "deepseek-chat", config[2]) if "deepseek.com" in config[0] else config
+                    planner = lambda messages: call_model(extract, messages, investigation_mode=True)
+                    verifier = lambda messages: call_model(config, messages, investigation_mode=True)
+                    by_model = parse_with_model(planner, question, base, store, verifier)
+                    model_chain = [extract[1], model_name]
+                else:
+                    planner = lambda messages: call_model(config, messages, investigation_mode=True)
+                    by_model = parse_with_model(planner, question, base, store)
+                    model_chain = [model_name]
+                # 模型没接住（超时、换个模型不认格式、读不出参数）要如实说，不能装作是规则在回答。
+                if by_model is None:
+                    model_error = "模型这次没读懂这句，已按本地规则读；换个模型或改写问法可以再试。"
             if by_model and by_model["applied"]:
                 # 规则已经明确读到的字段优先：补答里的「半小时」「能打 40 单」不能被模型改回去。
                 # 但规则的隐式兜底（只提折扣时按原时长）不算明确读取，不能盖掉模型读出的时长。
@@ -268,7 +284,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                              ("sku", "name", "minutes_before", "minutes_after",
                               "discount_before", "discount_after", "packers", "units_per_order",
                               "backlog_orders", "fulfil_minutes", "pack_capacity",
-                              "session_date", "data_until")},
+                              "session_date", "data_until", "scope")},
                   "understood": describe_intent(params, from_question, currency),
                   "focus": intent["focus"], "note": intent["note"],
                   # 这一轮到底是谁读的：none = 一句都没读出来，不该假装是 AI 在回答。
@@ -279,6 +295,11 @@ class DemoHandler(BaseHTTPRequestHandler):
                   "unread": intent.get("unread"),
                   "model_mode": "demo" if self.server.demo_model else
                                 ("live" if planner else "none"),
+                  # 本轮口语到底是哪个模型读的：页面要标出来，评委才看得到 API 用在哪。
+                  "model_used": model_name if intent["mode"] == "model" else None,
+                  # 两个模型接力时（抽取 + 复核）按顺序列出，页面上要说清是哪几个模型干的事。
+                  "model_chain": model_chain if intent["mode"] == "model" else [],
+                  "model_error": model_error,
                   "profile": {"id": profile["id"], "title": profile["title"],
                               "version": profile["version"]} if profile else None,
                   "orders_total": overview["orders"],
@@ -482,6 +503,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                           "feishu_configured": bool(os.environ.get(WEBHOOK_ENV)),
                           "feishu_apps": installed_feishu_apps(),
                           "model_ready": bool(model_config()) or self.server.demo_model,
+                          "models": model_settings.state()["models"],
+                          "model": model_settings.state()["model"],
                           "vision_ready": bool(vision_extract.config()),
                           "model_mode": "demo" if self.server.demo_model else
                                         ("live" if model_config() else "none")})
@@ -755,7 +778,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     if self.server.demo_model:
                         planner, mode = grading_planner(), "demo"
                     else:
-                        config = model_config()
+                        config, _name = model_settings.resolve(model_config(), request.get("model"))
                         if config is None or request.get("consent") is not True:
                             raise InputError("请先配置模型并同意把商品清单发送给模型，或用规则排序。")
                         planner, mode = (lambda messages: call_model(
@@ -781,7 +804,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 _, store, _state = self._source(request)
                 planner = None
                 if not self.server.demo_model:
-                    config = model_config()
+                    config, _name = model_settings.resolve(model_config(), request.get("model"))
                     if config is None or request.get("consent") is not True:
                         raise InputError("请先配置模型并同意发送问题、商品目录和本轮范围。")
                     planner = lambda messages: call_model(config, messages, investigation_mode=True)
@@ -846,7 +869,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     if order is None:
                         raise InputError("请先选择当前范围内的晚到订单。")
                     if self.path.endswith("/tracking"):
-                        config = model_config()
+                        config, _name = model_settings.resolve(model_config(), request.get("model"))
                         if self.server.demo_model:
                             extractor = local_extractor
                         elif config and tracking.get("consent") is True:
@@ -870,11 +893,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                     # 补进来的这条凭证要真的落到状态里，否则刷新就没了，证据分也只能算半截。
                     extra_receipts = [request["supplement"]]
                 planner = None
+                used_model = None
                 if request.get("use_ai") is True:
                     if self.server.demo_model:
                         planner = scripted_planner()
                     else:
-                        config = model_config()
+                        config, used_model = model_settings.resolve(model_config(), request.get("model"))
                         if config is None or request.get("consent") is not True:
                             raise InputError("开启 AI 调查前，请配置模型并同意发送本轮必要的历史样本字段。")
                         planner = lambda messages: call_tool_model(config, messages, TOOLS)
@@ -884,6 +908,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                 request["receipts"] = state["receipts"]
                 request["closed_orders"] = state["closed"]
                 report = investigate_store(store, request, planner)
+                if used_model:
+                    report["model_used"] = used_model
                 report = self._with_evidence(report, store, state)
                 if excerpt:
                     report["supplement"]["original_excerpt"] = excerpt["quote"]

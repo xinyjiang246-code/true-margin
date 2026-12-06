@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import socket
 import time
 from pathlib import Path
@@ -39,19 +40,35 @@ def model_config():
     return (endpoint, model, key) if model and key and urlparse(endpoint).scheme == "https" else None
 
 
+def _json_body(content):
+    """模型正文转 JSON：reasoner 会在 JSON 外套 ```json 围栏，直接 loads 会失败。"""
+    text = str(content or "").strip()
+    fenced = re.match(r"^```[a-zA-Z]*\s*(.*?)\s*```$", text, re.S)
+    if fenced:
+        text = fenced.group(1).strip()
+    return json.loads(text)
+
+
 def call_model(config, messages, *, investigation_mode=False):
     endpoint, model, key = config
-    payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 800}
-    if investigation_mode and urlparse(endpoint).hostname == "api.deepseek.com":
+    reasoning = "reasoner" in model.lower()
+    # reasoner 的思考 token 也占 max_tokens：给 800 会全部烧在思考上，content 直接为空、finish=length。
+    payload = {"model": model, "messages": messages, "temperature": 0,
+               "max_tokens": 3000 if reasoning else 800}
+    # deepseek-reasoner 不支持 response_format=json_object，带上会直接 400；
+    # 只给 chat 系列加，免得换个模型就静默回退规则。
+    if investigation_mode and urlparse(endpoint).hostname == "api.deepseek.com" and not reasoning:
         payload.update(response_format={"type": "json_object"})
     if os.getenv("TRUE_MARGIN_MODEL_THINKING"):
         payload["thinking"] = {"type": os.getenv("TRUE_MARGIN_MODEL_THINKING")}
     body = json.dumps(payload).encode()
     request = Request(endpoint, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    # reasoner 先思考再答，10 秒的口语解析超时对它太紧，会静默掉回规则。
+    timeout = 35 if reasoning else (10 if investigation_mode else 20)
     try:
-        with urlopen(request, timeout=10 if investigation_mode else 20) as response:
+        with urlopen(request, timeout=timeout) as response:
             content = json.loads(response.read(512 * 1024))["choices"][0]["message"]["content"]
-        return json.loads(content)
+        return _json_body(content)
     except HTTPError as error:
         reason = {401: "鉴权失败，请检查 API Key。", 402: "账户余额不足。", 429: "调用频率受限，请稍后重试。"}
         raise InputError(reason.get(error.code, f"模型服务返回 HTTP {error.code}。")) from error

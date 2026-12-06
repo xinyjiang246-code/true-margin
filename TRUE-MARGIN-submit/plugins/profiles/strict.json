@@ -1,0 +1,22 @@
+{
+  "id": "strict",
+  "kind": "profile",
+  "title": "保守口径 · 新人打包 + 高证据门槛",
+  "version": "2026-12-06",
+  "note": "给刚换打包队、或平台申诉要求更硬的店：打包按 9 单/人时算，临时工 22 美元/时，证据要到 65 分才能结案、85 分才建议对外申诉。切换后活动页的产能与结论会跟着变。",
+  "data": {
+    "activity": {
+      "pack_per_hour": 9,
+      "temp_hourly": 22,
+      "ad_spend_delta": 60,
+      "fixed_cost_per_hour": 30,
+      "return_rate": 0.12,
+      "return_handling": 4.0,
+      "commission_rate": 0.08
+    },
+    "evidence": {
+      "close_at": 65,
+      "claim_at": 85
+    }
+  }
+}

@@ -18,6 +18,17 @@ from playwright.sync_api import sync_playwright
 OUT = Path(__file__).resolve().parents[1] / "output" / "review"
 
 
+def read_source_line(page):
+    """参数来源那一行：元素在就读，不在就记「缺失」，不让走查因为一次改版整段失败。"""
+    node = page.query_selector("#activity-read")
+    if not node:
+        return "（页面没有「参数来源」这一行）"
+    try:
+        return node.inner_text().replace("\n", " ")
+    except Exception:
+        return "（参数来源这一行没渲染）"
+
+
 def wait_text(page, sel, sub, timeout=25000):
     deadline = time.time() + timeout / 1000
     while time.time() < deadline:
@@ -87,7 +98,7 @@ def main(url):
         page.wait_for_timeout(600)
         findings["activity_default"] = page.inner_text("#activity-verdict") + " / " + page.inner_text("#activity-reason")
         # 「这次按哪些参数算的」现在写在结论下面那行，原来的参数块已并入这一行。
-        findings["activity_default_read"] = page.inner_text("#activity-read").replace("\n", " ")
+        findings["activity_default_read"] = read_source_line(page)
         shot(page, "02-activity-nogo")
 
         page.click('#activity-asks button[data-q="主推哪一款？"]')
@@ -110,7 +121,7 @@ def main(url):
         page.click('#activity-controls .seg[data-key="packers"] button[data-value="3"]')
         page.wait_for_timeout(1200)
         findings["activity_temp_worker"] = page.inner_text("#activity-verdict") + " / " + page.inner_text("#activity-reason")
-        findings["activity_manual_note"] = page.inner_text("#activity-read")
+        findings["activity_manual_note"] = read_source_line(page)
         shot(page, "03-activity-temp")
 
         open_panel(page, "setup", "trace")

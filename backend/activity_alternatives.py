@@ -81,7 +81,8 @@ def build(params, current, limit=4):
             "packers": q["packers"],
             "capacity": round(capacity, 1),
             "demand": round(demand, 1),
-            "gap_orders": round(gap, 1),
+            # 差单是整数：34.5 单的缺口，说「还差 35 单」比「还差 34.5 单」可执行。
+            "gap_orders": int(-(-gap // 1)),
             "unit_contribution": round(contribution, 2),
             "break_even_total": result.get("break_even_total"),
             "threshold_per_hour": result.get("threshold_per_hour"),
@@ -90,7 +91,7 @@ def build(params, current, limit=4):
             "why": _why(q, result, gap, blockers, demand, capacity, contribution),
         })
 
-    severity = {"经济门槛": 2, "折扣单改": 2, "打包能力": 1, "库存": 1}
+    severity = {"接满也不够": 3, "经济门槛": 2, "折扣单改": 2, "打包能力": 1, "库存": 1}
     rows.sort(key=lambda row: (len(row["blockers"]),
                                max([severity.get(name, 1) for name in row["blockers"]] or [0]),
                                row["gap_orders"], -row["unit_contribution"]))
@@ -102,6 +103,8 @@ def _verdict(result, gap, blockers):
         return "卖一单亏一单"
     if not blockers:
         return "接得住"
+    if "接满也不够" in blockers:
+        return "接满也不够"
     if "经济门槛" in blockers:
         return "经济门槛过不去"
     if "打包能力" in blockers:
@@ -116,9 +119,9 @@ def _why(params, result, gap, blockers, demand, capacity, contribution):
             f'{params["discount_after"]:.0%} / {params["packers"]} 人：'
             f'能接 {capacity:.0f} 单')
     if gap:
-        text += f'，按参照场 {demand:.0f} 单还差 {gap:.0f} 单'
+        text += f'，按历史折算 {demand:.0f} 单还差 {gap:.0f} 单'
     else:
-        text += f'，覆盖参照场 {demand:.0f} 单'
+        text += f'，覆盖历史折算 {demand:.0f} 单'
     text += f'；每单净贡献 ${contribution:.2f}，保本 {result.get("break_even_total")} 单'
     threshold = result.get("threshold_per_hour")
     if "经济门槛" in blockers and threshold is not None:

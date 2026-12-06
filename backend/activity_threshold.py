@@ -26,6 +26,8 @@ DEFAULTS = {
     "reference_orders": 63,
     "reference_minutes": 120,
     "reference_band": None,
+    # 计划场预计能卖多少：由历史时速乘这版时长得到，只用于产能/库存，绝不写回参照场。
+    "planned_orders": None,
     "fixed_cost_per_hour": 30.00,
     "ad_spend_delta": 60.00,
     "commission_rate": 0.08,
@@ -87,6 +89,12 @@ def evaluate(p=None):
     reference_orders = float(p["reference_orders"])
     reference_minutes = float(p["reference_minutes"] or 120)
     reference_per_hour = reference_orders / reference_minutes * 60
+    # 计划场「预计能卖」= 历史每小时中位 × 这版时长。它是折算值，不是参照场的实测单量；
+    # 写回 reference_orders 会让同一次返回里出现两个历史时速（例如 94/2h=47）。
+    planned_orders = p.get("planned_orders")
+    planned_orders = (float(planned_orders) if planned_orders is not None
+                      else reference_per_hour * (p["minutes_after"] / 60))
+    hours_before, hours_after = p["minutes_before"] / 60, p["minutes_after"] / 60
     share = min(1.0, max(0.0, p["sku_order_share"]))
     packers = p["packers"]
     backlog = max(0, int(p.get("backlog_orders") or 0))
@@ -95,7 +103,7 @@ def evaluate(p=None):
     capacity_raw = (float(stated_capacity) if stated_capacity
                     else packers * p["pack_per_hour"] * (window_minutes / 60))
     capacity = max(0.0, capacity_raw - backlog)
-    demand_estimate = reference_orders
+    demand_estimate = planned_orders
     estimate_units = demand_estimate * p["units_per_order"] * p["sku_unit_share"]
 
     common = {
@@ -109,8 +117,9 @@ def evaluate(p=None):
         "reference_per_hour": round(reference_per_hour, 1),
         # 只有一场时这里为 None：页面就别装出"区间"，照实说样本不够。
         "reference_band": p.get("reference_band"),
-        "demand_estimate": reference_orders,
-        "demand_basis": "reference_session",
+        "demand_estimate": round(demand_estimate, 1),
+        "planned_orders": round(planned_orders, 1),
+        "demand_basis": "reference_rate_times_planned_hours",
         "demand_verified": False,
         "capacity_window_minutes": window_minutes,
         "capacity_raw": round(capacity_raw, 1),
@@ -123,6 +132,21 @@ def evaluate(p=None):
     }
     common["pack_ledger"] = build_ledger(p, common)
 
+    # 缩场：时长比原方案短。这时没有追加时段，经济门槛算不出来，只能核这版的产能。
+    if hours_after < hours_before - 1e-9:
+        shrink_note = (f"已从 {hours_before:g} 小时缩到 {hours_after:g} 小时："
+                       "没有追加时段，这版只核产能，不做回本测算。")
+        if discount_changed:
+            shrink_note += (f"折扣同时从 {p['discount_before']:.0%} 改到 "
+                            f"{p['discount_after']:.0%}，少赚的部分也没算进来。")
+        return dict(common, applicable=False, recommendation="shrink", mode="shrink",
+                    feasible=None, blockers=[], total_demand=demand_estimate,
+                    threshold_orders=0.0, threshold_orders_sku=0.0, break_even_extra=0,
+                    break_even_total=0, added_fixed=0.0, temp_cost=0.0, baseline_loss=0.0,
+                    threshold_per_hour=None, capacity_ok=demand_estimate <= capacity,
+                    stock_ok=estimate_units <= p["inventory"],
+                    reasons=[shrink_note])
+
     if extra_hours <= 0 and not discount_changed:
         return dict(common, applicable=False, recommendation="no_change", mode="no_change",
                     feasible=None, blockers=[], total_demand=demand_estimate,
@@ -131,7 +155,8 @@ def evaluate(p=None):
                     baseline_loss=0.0, threshold_per_hour=None, capacity_ok=None, stock_ok=None,
                     reasons=["没有追加时段，折扣也没变：这就是原方案。要比较的是加时或加深折扣值不值。"])
 
-    temp_cost = p["temp_hourly"] * hours_after if packers >= 3 else 0.0
+    # 店主加搭档是两个人；第 3 个人起才是临时工，按人头计，4 个人就是两份工钱。
+    temp_cost = p["temp_hourly"] * max(0, int(packers) - 2) * hours_after
     # 只加深折扣、不加时，没有额外的主播时长，也没有额外投流；成本只来自少赚。
     added_fixed = (p["fixed_cost_per_hour"] * extra_hours + p["ad_spend_delta"]) if extra_hours > 0 else 0.0
     added_fixed += temp_cost if extra_hours > 0 else 0.0
@@ -150,11 +175,64 @@ def evaluate(p=None):
 
     baseline_sku = reference_orders * share
     baseline_loss = baseline_sku * max(0.0, before - after)
-    # 保本下限：覆盖追加固定成本 + 原有订单因折扣少赚的钱，全按折后每单贡献折算。
-    break_even_sku = (added_fixed * share + baseline_loss) / after
-    break_even = break_even_sku / share if share > 0 else float("inf")
+    # 口径：默认按整场四款的实际订单组合算；只有没有组合数据时才退回「只看主推款」。
+    # 这样「整场至少卖多少」不再拿大号的单件贡献代表另外三款。
+    mix = p.get("product_mix") or []
+    mix_scope = "live_mix" if (mix and p.get("scope") != "sku") else "sku"
+    mix_rows = []
+    weighted_before = weighted_after = baseline_loss_per_unit = 0.0
+    if mix_scope == "live_mix":
+        total_share = sum(float(row.get("share") or 0) for row in mix) or 1.0
+        for row in mix:
+            row_share = float(row.get("share") or 0) / total_share
+            row_after_discount = (p["discount_after"] if row["sku"] == p["sku"]
+                                  else p["discount_before"])
+            row_before, _ = unit_contribution(row["price"], row["cost"],
+                                              p["discount_before"], p)
+            row_after, _ = unit_contribution(row["price"], row["cost"],
+                                             row_after_discount, p)
+            weighted_before += row_share * row_before
+            weighted_after += row_share * row_after
+            baseline_loss_per_unit += row_share * max(0.0, row_before - row_after)
+            mix_rows.append({
+                "sku": row["sku"],
+                "name": row.get("name") or row["sku"],
+                "share": round(row_share, 3),
+                "units": row.get("units"),
+                "unit_before": round(row_before, 2),
+                "unit_after": round(row_after, 2),
+                "discount_after": round(row_after_discount, 4),
+            })
+        baseline_loss = reference_orders * p["units_per_order"] * baseline_loss_per_unit
+        if weighted_after <= 0:
+            return dict(common, applicable=True, feasible=False, recommendation="no_go",
+                        mode="extend" if extra_hours > 0 else "discount_only",
+                        blockers=["组合贡献"], added_fixed=round(added_fixed, 2),
+                        temp_cost=round(temp_cost, 2), baseline_loss=round(baseline_loss, 2),
+                        threshold_orders=0.0, threshold_orders_sku=0.0,
+                        break_even_extra=0, break_even_total=int(planned_orders),
+                        threshold_per_hour=None, negative_margin=True,
+                        total_demand=demand_estimate,
+                        capacity_ok=demand_estimate <= capacity, stock_ok=True,
+                        scope=mix_scope, product_mix=mix_rows,
+                        weighted_unit_before=round(weighted_before, 2),
+                        weighted_unit_after=round(weighted_after, 2),
+                        reasons=["四款按现在的组合卖，折后每件加权贡献是负的；"
+                                 "这场卖得越多亏得越多，门槛不存在。先改价格或组合。"])
+        break_even_units = (added_fixed + baseline_loss) / weighted_after
+        break_even = break_even_units / p["units_per_order"]
+        break_even_sku = break_even_units * share
+    else:
+        # 单款口径：主推款自己承担追加成本，不再把成本乘份额后又除回去。
+        break_even_sku = (added_fixed + baseline_loss) / after
+        break_even = break_even_sku
+        break_even_units = break_even_sku
+        weighted_before, weighted_after = before, after
+
     break_even_extra = int(-(-break_even // 1))  # 向上取整到整单
-    break_even_total = int(reference_orders + break_even_extra)
+    # 保本总单量按「计划场这一版的折算需求」加追加门槛，不能再拿两小时参照场 63 单当基线：
+    # 计划场是三小时 94.5 单，63 + 31 = 94 会把保本下限说低一整场。
+    break_even_total = int(-(-(planned_orders + break_even) // 1))
     threshold_per_hour = (break_even / extra_hours) if extra_hours > 0 else None
 
     mode = "extend" if extra_hours > 0 else "discount_only"
@@ -189,8 +267,8 @@ def evaluate(p=None):
             f"每单少赚 {max(0.0, before - after):.2f} 美元，合计 {baseline_loss:.0f} 美元，这部分也算进门槛。")
 
     reasons.append(
-        f"整场至少要卖 {break_even_total} 单（参照场 {reference_orders:.0f} 单 + 追加 {break_even_extra} 单）"
-        "才不亏；这是保本下限，不是预计成交。")
+        f"整场至少要卖 {break_even_total} 单（这版按历史折算约 {planned_orders:.0f} 单，追加门槛约 "
+        f"{break_even_extra} 单）才不亏；这是保本下限，不是预计成交。")
 
     if demand_estimate > capacity:
         backlog_note = f"，其中 {backlog} 单是开播前就压着的" if backlog else ""
@@ -204,10 +282,30 @@ def evaluate(p=None):
                 f"{p['pack_per_hour']} 单算得 {capacity_raw:.0f} 单{backlog_note}。")
         blockers.append("打包能力")
 
+    # 接满也够不到保本量时，不能给「可以延」：产能上限先卡死了。
+    reachable = capacity >= break_even_total
+    if not reachable:
+        reasons.append(
+            f"就算这个打包窗口整场接满 {capacity:.0f} 单，也够不到保本下限 {break_even_total} 单；"
+            "加时长也补不上这个缺口，先别延。")
+        blockers.append("接满也不够")
+
     stock_ok = estimate_units <= p["inventory"]
     if not stock_ok:
         reasons.append(f"库存 {p['inventory']} 件不够覆盖按参照场估的 {estimate_units:.0f} 件。")
         blockers.append("库存")
+
+    if mix_scope == "live_mix":
+        mix_desc = "、".join(f"{row['name']} {row['share']:.0%}" for row in mix_rows)
+        reasons.append(
+            f"整场按近 8 周实际订单组合算：{mix_desc}；这次只折主推款，其余按原折扣。"
+            f"组合折后每件加权贡献 {weighted_after:.2f} 美元，不是主推款单款的 {after:.2f} 美元。")
+        hero_units_total = break_even_total * p["units_per_order"] * share
+        hero_units_gap = max(0.0, hero_units_total - estimate_units)
+        reasons.append(
+            f"整场保本 {break_even_total} 单里，主推款约占 {hero_units_total:.0f} 件；"
+            f"按计划需求预计只能清 {estimate_units:.0f} 件，"
+            + (f"差 {hero_units_gap:.0f} 件。" if hero_units_gap > 0 else "能覆盖。"))
 
     reasons.append(
         f"参照场是旺季峰值场，第 {hours_before:.0f} 到 {hours_after:.0f} 小时的成交通常低于前 "
@@ -215,17 +313,30 @@ def evaluate(p=None):
 
     return dict(common,
                 applicable=True, mode=mode,
+                scope=mix_scope,
+                scope_label=("整场四款组合" if mix_scope == "live_mix" else "只看主推款"),
+                product_mix=mix_rows,
+                weighted_unit_before=round(weighted_before, 2),
+                weighted_unit_after=round(weighted_after, 2),
+                mix_contribution_per_order=round(weighted_after * p["units_per_order"], 2),
                 added_fixed=round(added_fixed, 2), temp_cost=round(temp_cost, 2),
                 baseline_loss=round(baseline_loss, 2),
                 threshold_orders=round(break_even, 1),
                 threshold_orders_sku=round(break_even_sku, 1),
+                break_even_units=round(break_even_units, 1),
+                break_even_sku=round(break_even_sku, 1),
+                hero_units_planned=round(estimate_units, 1),
+                hero_units_break_even=round(break_even_total * p["units_per_order"] * share, 1),
+                hero_units_gap=round(max(0.0, break_even_total * p["units_per_order"] * share
+                                         - estimate_units), 1),
                 break_even_extra=break_even_extra,
                 break_even_total=break_even_total,
                 threshold_per_hour=round(threshold_per_hour, 1) if threshold_per_hour is not None else None,
                 total_demand=demand_estimate,
                 recommendation="no_go" if blockers else "go",
                 blockers=blockers,
-                feasible=economics_ok,
+                feasible=(economics_ok and reachable) if mode == "extend" else False,
+                reachable=reachable,
                 capacity_ok=demand_estimate <= capacity,
                 stock_ok=stock_ok,
                 reasons=reasons)
@@ -350,12 +461,9 @@ def scenario(store, params=None):
     })
     base.update(store_shape(store, sku["sku_id"]))
     base.update({k: v for k, v in params.items() if v is not None})
-    # 参照场是两小时 63 单，不能直接当三小时的预计量：按每小时中位折算到这一场的时长。
-    band = base.get("reference_band")
-    rate = band["p50"] if band else (
-        float(base["reference_orders"]) / float(base["reference_minutes"] or 120) * 60)
-    if rate and base.get("minutes_after"):
-        base["reference_orders"] = int(round(rate * float(base["minutes_after"]) / 60))
+    # 参照场就是上一场的实测：63 单 / 120 分钟。折算到计划场时长由 evaluate 的
+    # planned_orders 负责；改写 reference_orders / reference_minutes 会让同一次返回里
+    # 出现两个历史时速（计划 94 单 ÷ 原场 2 小时 = 47）。
     return base
 
 
@@ -382,20 +490,49 @@ def store_shape(store, sku_id):
         cutoff = (date.fromisoformat(end) - timedelta(days=55)).isoformat()
     except ValueError:
         cutoff = ""
+    recent_all = [row for row in orders
+                  if cutoff <= str(row.get("purchased_at", ""))[:10] <= end]
     recent = [row for row in mine if cutoff <= str(row.get("purchased_at", ""))[:10] <= end]
     recent_units = sum(item.get("quantity", 1) for row in recent for item in row.get("items", [])
                        if item.get("sku_id") == sku_id)
+
+    # 整场口径要用的商品组合：按近 8 周实际卖出的件数分，不是拍脑袋各 25%。
+    mix_counts = {}
+    for row in (recent_all or orders):
+        for item in row.get("items", []):
+            sku = item.get("sku_id")
+            if sku:
+                mix_counts[sku] = mix_counts.get(sku, 0) + item.get("quantity", 1)
+    mix_total = sum(mix_counts.values()) or 1
+    by_sku = {row["sku_id"]: row for row in store.get("products", [])}
+    product_mix = []
+    for sku, count in mix_counts.items():
+        product = by_sku.get(sku)
+        if not product or product.get("list_price_usd") is None or product.get("unit_cost_usd") is None:
+            continue
+        product_mix.append({
+            "sku": sku,
+            "name": product.get("name") or sku,
+            "share": round(count / mix_total, 3),
+            "units": count,
+            "price": product["list_price_usd"],
+            "cost": product["unit_cost_usd"],
+        })
+    product_mix.sort(key=lambda row: -row["share"])
     return {
         "units_per_order": round(units / len(orders), 2),
         "sku_unit_share": round(my_units / units, 3),
         "sku_order_share": round(my_units / units, 3),
         "late_rate": round(len(late) / len(orders), 4),
         "weekly_units": round(recent_units / 8, 1),
+        "product_mix": product_mix,
     }
 
 
 def narrate(result, params):
     """判决一句话，原因一句话。原因超过两个就只留最硬的那个。"""
+    if result.get("mode") == "shrink":
+        return {"verdict": "缩短时段", "reason": result["reasons"][0], "tone": "muted"}
     if result.get("mode") == "discount_only":
         return {"verdict": "只打折不值", "reason": result["reasons"][0], "tone": "no"}
     if not result.get("applicable", True):

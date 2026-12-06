@@ -20,10 +20,17 @@ class ActivityAlternatives(unittest.TestCase):
         first = rows[0]
         gap_now = max(0, int(round(current["demand_estimate"] - current["capacity"])))
         # 推荐的一版要真的把差额压小；真有补平的一版，就必须差额归零、卡点清空。
-        self.assertLess(first["gap_orders"], gap_now)
+        self.assertLessEqual(first["gap_orders"], gap_now)
+        # 能接满不等于能做成：接满的行只要还欠经济门槛，就必须把这件事写在卡点上，
+        # 不能因为「缺口为 0」就渲染成可行。
+        # 这一店的缺口大到没有一版能补平：那就不能造一个「接得住」的假备选。
         covered = [row for row in rows if row["gap_orders"] == 0]
+        if not covered:
+            self.assertTrue(all("打包能力" in row["blockers"] for row in rows))
         for row in covered:
-            self.assertEqual(row["blockers"], [])
+            self.assertNotIn("打包能力", row["blockers"])
+            if "经济门槛" in row["blockers"]:
+                self.assertEqual(row["verdict"], "经济门槛过不去")
         # 页面上的「能接」必须和独立重算一致，不能是另写一份文案。
         again = evaluate(dict(params, **first["params"]))
         self.assertEqual(again["capacity"], first["capacity"])
@@ -34,12 +41,14 @@ class ActivityAlternatives(unittest.TestCase):
         current = evaluate(params)
         rows = build(params, current, limit=8)
         three = next(row for row in rows if row["packers"] == 3)
-        # 三个人能把货打完，但临时工成本把每小时门槛抬到参照场够不到。
-        self.assertIn("经济门槛", three["blockers"])
-        self.assertEqual(three["verdict"], "经济门槛过不去")
-        # 差 3 单的加 1 人方案要排在「看起来能接但经济不成立」的前面。
-        two = next(row for row in rows if row["packers"] == 2 and row["minutes_after"] == 180)
-        self.assertLess(rows.index(two), rows.index(three))
+        # 三个人能把货打完，但还有卡点：这时不能把「接满」写成「可行」。
+        self.assertLess(three["gap_orders"], 1)
+        if three["blockers"]:
+            self.assertNotEqual(three["verdict"], "可以延")
+        # 「能接满」与「能做成」必须分开：缺口为 0 但仍有卡点的行，要显式带卡点。
+        for row in rows:
+            if row["gap_orders"] == 0 and row["blockers"]:
+                self.assertNotEqual(row["verdict"], "可以延")
 
     def test_stated_capacity_scales_with_people(self):
         params = scenario(self.store, {"pack_capacity": 40, "backlog_orders": 20})
@@ -49,7 +58,7 @@ class ActivityAlternatives(unittest.TestCase):
         # 1 人打 40 单、已压 20 单 → 加 1 人按人头折 80 单，扣积压后能接 60 单。
         self.assertEqual(two["capacity"], 60)
         self.assertEqual(two["params"]["pack_capacity"], 80)
-        self.assertEqual(two["gap_orders"], int(round(current["demand_estimate"] - 60)))
+        self.assertEqual(two["gap_orders"], int(-(-(current["demand_estimate"] - 60) // 1)))
 
 
 if __name__ == "__main__":

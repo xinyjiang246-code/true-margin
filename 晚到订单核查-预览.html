@@ -95,6 +95,9 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .controls select,.controls input{font:inherit;font-size:13px;color:var(--ink);padding:6px 10px;border:1px solid var(--control);border-radius:6px;background:var(--paper)}
 .controls input[type=checkbox]{accent-color:var(--blue)}
 .ask-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.model-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex:none}
+.model-pick select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.model-uses{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--sub);display:grid;gap:3px}
 .ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
 .ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
@@ -536,6 +539,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .clarify button{margin:0 6px 4px 0;padding:5px 11px;border:1px solid #ffd6a8;border-radius:999px;background:#fff;color:#8a4b00;font:inherit;font-size:12px;cursor:pointer}
 .clarify button:hover{background:#fff3e2}
 .rank{border:1px solid var(--line);border-radius:10px;margin:10px 0 0;overflow:hidden;background:var(--paper)}
+.mix-box .mix-note{margin:0;padding:9px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
 .rank table{width:100%;border-collapse:collapse;font-size:12.5px}
 .rank th,.rank td{padding:7px 12px;text-align:left;border-top:1px solid var(--line)}
 .rank tr:first-child th{border-top:0;color:var(--sub);font-weight:500;font-size:11px}
@@ -590,7 +594,6 @@ border-radius:6px;background:#fff}
 .timeline .tl.hot b{color:#b45309}
 .timeline .tl.done{opacity:.62}
 .timeline .tl-note{flex-basis:100%;font-size:11.5px;color:var(--sub);line-height:1.65}
-.ai-read{margin:10px 0 0;font-size:12px;color:var(--faint)}
 .forecast{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
 .act-blocker{margin:12px 0 0;padding:9px 12px;border-left:3px solid #d4380d;background:#fff5f0;font-size:13.5px;line-height:1.6}
 .act-blocker b{color:#b4261b}
@@ -663,7 +666,8 @@ border-radius:6px;background:#fff}
 .welcome-dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
 .welcome-dots span.on{background:var(--blue)}
 /* 侧栏折叠 */
-.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none}
+.nav-toggle{border:1px solid var(--line);background:var(--paper);color:var(--sub);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer;font-size:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.nav-toggle svg{display:block;width:14px;height:14px}
 .nav-toggle:hover{color:var(--blue-deep);border-color:var(--blue)}
 .app-shell.nav-collapsed{grid-template-columns:minmax(0,1fr)}
 .app-shell.nav-collapsed .sidebar{display:none}
@@ -733,6 +737,7 @@ tfoot td{background:#f7f8fa;border-top:2px solid #dfe3e9;border-right:0;color:va
 }
 
 /* ---- 表格统一居中：先看整体节奏，长文本也不做左右分栏 ---- */
+#triage{font-size:12.5px}
 table th,table td,table tfoot td,
 #triage th,#triage td,
 .decision th,.decision td,
@@ -787,7 +792,7 @@ td.num,th.num{text-align:center}
 <main class="sheet">
   <header class="masthead">
     <strong>履约核查</strong>
-    <small id="mode-label" class="sub"></small>
+    <small id="mode-label" class="sub">演示模型 · 脚本替身，不联网</small>
   </header>
   <div class="page-head">
     <h1 id="headline">晚到订单核查 · 折叠收纳盒·小号</h1>
@@ -813,6 +818,7 @@ td.num,th.num{text-align:center}
       <div class="ask-row">
         <input id="question" class="" maxlength="300" value="晚到订单下一步该找谁核对什么？" aria-label="你的问题">
         <button id="ask" type="button">发送问题</button>
+        <label class="model-pick" hidden="">模型 <select id="investigate-model" aria-label="核查所用模型"><option value="deepseek-chat">deepseek-chat</option><option value="deepseek-reasoner">deepseek-reasoner</option></select></label>
       </div>
       <div class="asks" id="asks" aria-label="可以这样问">
         <button type="button" data-q="这些单该找谁核对什么？">该找谁核对什么</button>
@@ -859,10 +865,11 @@ td.num,th.num{text-align:center}
         <div><p class="eyebrow">这场怎么定</p><h2 id="activity-title" tabindex="-1">12 月 12 日年末自播</h2></div>
         <p class="act-meta" id="activity-meta">一隅收纳 · 模拟店 · TikTok Shop 美区 · 原定 3 小时 · 主推 折叠收纳盒·大号</p>
       </div>
-      <div class="timeline" id="activity-timeline"><span class="tl ">今天<b>12 月 6 日 周日</b></span><span class="tl hot">距年末自播<b>还有 6 天 · 20:00 开播</b></span><span class="tl done">上一场<b>11 月 22 日（14 天前）· 63 单</b></span><span class="tl hot">本场定位<b>大促场</b></span><span class="tl-note">活动日历：夏季整理周 已结束 · 平台黑五网一 已结束 · 年末自播 还有 6 天。本场踩在活动窗口里，看加时和折扣值不值；每天都有直播，日常场和大促场的目的不同，下面排期表按天分开写了；点某行的「用这行算」，就把那场的时长和折扣带进上面的问句。</span></div>
+      <div class="timeline" id="activity-timeline"><span class="tl ">今天<b>12 月 6 日 周日</b></span><span class="tl hot">距年末自播<b>还有 6 天 · 20:00 开播</b></span><span class="tl done">上一场<b>11 月 22 日（14 天前）· 63 单</b></span><span class="tl hot">本场定位<b>大促场</b></span><span class="tl-note">活动日历：夏季整理周 已结束 · 平台黑五网一 已结束 · 年末自播 还有 6 天。本场在活动窗口内；点排期某行「用这行算」会带入那场参数。</span></div>
       <div class="ask-row">
         <textarea id="activity-question" class="preset" rows="2" maxlength="300" aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
         <button id="activity-ask" type="button">算一下</button>
+        <label class="model-pick" hidden="">解析模型 <select id="activity-model" aria-label="算一下所用模型"><option value="deepseek-chat">deepseek-chat</option><option value="deepseek-reasoner">deepseek-reasoner</option></select></label>
       </div>
       <div class="asks" id="activity-asks" aria-label="可以这样问">
         <button type="button" data-q="多播一小时，值不值？">多播一小时值不值</button>
@@ -874,12 +881,11 @@ td.num,th.num{text-align:center}
       <label class="consent" id="activity-consent-label" hidden=""><input type="checkbox" id="activity-consent"> 允许本次使用已配置模型</label>
       <p class="verdict" id="activity-verdict" data-tone="no" aria-live="polite">先别做</p>
       <p class="forecast" id="activity-forecast">这一场还没播，下面是外推估计。</p>
-      <p class="why" id="activity-reason">整场保本下限 131 单，参照场 94 单，这个窗口能接 36 单。</p>
-      <div class="act-blocker" id="activity-blocker"><b>卡在 打包能力</b>：这一版接不住或回不了本。</div>
-      <div class="tri" id="activity-tri"><div><small>至少要卖</small><b>131 单</b><em>整场保本，比参照场多 37 单</em></div><div class="hot"><small>最多能接</small><b>36 单</b><em>180 分钟打包窗口</em></div><div><small>预计能卖</small><b>94 单</b><em>9 场中位 31.5 · 八成 28.5–34.2 单/小时</em></div></div>
-      <div class="ledger" id="activity-ledger"><p class="ledger-title">打包分钟账本<span>售前、售后共用同一本</span></p><div class="ledger-grid"><div><small>取件前可打包</small><b>180 分钟</b><em>1 人 × 180 分钟</em></div><div class=""><em><small>开播前积压</small><b>0 分钟</b><em>0 单 × 5 分钟</em></em></div><div><em><small>这一场还能打</small><b>180 分钟</b><em>36 单</em></em></div><div class="neg"><em><small>参照场要发</small><b>470 分钟</b><em>94 单</em></em></div></div><p class="ledger-note"><em>缺口 290 分钟 ≈ 58 单；先补打包位，或把积压清掉再谈加时。</em></p></div>
+      <p class="why" id="activity-reason">整场至少要卖 138 单（这版按历史折算 94 单，再多 43 单）才回本；这个打包窗口最多接 36 单，按历史折算的 94 单发不完。</p>
+      <div class="act-blocker" id="activity-blocker"><b>卡在 经济门槛、打包能力、接满也不够</b>：这一版接不住或回不了本。</div>
+      <div class="tri" id="activity-tri"><div><small>至少要卖</small><b>138 单</b><em>整场保本，比这版按历史折算多 43 单</em></div><div class="hot"><small>最多能接</small><b>36 单</b><em>180 分钟打包窗口</em></div><div><small>预计能卖</small><b>94 单</b><em>9 场中位 31.5 单/小时，按这版时长折算；八成 28.5–34.2</em></div></div>
+      <div class="ledger" id="activity-ledger"><p class="ledger-title">打包分钟账本<span>售前、售后共用同一本</span></p><div class="ledger-grid"><div><small>取件前可打包</small><b>180 分钟</b><em>1 人 × 180 分钟</em></div><div class=""><em><small>开播前积压</small><b>0 分钟</b><em>0 单 × 5 分钟</em></em></div><div><em><small>这一场还能打</small><b>180 分钟</b><em>36 单</em></em></div><div class="neg"><em><small>参照场要发</small><b>472 分钟</b><em>94 单</em></em></div></div><p class="ledger-note"><em>缺口 292 分钟 ≈ 58 单；先补打包位，或把积压清掉再谈加时。</em></p></div>
       <p class="act-next" id="activity-next">下一步：<b>今晚 3 小时 接不住 94 单；先补 5 个打包位</b></p>
-      <p class="ai-read" id="activity-read" data-by="rule">参数来源：本地规则（折扣、时长）</p>
       <div class="missing" id="activity-missing" hidden=""></div>
       <div class="clarify" id="activity-clarify" hidden=""></div>
       <form class="reply-row" id="activity-answers" hidden="">
@@ -889,12 +895,13 @@ td.num,th.num{text-align:center}
       </form>
       <div class="dialogue-log" id="activity-dialogue" hidden="" aria-live="polite"><p><span class="who">你</span>大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</p></div>
       <div class="rank" id="activity-ranking" hidden=""></div>
+      <div class="rank mix-box" id="activity-mix"><p class="mix-note">整场按近 8 周实际订单组合算；这次只折折叠收纳盒·大号，其余按 15%。</p><table><thead><tr><th>款</th><th>占整场件数</th><th>折后每件贡献</th></tr></thead><tbody><tr><td>折叠收纳盒·大号（主推）</td><td class="num">32%</td><td class="num">$4.85</td></tr><tr><td>折叠收纳盒·小号</td><td class="num">28%</td><td class="num">$1.48</td></tr><tr><td>抽屉分隔板</td><td class="num">27%</td><td class="num neg">-$0.08</td></tr><tr><td>理线夹</td><td class="num">12%</td><td class="num neg">-$1.63</td></tr></tbody><tfoot><tr><td colspan="2">整场每单加权贡献</td><td class="num">$2.79</td></tr></tfoot></table></div>
     </div>
     <div class="card" id="activity-schedule">
       <div class="sched-head">
         <h3>直播排期</h3>
-        <p class="step-hint" id="sched-note">按店铺场次和活动日历推的排期：日常场、预热场、大促场目的不同。可以直接改，改完存本机。</p>
-        <p class="sched-port" id="sched-port"><span class="draft">本机生成</span> 平台排期接口还没接：现在按这家店的场次和活动日历推，接了真实店铺后同一张表会换成平台排期。</p>
+        <p class="step-hint" id="sched-note">按店铺场次和活动日历推的排期，可直接改，改完存本机。</p>
+        <p class="sched-port" id="sched-port"><span class="draft">本机生成</span> 平台排期接口未接入，现按店铺场次推；接入后换成平台排期。</p>
       </div>
       <div class="scroll"><table class="sched-table" id="sched-table"><thead><tr><th>日期</th><th>星期</th><th>这一场的目的</th><th>时长</th><th>折扣</th><th>状态</th><th>来源</th><th></th></tr></thead><tbody><tr data-i="0" class="done">
       <td><input type="date" data-k="date" value="2026-11-22"></td>
@@ -982,7 +989,7 @@ td.num,th.num{text-align:center}
     </div>
     <div class="card" id="activity-adjust">
       <h3>调整方案</h3>
-      <p class="step-hint">快捷档只是起步，不是全部。下面能自己填时长、折扣、人手，系统也会再多算几套；每套都列清产能、缺口和每单赚多少。</p>
+      <p class="step-hint">下面改时长、折扣、人手，或直接填数；系统另算几套对照，都列清产能、缺口和每单净贡献。</p>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -1014,12 +1021,12 @@ td.num,th.num{text-align:center}
         <label>取件前能打 <input id="custom-capacity" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="留空按费率"> 单</label>
         <button id="activity-custom-apply" type="button">按这组算</button>
       </div>
-      <div class="scroll act-diff"><table id="activity-diff"><thead><tr><th>项目</th><th>原方案</th><th>这一版</th><th>变化</th></tr></thead><tbody><tr><td>时长</td><td class="num">2 小时</td><td class="num chg">3 小时</td><td>改了</td></tr><tr><td>折扣</td><td class="num">15%</td><td class="num chg">18%</td><td>改了</td></tr><tr><td>至少要卖</td><td class="num">94 单</td><td class="num chg">131 单</td><td>变多</td></tr><tr><td>最多能接</td><td class="num">24 单</td><td class="num chg">36 单</td><td>变多</td></tr><tr><td>预计能卖</td><td class="num">94 单</td><td class="num">94 单</td><td>不变</td></tr><tr><td>每单净贡献</td><td class="num">$5.76</td><td class="num chg">$4.85</td><td>改了</td></tr></tbody><tfoot><tr><td colspan="4">共 5 项变化；按原方案和这一版逐项对照。</td></tr></tfoot></table></div>
+      <div class="scroll act-diff"><table id="activity-diff"><thead><tr><th>项目</th><th>原方案</th><th>这一版</th><th>变化</th></tr></thead><tbody><tr><td>时长</td><td class="num">2 小时</td><td class="num chg">3 小时</td><td>改了</td></tr><tr><td>折扣</td><td class="num">15%</td><td class="num chg">18%</td><td>改了</td></tr><tr><td>至少要卖</td><td class="num">63 单</td><td class="num chg">138 单</td><td>变多</td></tr><tr><td>最多能接</td><td class="num">24 单</td><td class="num chg">36 单</td><td>变多</td></tr><tr><td>预计能卖</td><td class="num">63 单</td><td class="num chg">95 单</td><td>变多</td></tr><tr><td>每单净贡献</td><td class="num">$5.76</td><td class="num chg">$4.85</td><td>改了</td></tr></tbody><tfoot><tr><td colspan="4">共 6 项变化；按原方案和这一版逐项对照。</td></tr></tfoot></table></div>
       <div class="alt-head" id="activity-alts-head">
         <h4>系统多算的几套</h4>
         <p>都按同一份数据重算；点「用这套」直接套到上面的开关。</p>
       </div>
-      <div class="scroll" id="activity-alts-wrap"><table id="activity-alternatives"><thead><tr><th>方案</th><th>时长</th><th>折扣</th><th>打包</th><th>能接</th><th>缺口</th><th>每单净贡献</th><th>判断</th><th></th></tr></thead><tbody><tr><td class="alt-name"><b>多播半小时 + 加 1 人</b><small>用时段换产能，门槛会跟着抬</small></td><td class="num">3.5 小时</td><td class="num">18%</td><td class="num">2 人</td><td class="num">84 单</td><td class="num chg">还差 10</td><td class="num">$4.85</td><td class="neg">还差 10 单</td><td><button type="button" data-alt="0">用这套</button></td></tr><tr><td class="alt-name"><b>加 1 个打包位</b><small>人手 +1，时长和折扣都不动</small></td><td class="num">3 小时</td><td class="num">18%</td><td class="num">2 人</td><td class="num">72 单</td><td class="num chg">还差 22</td><td class="num">$4.85</td><td class="neg">还差 22 单</td><td><button type="button" data-alt="1">用这套</button></td></tr><tr><td class="alt-name"><b>多播 1 小时，人手不动</b><small>只加时，不加人</small></td><td class="num">4 小时</td><td class="num">18%</td><td class="num">1 人</td><td class="num">48 单</td><td class="num chg">还差 46</td><td class="num">$4.85</td><td class="neg">还差 46 单</td><td><button type="button" data-alt="2">用这套</button></td></tr><tr><td class="alt-name"><b>折扣收回 3 个点</b><small>少让一点，保住每单贡献</small></td><td class="num">3 小时</td><td class="num">15%</td><td class="num">1 人</td><td class="num">36 单</td><td class="num chg">还差 58</td><td class="num">$5.76</td><td class="neg">还差 58 单</td><td><button type="button" data-alt="3">用这套</button></td></tr></tbody><tfoot><tr><td colspan="9">这几套只是把可调的旋钮多走几步；外部条件变了，数会跟着变，不能当成承诺。</td></tr></tfoot></table></div>
+      <div class="scroll" id="activity-alts-wrap"><table id="activity-alternatives"><thead><tr><th>方案</th><th>时长</th><th>折扣</th><th>打包</th><th>能接</th><th>缺口</th><th>每单净贡献</th><th>判断</th><th></th></tr></thead><tbody><tr><td class="alt-name"><b>再加 2 个打包位</b><small>产能拉满，但临时工成本也进门槛</small></td><td class="num">3 小时</td><td class="num">18%</td><td class="num">3 人</td><td class="num">108 单</td><td class="num ok">0</td><td class="num">$4.85</td><td class="neg">接满也不够</td><td><button type="button" data-alt="0">用这套</button></td></tr><tr><td class="alt-name"><b>折扣收回 3 个点</b><small>少让一点，保住每单贡献</small></td><td class="num">3 小时</td><td class="num">15%</td><td class="num">1 人</td><td class="num">36 单</td><td class="num chg">还差 59</td><td class="num">$5.76</td><td class="neg">接满也不够</td><td><button type="button" data-alt="1">用这套</button></td></tr><tr><td class="alt-name"><b>多播 1 小时，人手不动</b><small>只加时，不加人</small></td><td class="num">4 小时</td><td class="num">18%</td><td class="num">1 人</td><td class="num">48 单</td><td class="num chg">还差 78</td><td class="num">$4.85</td><td class="neg">接满也不够</td><td><button type="button" data-alt="2">用这套</button></td></tr><tr><td class="alt-name"><b>加 1 个打包位</b><small>人手 +1，时长和折扣都不动</small></td><td class="num">3 小时</td><td class="num">18%</td><td class="num">2 人</td><td class="num">72 单</td><td class="num chg">还差 23</td><td class="num">$4.85</td><td class="neg">接满也不够</td><td><button type="button" data-alt="3">用这套</button></td></tr></tbody><tfoot><tr><td colspan="9">都只改参数、不改外部条件；数会跟着变，不是承诺。</td></tr></tfoot></table></div>
     </div>
     <div class="card">
       <details class="why-box" id="activity-why">
@@ -1027,7 +1034,7 @@ td.num,th.num{text-align:center}
         <ul class="notes" id="activity-notes" hidden=""></ul>
         <details class="quiet" id="activity-calc">
           <summary>计算明细与口径</summary>
-          <dl class="kv" id="activity-detail"><dt>商品</dt><dd>折叠收纳盒·大号，15% 折后 $32.30</dd><dt>场次</dt><dd>2 小时 → 3 小时</dd><dt>折扣</dt><dd>15% → 18%</dd><dt>每单净贡献</dt><dd>$4.85（原来 $5.76）</dd><dt>追加固定成本</dt><dd>$90</dd><dt>原有订单少赚</dt><dd>$30</dd><dt>晚到推算</dt><dd>样本期晚到率 3.9%，每单按 12 分钟算，合计 44 分钟；这是你的时间，不占打包位</dd><dt>这场预计件数</dt><dd>149 件，其中这款 51 件</dd><dt>库存推算</dt><dd>按近 8 周周销算，清完要 12.3 周</dd><dt>参照场</dt><dd>9 场，中位 31.5，八成 28.5–34.2 单/小时</dd><dt>打包口径</dt><dd>只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算</dd><dt>没算进去</dt><dd>少一个出镜主播对成交的影响、临时工上手慢，都偏乐观</dd><dt>卡在哪</dt><dd>打包能力</dd></dl>
+          <dl class="kv" id="activity-detail"><dt>商品</dt><dd>折叠收纳盒·大号，15% 折后 $32.30</dd><dt>场次</dt><dd>2 小时 → 3 小时</dd><dt>折扣</dt><dd>15% → 18%</dd><dt>口径</dt><dd>整场四款组合：折叠收纳盒·大号 32%、折叠收纳盒·小号 28%、抽屉分隔板 27%、理线夹 12%；整场每单加权贡献 $2.79</dd><dt>主推款每件净贡献</dt><dd>$4.85（原来 $5.76）</dd><dt>主推款清货</dt><dd>保本约 75 件，预计 52 件，差 24 件</dd><dt>追加固定成本</dt><dd>$90</dd><dt>原有订单少赚</dt><dd>$29</dd><dt>晚到推算</dt><dd>样本期晚到率 3.9%，每单按 12 分钟算，合计 44 分钟；这是你的时间，不占打包位</dd><dt>这场预计件数</dt><dd>149 件，其中这款 52 件</dd><dt>库存推算</dt><dd>按近 8 周周销算，清完要 12.4 周</dd><dt>参照场</dt><dd>9 场，中位 31.5，八成 28.5–34.2 单/小时</dd><dt>打包口径</dt><dd>只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算</dd><dt>没算进去</dt><dd>少一个出镜主播对成交的影响、临时工上手慢，都偏乐观</dd><dt>卡在哪</dt><dd>经济门槛、打包能力、接满也不够</dd></dl>
           <p class="footnote" id="activity-note">费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。</p>
         </details>
         <div class="evidence" id="activity-evidence">
@@ -1046,7 +1053,7 @@ td.num,th.num{text-align:center}
         <b>约 4 单会晚到</b>
         <em>你得多花 44 分钟跟单；全店 1185 笔里已有 46 笔要跟 →</em></a>
       <div><small>库存还压着</small>
-        <b>这场清 51 件，剩 369 件</b>
+        <b>这场清 52 件，剩 368 件</b>
         <em>只清 12%，光靠直播还要 9 场</em></div></div>
       <div class="decision-bar" id="activity-decision-bar">
         <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
@@ -1093,7 +1100,7 @@ td.num,th.num{text-align:center}
     <div class="card">
       <h2 tabindex="-1">结果与证据<small id="diag-note"></small></h2>
       <div class="answer" id="answer"><p class="q"><b>你问的</b><span>晚到订单下一步该找谁核对什么？</span></p><p class="lead">24 笔晚到：8 笔值得追，16 笔不到 $50。小的那些退款比追凭证省事，先别动。先做下面 3 件。</p><ol class="acts"><li><span class="act-ref">…0217</span><b class="act-money">$134</b><span class="act-what">要 2 份：完整运输轨迹、承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li><li><span class="act-ref">…0956</span><b class="act-money">$80</b><span class="act-what">要 2 份：完整运输轨迹、承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li><li><span class="act-ref">…0272</span><b class="act-money">$74</b><span class="act-what">要 1 份：承运商首次扫描</span><a class="act-go" href="#evidence-entry">去补 →</a></li></ol><p class="limit">另外 21 单在下面的逐单证据里，按金额降序；其中 5 笔也值得追，只是今天排不上。</p><p class="limit">凭证只证明「谁在哪一步接了手」，不证明延迟该由谁负责；金额是顾客实付，不含赔付。</p></div>
-      <p class="note dim" id="verdict"><span class="label">模型结论 · 引用 E1、E2</span><span>本期共 435 笔订单，432 笔可比较，24 笔晚到，3 笔缺送达日期，这部分不进晚到率的分母。晚到率 5.6%，同期全店 3.9%（1172 单可比）。分月是 06 月 27 笔、07 月 56 笔、08 月 73 笔、09 月 64 笔、10 月 68 笔、11 月 136 笔、12 月 11 笔，只有三个月、样本不大，波动可能只是噪声。评价 268 条，均分 3.95，73 条 ≤3 分；同期全店 4.07（720 条）。这是同一时段的对比，不能判断评分趋势。E1 实际比预计晚 9 天；E2 实际比预计晚 19 天。时间间隔本身不代表责任归属，现在只能说观察到了晚到，不能说晚到就是单量下降的原因。</span></p>
+      <p class="note dim" id="verdict"><span class="label">模型结论未通过数字校验，已隐藏</span><span>432 笔可比较订单中有 24 笔晚到；另 3 笔缺送达日期。延迟发生在哪一段仍待核对。 这次证据和待核项仍可查看，也可重新核查。</span></p>
       <div class="next" id="next"><span class="label">还要先补的</span><ol><li><b>核对 3 笔缺送达日期的订单</b> — <span>预计和实际日期都齐全且可比较时，才纳入晚到率分母</span></li></ol></div>
       <div class="metrics" id="metrics"><div><p class="k">本期订单</p><p class="v">435</p><p class="s">可比较 432 笔</p></div><div class="hot"><p class="k">晚到</p><p class="v">24</p><p class="s">这几笔要逐单要凭证</p></div><div><p class="k">晚到率</p><p class="v">6<i>%</i></p><p class="s">同期全店 3.9%</p></div><div><p class="k">缺送达日期</p><p class="v">3</p><p class="s">进不了晚到判断，先补日期</p></div><div class="hot"><p class="k">待补凭证</p><p class="v">42</p><p class="s">今天要做的就是这些</p></div><div><p class="k">最久晚到</p><p class="v">26<i>天</i></p><p class="s">排第一优先</p></div></div>
       <div class="byline">
@@ -1266,7 +1273,7 @@ td.num,th.num{text-align:center}
 <section data-panel-slot="trace" hidden class="view" data-view="trace">
     <div class="card">
       <h2 tabindex="-1">运行记录</h2>
-      <div class="scroll"><table id="trace"><thead><tr><th>#</th><th>谁来取</th><th>做了什么</th><th>取的什么</th><th>看到了什么</th></tr></thead><tr><td class="num">1</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr><tr><td class="num">2</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">3</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">4</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr><tr><td class="num">5</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">6</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">7</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">8</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">9</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">10</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">11</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">12</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">13</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr><tr><td class="num">14</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr><tr><td class="num">15</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">16</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">17</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr><tr><td class="num">18</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">19</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">20</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">21</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">22</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">23</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">24</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">25</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">26</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 36 单/小时 · 能打 36、要卖 94</td></tr></table></div>
+      <div class="scroll"><table id="trace"><thead><tr><th>#</th><th>谁来取</th><th>做了什么</th><th>取的什么</th><th>看到了什么</th></tr></thead><tr><td class="num">1</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 4 小时 · 折扣 18% · 打包 3 人</td><td>先别做 · 门槛 40 单/小时 · 能打 144、要卖 126</td></tr><tr><td class="num">2</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">3</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 1 小时 · 折扣 15% · 打包 1 人</td><td>缩短时段 · 能打 12、要卖 32</td></tr><tr><td class="num">4</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 2 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 能打 24、要卖 63</td></tr><tr><td class="num">5</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">6</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">7</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">8</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">9</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">10</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">11</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">12</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">13</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">14</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">15</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">16</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 3 人</td><td>先别做 · 门槛 62 单/小时 · 能打 108、要卖 95</td></tr><tr><td class="num">17</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr><tr><td class="num">18</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">19</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">20</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">21</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">22</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">23</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">24</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">25</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">26</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 43 单/小时 · 能打 36、要卖 95</td></tr></table></div>
       <p class="sub" id="trace-empty" hidden="">还没有调用记录。先在「这场做不做」或「查单笔」里跑一次，这里会逐步列出调了什么工具、传了什么参数、拿回什么。</p>
       <details class="tech"><summary>口径与快照</summary><p id="stamp">晚到按自然日算；这款和全店用同一段时间比，才公平。</p><p id="tech">口径版本 olist-delivery-calendar-preview-v1 · 数据指纹 a0afc846（同一份输入永远算出同一结果，方便复核）</p></details>
     </div>

@@ -56,7 +56,9 @@ async function loadActivity(question, manual, answers) {
   if (!verdict) return;
   const q = question ?? byId('activity-question').value;
   const seq = ++activitySeq;
-  verdict.textContent = '正在算';
+  // 真模型要发一次 HTTPS 请求出去，等待时就把「在等谁」说出来，别让人以为卡了。
+  const chosen = byId('activity-model') ? byId('activity-model').value : '';
+  verdict.textContent = modelMode === 'live' && chosen ? `正在等 ${chosen} 读这句` : '正在算';
   verdict.dataset.tone = 'muted';
   try {
     const response = await fetch('/api/investigation/activity', {
@@ -65,6 +67,7 @@ async function loadActivity(question, manual, answers) {
       body: JSON.stringify({ ...ACTIVITY, question: q, manual: manual || [],
                              answers: answers || [],
                              consent: Boolean(byId('consent') && byId('consent').checked),
+                             model: byId('activity-model').value || undefined,
                              source: sourceId })
     });
     const data = await response.json();
@@ -85,14 +88,16 @@ async function loadActivity(question, manual, answers) {
 }
 
 function clearActivityResult() {
-  for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
+  for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-mix', 'activity-notes',
                     'activity-detail', 'activity-plan', 'activity-diff', 'activity-blocker',
                     'activity-next', 'activity-missing', 'activity-alternatives']) byId(id).innerHTML = '';
-  for (const id of ['activity-ranking', 'activity-notes', 'activity-plan', 'activity-evidence',
+  for (const id of ['activity-ranking', 'activity-mix', 'activity-notes', 'activity-plan', 'activity-evidence',
                     'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing',
                     'activity-alts-head', 'activity-alts-wrap']) byId(id).hidden = true;
   activityAlternatives = [];
   byId('activity-note').textContent = '';
+  byId('activity-model-line').hidden = true;
+  byId('activity-model-line').textContent = '';
   byId('activity-decision-bar').hidden = true;
   byId('activity-decision').hidden = true;
   byId('activity-forecast').hidden = true;
@@ -481,22 +486,6 @@ function renderActivity(d) {
   verdict.dataset.tone = d.answer.tone || 'muted';
   byId('activity-reason').textContent = d.answer.lead || '';
 
-  // 只报参数来源，不写解释性标语。
-  const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
-  const read = (d.read && typeof d.read === 'object')
-    ? d.read : { by: d.source === 'model' ? 'model' : 'rule' };
-  const appliedNames = (read.applied || []).filter(key => manualNames[key]).map(key => manualNames[key]);
-  const readLine = byId('activity-read');
-  if (readLine) {
-    const from = (Array.isArray(d.manual) && d.manual.length)
-      ? `你刚改的（${d.manual.map(key => manualNames[key] || key).join('、')}）`
-      : read.by === 'none' ? '无（沿用上一组）'
-      : read.by === 'model' ? `模型（${appliedNames.join('、') || '未改参数'}）`
-      : `本地规则（${appliedNames.join('、') || '未改参数'}）`;
-    readLine.textContent = `参数来源：${from}`;
-    readLine.dataset.by = read.by;
-    readLine.hidden = Boolean(d.unread);
-  }
   if (d.unread) {
     // 没读懂就不摆出一个「判断」：下面是上一组参数的结果，不是这这句话的答案。
     verdict.textContent = '这句没读懂';
@@ -505,6 +494,7 @@ function renderActivity(d) {
   }
 
   const cards = d.answer.cards || [];
+  renderModelLine(d);
   // 三张卡各回答一个问题：保本下限 / 产能上限 / 参照场折算。卡点用红色，不做平均用力。
   byId('activity-tri').innerHTML = cards.map(card =>
     `<div${card.hot ? ' class="hot"' : ''}><small>${esc(card.label)}</small>` +
@@ -515,13 +505,20 @@ function renderActivity(d) {
   renderPlanDiff(d);
   renderAlternatives(d);
   renderAskDialogue(d.dialogue);
-  renderPlan(d.plan);
-  if (d.plan && d.plan.headline) {
+  // 经济门槛或整场门槛过不去时，补打包位也救不回来；执行单会误导店主，页面先不展示。
+  const planBlocked = (d.blockers || []).some(name => name === '经济门槛' || name === '接满也不够');
+  const visiblePlan = planBlocked ? null : d.plan;
+  renderPlan(visiblePlan);
+  if (visiblePlan && visiblePlan.headline) {
     const next = byId('activity-next');
     next.hidden = false;
-    next.innerHTML = `下一步：<b>${esc(d.plan.headline)}</b>`;
+    next.innerHTML = `下一步：<b>${esc(visiblePlan.headline)}</b>`;
+  } else if (planBlocked) {
+    const next = byId('activity-next');
+    next.hidden = false;
+    next.textContent = '这一步先不生成执行单：整场门槛或经济门槛过不去，先改价格、折扣或主推组合。';
   }
-  byId('activity-evidence').hidden = !(cards.length || d.plan);
+  byId('activity-evidence').hidden = !(cards.length || visiblePlan);
 
   const ranking = d.answer.ranking;
   const board = byId('activity-ranking');
@@ -536,6 +533,25 @@ function renderActivity(d) {
   } else {
     board.hidden = true;
     board.innerHTML = '';
+  }
+
+  const mixRows = Array.isArray(d.product_mix) ? d.product_mix : [];
+  const mixBox = byId('activity-mix');
+  if (mixRows.length && d.scope === 'live_mix' && !(Array.isArray(ranking) && ranking.length)) {
+    const hero = p.name || p.sku || '主推款';
+    const baseDiscount = typeof p.discount_before === 'number'
+      ? `${Math.round(p.discount_before * 100)}%` : '原折扣';
+    mixBox.hidden = false;
+    mixBox.innerHTML = `<p class="mix-note">整场按近 8 周实际订单组合算；这次只折${esc(hero)}，其余按 ${baseDiscount}。</p>`
+      + '<table><thead><tr><th>款</th><th>占整场件数</th><th>折后每件贡献</th></tr></thead><tbody>'
+      + mixRows.map(row => `<tr><td>${esc(row.name)}${row.sku === p.sku ? '（主推）' : ''}</td>`
+        + `<td class="num">${Math.round((row.share || 0) * 100)}%</td>`
+        + `<td class="num${row.unit_after < 0 ? ' neg' : ''}">${row.unit_after < 0 ? '-' : ''}${unit}${Math.abs(row.unit_after).toFixed(2)}</td></tr>`).join('')
+      + '</tbody><tfoot><tr><td colspan="2">整场每单加权贡献</td>'
+      + `<td class="num">${unit}${Number(d.mix_contribution_per_order || 0).toFixed(2)}</td></tr></tfoot></table>`;
+  } else {
+    mixBox.hidden = true;
+    mixBox.innerHTML = '';
   }
 
   const notes = [...(d.answer.notes || [])];
@@ -577,8 +593,17 @@ function renderActivity(d) {
   if (p.discount_before != null && p.discount_after != null) {
     rows.push(['折扣', `${(p.discount_before * 100).toFixed(0)}% → ${(p.discount_after * 100).toFixed(0)}%`]);
   }
+  if (d.scope === 'live_mix' && Array.isArray(d.product_mix) && d.product_mix.length) {
+    const mixNames = d.product_mix.map(row => `${row.name} ${Math.round((row.share || 0) * 100)}%`).join('、');
+    rows.push(['口径', `整场四款组合：${mixNames}；整场每单加权贡献 ${unit}${Number(d.mix_contribution_per_order || 0).toFixed(2)}`]);
+  }
   if (typeof d.unit_contribution_after === 'number') {
-    rows.push(['每单净贡献', `${unit}${d.unit_contribution_after.toFixed(2)}（原来 ${unit}${(d.unit_contribution_before || 0).toFixed(2)}）`]);
+    rows.push([d.scope === 'live_mix' ? '主推款每件净贡献' : '每单净贡献',
+      `${unit}${d.unit_contribution_after.toFixed(2)}（原来 ${unit}${(d.unit_contribution_before || 0).toFixed(2)}）`]);
+  }
+  if (d.scope === 'live_mix' && typeof d.hero_units_break_even === 'number') {
+    rows.push(['主推款清货', `保本约 ${Math.round(d.hero_units_break_even)} 件，预计 ${Math.round(d.hero_units_planned || 0)} 件`
+      + (d.hero_units_gap > 0 ? `，差 ${Math.round(d.hero_units_gap)} 件` : '，能覆盖')]);
   }
   if (typeof d.added_fixed === 'number') rows.push(['追加固定成本', `${unit}${d.added_fixed.toFixed(0)}`]);
   if (typeof d.baseline_loss === 'number') {
@@ -604,13 +629,35 @@ function renderActivity(d) {
   byId('activity-note').textContent =
     '费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。';
   // 有可执行的一版才给定稿入口；参数一改，上一版执行单作废，要重新确认。
-  byId('activity-decision-bar').hidden = !d.plan;
+  byId('activity-decision-bar').hidden = !visiblePlan;
   byId('activity-decision').hidden = true;
   byId('activity-decision-status').textContent = '';
-  if (!d.plan) {
+  if (!visiblePlan) {
     byId('activity-next').hidden = false;
-    byId('activity-next').innerHTML = '这一步先不生成执行单：当前只回答了比较问题，没有可执行的一版。';
+    byId('activity-next').innerHTML = planBlocked
+      ? '这一步先不生成执行单：整场门槛或经济门槛过不去，先改价格、折扣或主推组合。'
+      : '这一步先不生成执行单：当前只回答了比较问题，没有可执行的一版。';
   }
+}
+
+function renderModelLine(d) {
+  // 评委要能看见这一句是谁读的：单个模型读，或一个读草稿一个复核。
+  const line = byId('activity-model-line');
+  const chain = Array.isArray(d.model_chain) ? d.model_chain : [];
+  if (d.model_error) {
+    line.hidden = false;
+    line.textContent = d.model_error;
+    return;
+  }
+  if (!chain.length) {
+    line.hidden = true;
+    line.textContent = '';
+    return;
+  }
+  line.hidden = false;
+  line.textContent = chain.length > 1
+    ? `这几个数：${chain[0]} 读，${chain[chain.length - 1]} 复核。`
+    : `这几个数由 ${chain[0]} 读出。`;
 }
 
 function activePanel() {
@@ -719,6 +766,8 @@ for (const button of document.querySelectorAll('[data-nav-toggle]')) {
 }
 
 let modelReady = false;
+let modelChoices = [];
+let modelName = '';
 let visionReady = false;
 // 刚结案的那一单：结果页先摊开，撤销按钮就在眼前，不用先去翻列表。
 let justClosed = null;
@@ -1971,7 +2020,7 @@ async function clarifyQuestion(replay = null) {
   try {
     const response = await fetch('/api/investigation/clarify', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(request),
+      body: JSON.stringify({...request, model: byId('investigate-model').value || undefined}),
     });
     const result = await response.json();
     if (scopeKey !== JSON.stringify(selectedScope()) || question !== byId('question').value.trim()) {
@@ -2081,6 +2130,7 @@ async function run(useAi, supplement = null, trackingConfirmation = null) {
     const response = await fetch('/api/investigation', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({...scope, question: lastQuestion, supplement, use_ai: useAi, consent: consentGiven(),
+        model: byId('investigate-model').value || undefined,
         tracking_confirmation: trackingConfirmation, receipts, closed_orders: closedOrders,
         lens: queryLens}),
     });
@@ -2107,7 +2157,8 @@ async function run(useAi, supplement = null, trackingConfirmation = null) {
     }
     const labels = {
       not_requested: '筛查完成。',
-      ready_for_review: modelMode === 'demo' ? '演示核查完成，未联网。' : '模型核查完成。',
+      ready_for_review: modelMode === 'demo' ? '演示核查完成，未联网。'
+        : `模型核查完成${result.model_used ? `（${result.model_used}）` : ''}。`,
       model_error: `模型调用中断：${result.model_error}`,
       invalid_plan: '模型未给出可核验步骤，本轮不采纳。',
     };
@@ -2267,7 +2318,8 @@ byId('tracking-extract').onclick = async () => {
   try {
     const response = await fetch('/api/investigation/tracking', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({...input, consent: byId('tracking-consent').checked}),
+      body: JSON.stringify({...input, consent: byId('tracking-consent').checked,
+                            model: byId('investigate-model').value || undefined}),
     });
     const result = await response.json();
     if (JSON.stringify(input) !== JSON.stringify(trackingInput())) return;
@@ -2371,7 +2423,8 @@ byId('push-feishu').onclick = async () => {
   try {
     const response = await fetch('/api/investigation/feishu', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({source: sourceId, use_ai: useAi, consent: consentGiven(), send: true}),
+      body: JSON.stringify({source: sourceId, use_ai: useAi, consent: consentGiven(), send: true,
+                            model: byId('investigate-model').value || undefined}),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error?.message || '生成失败');
@@ -2402,6 +2455,26 @@ fetch('/api/investigation').then(response => {
   modelReady = config.model_ready;
   visionReady = Boolean(config.vision_ready);
   modelMode = config.model_mode || (modelReady ? 'live' : 'none');
+  // 模型用在哪些功能、本轮用哪个，都要在页面上看得见：顶栏常驻 + 算一下/发送问题旁可选。
+  modelChoices = Array.isArray(config.models) ? config.models : [];
+  modelName = config.model || '';
+  for (const id of ['activity-model', 'investigate-model']) {
+    const sel = byId(id);
+    sel.replaceChildren(...modelChoices.map(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name.includes('reasoner') ? `${name}（先推理，慢些）` : name;
+      return option;
+    }));
+    sel.value = modelChoices.includes(modelName) ? modelName : (modelChoices[0] || '');
+    sel.closest('label').hidden = modelMode !== 'live' || modelChoices.length < 2;
+    // 顶栏跟着手上选的那个走：选了哪个，页面上就说这一轮用的是哪个。
+    sel.onchange = () => {
+      if (modelMode === 'live') byId('mode-label').textContent = `真模型 · ${sel.value}`;
+    };
+  }
+  byId('mode-label').textContent = modelMode === 'demo' ? '演示模型 · 脚本替身，不联网'
+    : modelMode === 'live' ? `真模型 · ${modelName || '已配置'}` : '未配置模型 · 仅本地规则';
   byId('tracking-example').hidden = modelMode !== 'demo';
   byId('tracking-refuse').hidden = modelMode !== 'live';
   byId('tracking-consent-label').hidden = modelMode !== 'live';
@@ -3183,6 +3256,7 @@ function activityRequest(extra) {
   return { ...ACTIVITY, question: byId('activity-question').value, manual: [],
            answers: [...askAnswers],
            consent: Boolean(byId('activity-consent') && byId('activity-consent').checked),
+           model: byId('activity-model').value || undefined,
            source: sourceId, ...(extra || {}) };
 }
 

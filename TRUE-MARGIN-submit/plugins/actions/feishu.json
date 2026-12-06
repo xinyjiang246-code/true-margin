@@ -1,0 +1,12 @@
+{
+  "id": "feishu",
+  "kind": "action",
+  "title": "飞书群推送 · 今日核查清单",
+  "version": "2026-12-06",
+  "note": "动作出口只声明「推到哪、标题叫什么、一屏最多几单」，内容仍由同一次计算生成。没配 webhook 就只出预览，不会假装发过。",
+  "data": {
+    "webhook_env": "TRUE_MARGIN_FEISHU_WEBHOOK",
+    "card_title": "今日核查清单",
+    "max_orders_per_section": 6
+  }
+}

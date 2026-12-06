@@ -25,8 +25,11 @@ class ThresholdTest(unittest.TestCase):
 
     def test_packing_capacity_blocks_even_when_unit_economics_pass(self):
         result = evaluate({"discount_after": 0.15, "packers": 1, "pack_per_hour": 12})
-        self.assertTrue(result["feasible"], "按参照场每小时成交，经济上门槛能过")
+        # 经济门槛按历史时速看是够的，但窗口整场也接不到保本量：结论必须是别加码。
+        self.assertNotIn("经济门槛", result["blockers"])
         self.assertIn("打包能力", result["blockers"])
+        self.assertIn("接满也不够", result["blockers"])
+        self.assertFalse(result["feasible"])
         self.assertEqual(result["recommendation"], "no_go")
 
     def test_more_packers_clears_the_blocker(self):
@@ -49,9 +52,10 @@ class ThresholdTest(unittest.TestCase):
         self.assertTrue(any("偏乐观" in line for line in result["reasons"]))
 
     def test_after_sales_scales_with_orders(self):
-        # 售后只按「参照场折算的需求」算，不把保本门槛当成交量：63 × 4% ≈ 2.5 单。
+        # 售后按「参照场时速 × 这版时长」折算的需求算，不把保本门槛当成交量：
+        # 31.5 × 3 小时 ≈ 94.5 单，× 4% ≈ 3.8 单。
         small = evaluate({"late_rate": 0.04, "minutes_per_late_case": 12})["after_sales"]
-        self.assertAlmostEqual(small["late_orders"], 2.5, places=1)
+        self.assertAlmostEqual(small["late_orders"], 3.8, places=1)
         self.assertEqual(small["minutes_each"], 12)
         self.assertGreater(small["extra_minutes"], 0)
 
@@ -63,7 +67,7 @@ class ThresholdTest(unittest.TestCase):
         stock = result["stock"]
         self.assertGreater(stock["units_sold"], 30)
         self.assertAlmostEqual(stock["remaining"], 420 - stock["units_sold"], places=0)
-        self.assertGreaterEqual(stock["sessions_needed"], 12)
+        self.assertGreaterEqual(stock["sessions_needed"], 8)
         self.assertLess(stock["cleared_ratio"], 0.2)
 
     def test_store_shape_reads_real_order_mix(self):
@@ -117,10 +121,17 @@ class ReferenceBandTest(unittest.TestCase):
         self.assertIn("只有一场", result["reasons"][0])
 
     def test_demand_scales_with_session_length(self):
+        # 参照场永远是上一场的实测 63 单 / 2 小时 = 31.5 单/小时；
+        # 计划场预计能卖 = 31.5 × 这版时长，单独记在 planned_orders，不改写历史。
         two = scenario(self.store, {"sku": "HM-02", "minutes_after": 120})
         three = scenario(self.store, {"sku": "HM-02", "minutes_after": 180})
         self.assertEqual(two["reference_orders"], 63)
-        self.assertEqual(three["reference_orders"], 94)
+        self.assertEqual(three["reference_orders"], 63)
+        r2, r3 = evaluate(two), evaluate(three)
+        self.assertEqual(r2["reference_per_hour"], 31.5)
+        self.assertEqual(r3["reference_per_hour"], 31.5)
+        self.assertAlmostEqual(r2["planned_orders"], 63, places=1)
+        self.assertAlmostEqual(r3["planned_orders"], 94.5, places=1)
 
 
 if __name__ == "__main__":

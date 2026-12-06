@@ -123,6 +123,91 @@ class DurationParseTest(unittest.TestCase):
         self.assertEqual(merged["minutes_after"], 180)
 
 
+class ModelChoiceTest(unittest.TestCase):
+    def test_deepseek_endpoint_offers_two_official_models(self):
+        from backend.model_settings import choices
+        self.assertEqual(choices("deepseek-chat", "https://api.deepseek.com/chat/completions"),
+                         ["deepseek-chat", "deepseek-reasoner"])
+
+    def test_configured_model_always_in_list(self):
+        from backend.model_settings import choices
+        self.assertEqual(choices("my-model", "https://api.deepseek.com/chat/completions")[0], "my-model")
+
+    def test_explicit_list_via_env(self):
+        import os
+
+        from backend import model_settings as ms
+        old = os.environ.get("TRUE_MARGIN_MODELS")
+        os.environ["TRUE_MARGIN_MODELS"] = "m-a, m-b"
+        try:
+            self.assertEqual(ms.choices("m-a", "https://other.example/v1"), ["m-a", "m-b"])
+        finally:
+            if old is None:
+                os.environ.pop("TRUE_MARGIN_MODELS", None)
+            else:
+                os.environ["TRUE_MARGIN_MODELS"] = old
+
+    def test_resolve_swaps_validates_and_defaults(self):
+        from backend import model_settings as ms
+        config = ("https://api.deepseek.com/chat/completions", "deepseek-chat", "k")
+        swapped, name = ms.resolve(config, "deepseek-reasoner")
+        self.assertEqual(swapped, (config[0], "deepseek-reasoner", config[2]))
+        self.assertEqual(name, "deepseek-reasoner")
+        with self.assertRaises(InputError):
+            ms.resolve(config, "gpt-4o")
+        self.assertEqual(ms.resolve(None, "deepseek-chat"), (None, None))
+        self.assertEqual(ms.resolve(config, "")[1], "deepseek-chat")
+
+
+class ModelVerifyTest(unittest.TestCase):
+    """推理型模型不直接读口语，只复核抽取模型的草稿：草稿读对就留、读错才改。"""
+
+    STORE = {"products": [{"sku_id": "HM-02", "name": "大号收纳盒"}]}
+    BASE = {"sku": "HM-02", "minutes_before": 120, "minutes_after": 180,
+            "discount_before": 0.15, "discount_after": 0.18, "packers": 1}
+
+    def _run(self, draft, checked):
+        from backend.activity_intent import parse_with_model
+
+        def planner(_messages):
+            return draft
+
+        def verifier(_messages):
+            if isinstance(checked, Exception):
+                raise checked
+            return checked
+
+        return parse_with_model(planner, "折扣再让两个点", self.BASE, self.STORE, verifier)
+
+    def test_verifier_keeps_correct_draft(self):
+        draft = {"minutes_after": 180, "discount_after": 0.17, "packers": None,
+                 "sku": "HM-02", "asked": ["discount"], "note": "折扣再让两个点"}
+        out = self._run(draft, dict(draft))
+        self.assertEqual(out["applied"]["discount_after"], 0.17)
+        self.assertEqual(out["mode"], "model")
+
+    def test_verifier_corrects_wrong_draft(self):
+        draft = {"minutes_after": 180, "discount_after": 0.20, "packers": None,
+                 "sku": "HM-02", "asked": ["discount"], "note": "折扣再让两个点"}
+        out = self._run(draft, {"minutes_after": 180, "discount_after": 0.17, "packers": None,
+                                "sku": "HM-02", "asked": ["discount"], "note": "折扣再让两个点"})
+        self.assertEqual(out["applied"]["discount_after"], 0.17)
+
+    def test_verifier_failure_falls_back_to_draft(self):
+        draft = {"minutes_after": 180, "discount_after": 0.17, "packers": None,
+                 "sku": "HM-02", "asked": ["discount"], "note": "折扣再让两个点"}
+        out = self._run(draft, RuntimeError("reasoner 超时"))
+        self.assertEqual(out["applied"]["discount_after"], 0.17)
+        self.assertEqual(out["mode"], "model")
+
+    def test_verifier_garbage_is_ignored(self):
+        draft = {"minutes_after": 180, "discount_after": 0.17, "packers": None,
+                 "sku": "HM-02", "asked": ["discount"], "note": "折扣再让两个点"}
+        out = self._run(draft, {"discount_after": 9.9, "sku": "NOT-A-SKU"})
+        # 复核给出的折扣超范围、商品不在目录里，两个字段都退回草稿，不会带进计算。
+        self.assertEqual(out["applied"], {"minutes_after": 180, "discount_after": 0.17, "sku": "HM-02"})
+
+
 class NumberBacktrackTest(unittest.TestCase):
     PAYLOADS = [{"orders": 21, "comparable": 20, "late": 2, "late_rate": 0.10,
                  "monthly": [{"month": "2018-06", "orders": 10},

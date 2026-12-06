@@ -13,7 +13,35 @@ from .contracts import InputError
 from .workspace_agent import call_model, model_config
 
 FILE = Path.home() / ".true-margin.env"
-KEYS = ("TRUE_MARGIN_MODEL_ENDPOINT", "TRUE_MARGIN_MODEL", "TRUE_MARGIN_MODEL_KEY", "TRUE_MARGIN_MODEL_THINKING")
+KEYS = ("TRUE_MARGIN_MODEL_ENDPOINT", "TRUE_MARGIN_MODEL", "TRUE_MARGIN_MODEL_KEY", "TRUE_MARGIN_MODEL_THINKING",
+        "TRUE_MARGIN_MODELS")
+
+
+def choices(model="", endpoint=""):
+    """可选模型清单：TRUE_MARGIN_MODELS 逗号分隔优先；没配时 DeepSeek 端点给官方两个模型。"""
+    raw = os.environ.get("TRUE_MARGIN_MODELS") or _file_values().get("TRUE_MARGIN_MODELS", "")
+    listed = [item.strip() for item in raw.split(",") if item.strip()]
+    if not listed:
+        if urlparse(endpoint).hostname == "api.deepseek.com":
+            listed = ["deepseek-chat", "deepseek-reasoner"]
+        elif model:
+            listed = [model]
+    if model and model not in listed:
+        listed.insert(0, model)
+    return listed
+
+
+def resolve(config, wanted):
+    """按本轮请求选模型：不传用配置默认；传了必须在可选清单里，否则报错不静默回退。"""
+    if config is None:
+        return None, None
+    wanted = str(wanted or "").strip()
+    if not wanted:
+        return config, config[1]
+    allowed = choices(config[1], config[0])
+    if wanted not in allowed:
+        raise InputError(f"模型不在可选清单里：{'、'.join(allowed)}。")
+    return (config[0], wanted, config[2]), wanted
 
 
 def _file_values():
@@ -48,6 +76,7 @@ def state(demo=False):
         "endpoint": endpoint,
         "host": urlparse(endpoint).hostname or "",
         "model": model,
+        "models": choices(model, endpoint),
         "key_tail": _tail(key),
         "key_from": "环境变量" if from_env else ("配置文件" if key else "未设置"),
         "file": str(FILE),

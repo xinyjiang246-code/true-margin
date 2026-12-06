@@ -96,6 +96,10 @@ h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-w
 .controls select,.controls input{font:inherit;font-size:13px;color:var(--ink);padding:6px 10px;border:1px solid var(--control);border-radius:6px;background:var(--paper)}
 .controls input[type=checkbox]{accent-color:var(--blue)}
 .ask-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.model-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);flex:none}
+.model-pick select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.model-uses{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--sub);display:grid;gap:3px}
+.model-line{margin:6px 0 0;font-size:12px;color:var(--sub)}
 .ask-row input,.ask-row textarea{flex:1;min-width:220px;font:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ask-row input:focus,.ask-row textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #165dff1f}
 .ask-row textarea.preset,.ask-row input.preset{color:#8a929e;background:#fbfcfd;border-style:dashed;border-color:#cdd2da;cursor:text}
@@ -537,6 +541,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .clarify button{margin:0 6px 4px 0;padding:5px 11px;border:1px solid #ffd6a8;border-radius:999px;background:#fff;color:#8a4b00;font:inherit;font-size:12px;cursor:pointer}
 .clarify button:hover{background:#fff3e2}
 .rank{border:1px solid var(--line);border-radius:10px;margin:10px 0 0;overflow:hidden;background:var(--paper)}
+.mix-box .mix-note{margin:0;padding:9px 12px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
 .rank table{width:100%;border-collapse:collapse;font-size:12.5px}
 .rank th,.rank td{padding:7px 12px;text-align:left;border-top:1px solid var(--line)}
 .rank tr:first-child th{border-top:0;color:var(--sub);font-weight:500;font-size:11px}
@@ -591,7 +596,6 @@ border-radius:6px;background:#fff}
 .timeline .tl.hot b{color:#b45309}
 .timeline .tl.done{opacity:.62}
 .timeline .tl-note{flex-basis:100%;font-size:11.5px;color:var(--sub);line-height:1.65}
-.ai-read{margin:10px 0 0;font-size:12px;color:var(--faint)}
 .forecast{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
 .act-blocker{margin:12px 0 0;padding:9px 12px;border-left:3px solid #d4380d;background:#fff5f0;font-size:13.5px;line-height:1.6}
 .act-blocker b{color:#b4261b}
@@ -605,6 +609,7 @@ border-radius:6px;background:#fff}
 .ledger-grid .neg b{color:#b4261b}
 .ledger-note{margin:9px 0 0;font-size:12px;color:var(--sub);line-height:1.6}
 @media(max-width:620px){.ledger-grid{grid-template-columns:repeat(2,1fr)}}
+.ai-read{margin:8px 0 0;font-size:12px;color:var(--faint)}
 .act-next{margin:14px 0 0;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#f7faf7;font-size:14px;line-height:1.6}
 .act-next b{font-weight:600}
 .missing{margin:14px 0 0;padding:12px 14px;border:1px dashed #d4a017;background:#fffbe8;font-size:13.5px;line-height:1.7}
@@ -791,7 +796,7 @@ td.num,th.num{text-align:center}
   <header class="masthead">
     <button id="nav-toggle" class="nav-toggle nav-toggle-float" type="button" data-nav-toggle aria-label="展开侧栏" title="展开侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 2.6v10.8" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 6h1.2M3.4 8.4h1.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
     <strong>经营核查</strong>
-    <small id="mode-label" class="sub"></small>
+    <small id="mode-label" class="sub" hidden></small>
   </header>
 
   <div class="page-head">
@@ -840,6 +845,7 @@ td.num,th.num{text-align:center}
       <div class="ask-row">
         <input id="question" class="preset" maxlength="300" value="晚到订单下一步该找谁核对什么？" aria-label="你的问题">
         <button id="ask" type="button">发送问题</button>
+        <label class="model-pick" hidden>模型 <select id="investigate-model" aria-label="核查所用模型"></select></label>
       </div>
       <div class="asks" id="asks" aria-label="可以这样问">
         <button type="button" data-q="这些单该找谁核对什么？">该找谁核对什么</button>
@@ -869,6 +875,7 @@ td.num,th.num{text-align:center}
         <textarea id="activity-question" class="preset" rows="2" maxlength="300"
                   aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
         <button id="activity-ask" type="button">算一下</button>
+        <label class="model-pick" hidden>解析模型 <select id="activity-model" aria-label="算一下所用模型"></select></label>
       </div>
       <div class="asks" id="activity-asks" aria-label="可以这样问">
         <button type="button" data-q="多播一小时，值不值？">多播一小时值不值</button>
@@ -881,11 +888,11 @@ td.num,th.num{text-align:center}
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
       <p class="forecast" id="activity-forecast" hidden>这一场还没播，下面是外推估计。</p>
       <p class="why" id="activity-reason"></p>
+      <p class="footnote model-line" id="activity-model-line" hidden></p>
       <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
       <div class="ledger" id="activity-ledger" hidden></div>
       <p class="act-next" id="activity-next" hidden></p>
-      <p class="ai-read" id="activity-read" hidden></p>
       <div class="missing" id="activity-missing" hidden></div>
       <div class="clarify" id="activity-clarify" hidden></div>
       <form class="reply-row" id="activity-answers" hidden>
@@ -895,6 +902,7 @@ td.num,th.num{text-align:center}
       </form>
       <div class="dialogue-log" id="activity-dialogue" hidden aria-live="polite"></div>
       <div class="rank" id="activity-ranking" hidden></div>
+      <div class="rank mix-box" id="activity-mix" hidden></div>
     </div>
     <div class="card" id="activity-schedule">
       <div class="sched-head">
@@ -1141,6 +1149,15 @@ td.num,th.num{text-align:center}
       <h3>模型接口</h3>
       <p class="source-note" id="model-state">正在读配置…</p>
       <p class="source-note" id="model-calls"></p>
+      <ul class="model-uses">
+        <li>「算一下」：把口语翻成时长／折扣／人手参数，翻不出就反问（旁边可选模型）。</li>
+        <li>「发送问题」：澄清问句、落成查询范围（随「查单笔」旁所选模型）。</li>
+        <li>「确认范围并查询」：模型自己选读哪几单时间线、写带引用的结论。</li>
+        <li>「补充凭证」：从粘贴的承运商原文里挑出支持判断的那一行。</li>
+        <li>飞书日报：给待办排先后、写措辞。</li>
+      </ul>
+      <p class="setting-msg">以上五处真发 HTTPS 请求到所配接口；演示模式下全部由本地替身接管并标注。运行记录页逐步列出每次调用的工具与返回。</p>
+      <p class="setting-msg">选 deepseek-reasoner 时，「算一下」先由 deepseek-chat 读草稿、再由 reasoner 对着原话复核一遍；结果下方会写明这一次是哪几个模型读的。</p>
       <div class="setting-cell">
         <label for="model-endpoint">接口地址</label>
         <input id="model-endpoint" placeholder="https://api.deepseek.com/chat/completions" autocomplete="off">
