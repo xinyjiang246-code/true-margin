@@ -402,7 +402,7 @@ class TakeBackWordingTest(unittest.TestCase):
 
     def test_take_back_below_last_session_is_not_called_a_tie(self):
         answer = self.answer("把折扣收回到 12%")
-        self.assertIn("12%", answer["cards"][0]["note"])
+        self.assertEqual(answer["cards"][0]["value"], "12%")
         self.assertNotIn("持平", answer["cards"][0]["note"])
         # 比上一场紧，每单净贡献应该更高，不能写成「没有少赚」了事。
         self.assertIn("多", answer["cards"][2]["note"])

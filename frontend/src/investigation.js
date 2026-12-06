@@ -702,7 +702,11 @@ function renderActivity(d) {
   byId('activity-note').textContent =
     '费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。';
   // 有可执行的一版才给定稿入口；参数一改，上一版执行单作废，要重新确认。
-  byId('activity-decision-bar').hidden = !visiblePlan;
+  // 卡住时「下一步」不展示，但这张对照单允许店主自己看：
+  // 有 plan 就给入口，按钮改名，单子上方写明「不建议开播」。
+  byId('activity-decision-bar').hidden = !d.plan;
+  byId('activity-finalize').textContent = planBlocked
+    ? '看对照单（这一版不建议开播）' : '确认这一版，生成执行单';
   byId('activity-decision').hidden = true;
   byId('activity-decision-status').textContent = '';
 }
@@ -3357,6 +3361,11 @@ function renderDecision(data) {
   decisionPayload = data;
   const sheet = data.sheet || {};
   byId('activity-decision-head').textContent = `${sheet.sku || ''} · ${sheet.headline || ''}`;
+  const caveat = byId('activity-decision-caveat');
+  if (caveat) {
+    caveat.textContent = sheet.caveat || '';
+    caveat.hidden = !sheet.caveat;
+  }
   const table = byId('activity-sheet');
   head(table, ['要改的项', '改成', '说明']);
   rows(table, sheet.rows || [], (tr, item) => {
@@ -3445,7 +3454,7 @@ th,td{border:1px solid #e5e6eb;padding:7px 9px;text-align:left;vertical-align:to
 th{background:#f7f8fa;color:#86909c;font-weight:500}
 .note{color:#86909c;font-size:12px;margin-top:20px;border-top:1px dashed #e5e6eb;padding-top:10px}
 .badge{display:inline-block;background:#fff7e8;color:#ff7d00;border:1px solid #ffe4ba;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:6px}</style></head>
-<body><h1>活动决策执行单 · ${esc(sheet.sku || '')}</h1><p>${esc(sheet.headline || '')}</p>
+<body><h1>活动决策执行单 · ${esc(sheet.sku || '')}</h1><p>${esc(sheet.headline || '')}</p>${sheet.caveat ? `<p class="note">${esc(sheet.caveat)}</p>` : ''}
 <h2>照着填</h2><table><thead><tr><th>要改的项</th><th>改成</th><th>说明</th></tr></thead><tbody>${rowsHtml}</tbody></table>
 <h2><span class="badge">模拟演示 · 未真实写入</span>若接了真店会改哪几项</h2>
 <table><thead><tr><th>平台字段</th><th>当前</th><th>目标</th></tr></thead><tbody>${writeHtml}</tbody></table>

@@ -571,12 +571,23 @@ def _cards(result, params, focus, unit, ranking=None):
         note = (f"计划 {plan_d:.0%} → {params['discount_after']:.0%}（上一场 {params['discount_before']:.0%}）"
                 if back_from_plan else
                 f"折扣 {params['discount_before']:.0%} → {params['discount_after']:.0%}")
+        if back_from_plan:
+            # 收回来的折扣把门槛压低，别写成「被抬到」；对照点也不是「折扣不变」，而是计划那版。
+            threshold_card = {"label": "门槛降到", "value": f"{thr:.0f} 单/小时",
+                              "note": f"比计划的 {plan_d:.0%} 低；上一场 {flat:.0f} 单/小时" if flat else
+                                      f"比计划的 {plan_d:.0%} 低",
+                              "key": "threshold"}
+        else:
+            threshold_card = {"label": "门槛被抬到", "value": f"{thr:.0f} 单/小时",
+                              "note": f"折扣不变时只要 {flat:.0f} 单" if flat else "按折后贡献算",
+                              "key": "threshold"}
         return [
             {"label": "主推款每单少赚", "value": f"{unit}{delta:.2f}", "note": note, "key": "margin"},
-            {"label": "门槛被抬到", "value": f"{thr:.0f} 单/小时",
-             "note": f"折扣不变时只要 {flat:.0f} 单" if flat else "按折后贡献算", "key": "threshold"},
+            threshold_card,
             {"label": "原有订单共少赚", "value": f"{unit}{result['baseline_loss']:.0f}",
-             "note": f"{params['reference_orders']:.0f} 单 × {unit}{delta:.2f}", "key": "loss"},
+             "note": (f"{params['reference_orders']:.0f} 单 × {unit}{delta:.2f}（相对上一场）"
+                      if back_from_plan else
+                      f"{params['reference_orders']:.0f} 单 × {unit}{delta:.2f}"), "key": "loss"},
         ]
     if focus == "capacity":
         gap = max(0.0, demand - cap)

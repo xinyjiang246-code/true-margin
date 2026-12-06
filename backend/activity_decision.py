@@ -93,7 +93,13 @@ def execution_sheet(result, params, plan):
                              f"晚到率 {round((late.get('late_rate') or 0) * 100, 1)}%，"
                              f"预留 {round((late_count or 0) * minutes_each)} 分钟"})
     headline = (plan or {}).get("headline") or (result.get("answer") or {}).get("verdict") or ""
-    return {"headline": headline, "rows": rows,
+    # 判定是「先别做」时，这张单不是行动指令，而是「若坚持要播」的对照。
+    # 不写这一行，店主会照着七行数字直接开播。
+    caveat = None
+    if result.get("recommendation") == "no_go":
+        caveat = ("这一版不建议开播。下面是若坚持要播的对照，七项都按这一版的条件算，"
+                  "不是已经发生的计划。")
+    return {"headline": headline, "caveat": caveat, "rows": rows,
             "sku": params.get("name") or params.get("sku"),
             "recommendation": result.get("recommendation"),
             "session_date": facts.get("session_date"),
