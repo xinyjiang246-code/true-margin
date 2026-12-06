@@ -1888,8 +1888,11 @@ function renderDiff(data) {
           changed: prior !== item.status});
       }
     } else {
+      // 没变化也要说实话：本轮之前可能已经是「已收到，原件待核」，别再写死成「均待补」。
+      const seen = new Set(entry.items.map(item => item.status));
       diffRows.push({ref: entry.ref, label: `${entry.items.length} 项凭证`,
-        before: '均待补', after: '无变化', changed: false});
+        before: seen.size === 1 ? evidenceStatus([...seen][0]) : '状态不一',
+        after: '无变化', changed: false});
     }
   }
   rows(table, diffRows, (tr, row) => {

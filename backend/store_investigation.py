@@ -606,6 +606,10 @@ def _date_parts(payloads):
                 years.add(int(match.group(1)))
                 months.add(int(match.group(2)))
                 days.add(int(match.group(3)))
+            # 分月统计只带年月（2026-08），说到「8 月」也算有出处。
+            for match in re.finditer(r"(?<!\d)(\d{4})-(\d{2})(?!\d)", value):
+                years.add(int(match.group(1)))
+                months.add(int(match.group(2)))
     return years, months, days, texts
 
 

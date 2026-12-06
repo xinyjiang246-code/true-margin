@@ -166,8 +166,10 @@ def _finish(messages, context, evidence):
         f"（{baseline.get('store_orders')} 单可比）。",
     ]
     if monthly:
-        parts.append("分月是 " + "、".join(f"{item['month'][5:]} 月 {item['orders']} 笔" for item in monthly)
-                     + "，只有三个月、样本不大，波动可能只是噪声。")
+        parts.append("分月是 " + "、".join(f"{int(item['month'][5:])} 月 {item['orders']} 笔" for item in monthly)
+                     + "。")
+        if len(monthly) <= 3:
+            parts.append("只有三个月、样本不大，波动可能只是噪声。")
     if reviews.get("count"):
         parts.append(f"评价 {reviews.get('count')} 条，均分 {reviews.get('average')}，{reviews.get('low')} 条 ≤3 分；"
                      f"同期全店 {store_reviews.get('average')}（{store_reviews.get('count')} 条）。"
