@@ -37,7 +37,7 @@
   "feishu_preview_head": "没有真正发送：这台机器未配置飞书群地址。下面是会推送的内容 · 演示替身分级。\n今日核查清单 · 12 月 6 日\n\n今天有 4 款要追，共 45 笔晚到订单；其余按本周安排。\n今天先处理（4）\n· 折叠收纳盒·小号 · 晚到 25 笔（最",
   "activity_error_verdict": "这一次没算出来",
   "activity_error_reason": "模拟接口故障。下面的开关还能改，改完再算一次。",
-  "settings_model_mode": "已接上 api.deepseek.com · deepseek-chat。密钥只存本机，不回显完整值。",
+  "settings_model_mode": "已接上 api.deepseek.com · deepseek-chat",
   "settings_profile": "default",
   "settings_plugin_count": 5,
   "settings_audit_count": 5,

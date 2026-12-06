@@ -915,7 +915,7 @@ td.num,th.num{text-align:center}
     </div>
     <div class="card" id="activity-adjust">
       <h3>调整方案</h3>
-      <p class="step-hint">快捷档只是起步，不是全部。下面能自己填时长、折扣、人手，系统也会再多算几套；每套都列清产能、缺口和每单赚多少。</p>
+      <p class="step-hint">下面改时长、折扣、人手，或直接填数；系统另算几套对照，都列清产能、缺口和每单净贡献。</p>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -1094,7 +1094,7 @@ td.num,th.num{text-align:center}
           <button id="track-camera" class="pick" type="button">拍照</button>
           <input id="track-file" type="file" accept="image/png,image/jpeg,image/webp,.pdf,application/pdf" hidden>
           <input id="track-photo" type="file" accept="image/*" capture="environment" hidden>
-          <span class="track-upload-hint" id="track-upload-hint">截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。</span>
+          <span class="track-upload-hint" id="track-upload-hint">截图、PDF 面单、拍的签收单都能读；读出来先核对再提取。</span>
         </div>
         <label>物流轨迹原文<textarea id="tracking-text" rows="4" maxlength="2400" placeholder="订单号：…&#10;日期 时间 快件已揽收 转运中心"></textarea></label>
         <label id="tracking-consent-label" class="consent" hidden><input id="tracking-consent" type="checkbox"> 允许本次使用已配置模型读这段原文</label>
@@ -1125,14 +1125,14 @@ td.num,th.num{text-align:center}
   <section class="view" data-view="settings" hidden>
     <div class="card">
       <h2>设置与授权</h2>
-      <p class="step-hint">模型、推送、店铺授权、店铺口径都在这。密钥只写本机 <code>~/.true-margin.env</code>（600），页面永远只看尾号。</p>
+      <p class="step-hint">模型、推送、店铺授权、口径都在这；密钥只存本机 <code>~/.true-margin.env</code>（600），页面只显示尾号。</p>
       <div class="setting-block">
         <h3>操作人</h3>
         <div class="setting-cell">
           <label for="actor">写在审计里的名字</label>
           <input id="actor" maxlength="40" placeholder="店主">
         </div>
-        <p class="setting-msg" id="actor-msg">结案、补凭证、撤销、导入都会记这个名字；只存本机，不上传。</p>
+        <p class="setting-msg" id="actor-msg">结案、补凭证、撤销、导入都记这个名字；只存本机。</p>
       </div>
     </div>
 
@@ -1157,7 +1157,7 @@ td.num,th.num{text-align:center}
 
     <div class="card">
       <h3>视觉模型 · 读凭证图片</h3>
-      <p class="source-note" id="vision-note">补凭证时传的截图、PDF、照片由这个模型抄原文。没填就沿用上面的接口和密钥，只换模型名。</p>
+      <p class="source-note" id="vision-note">截图/PDF 由它抄原文；没填就沿用上面的接口与密钥，只换模型名。</p>
       <div class="setting-cell">
         <label for="vision-endpoint">接口地址（可留空）</label>
         <input id="vision-endpoint" type="text" autocomplete="off" placeholder="留空就用上面模型接口的地址">

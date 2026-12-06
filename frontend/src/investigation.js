@@ -151,8 +151,7 @@ function renderSchedulePort(data) {
   box.innerHTML = external
     ? `<span class="live">已接入</span> 排期来自 <b>${esc(port.provider || '外部')}</b>，`
       + `${port.rows || 0} 场，${esc(port.updated_at || '')} 更新；平台那边改了要重新接一次。`
-    : `<span class="draft">本机生成</span> 平台排期接口还没接：现在按这家店的场次和活动日历推，`
-      + `接了真实店铺后同一张表会换成平台排期。`;
+    : `<span class="draft">本机生成</span> 平台排期接口未接入，现按店铺场次推；接入后换成平台排期。`;
   const body = byId('sched-contract-body');
   if (!body) return;
   const fields = (contract.fields || []).map(item =>
@@ -239,9 +238,7 @@ function renderTimeline(s) {
   const events = (s.events || []).map(item =>
     `${esc(item.name)} ${item.days_to >= 0 ? `还有 ${item.days_to} 天` : '已结束'}`).join(' · ');
   parts.push(`<span class="tl-note">${events ? `活动日历：${events}。` : ''}` +
-    `本场${s.kind === '大促场' ? '踩在活动窗口里，看加时和折扣值不值' : '是日常场，先看这一天发不发得完'}；` +
-    `每天都有直播，日常场和大促场的目的不同，下面排期表按天分开写了；点某行的「用这行算」，` +
-    `就把那场的时长和折扣带进上面的问句。</span>`);
+    `本场${s.kind === '大促场' ? '在活动窗口内' : '是日常场'}；点排期某行「用这行算」会带入那场参数。</span>`);
   box.innerHTML = parts.join('');
   box.hidden = false;
 }
@@ -406,7 +403,7 @@ function renderAlternatives(d) {
         + `<td class="${bad ? 'neg' : 'ok'}">${esc(alt.verdict || '')}</td>`
         + `<td><button type="button" data-alt="${index}">用这套</button></td></tr>`;
     }).join('') + '</tbody>'
-    + '<tfoot><tr><td colspan="9">这几套只是把可调的旋钮多走几步；外部条件变了，数会跟着变，不能当成承诺。</td></tr></tfoot>';
+    + '<tfoot><tr><td colspan="9">都只改参数、不改外部条件；数会跟着变，不是承诺。</td></tr></tfoot>';
   head.hidden = false;
   wrap.hidden = false;
 }
@@ -2541,7 +2538,7 @@ function paintSettings(data) {
   const model = data.model || {};
   const state = byId('model-state');
   state.textContent = model.configured
-    ? `已接上 ${model.host} · ${model.model}。密钥只存本机，不回显完整值。`
+    ? `已接上 ${model.host} · ${model.model}`
     : '还没配置模型；不配也能用规则把这场算完。';
 
   // 接口接了就要看得出有没有被调用；演示模式不许假装在联网。

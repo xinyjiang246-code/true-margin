@@ -150,7 +150,7 @@ def build(store, source="sample", today=None):
     rows = generated(store, today)
     return {"source": source, "manual": False, "external": False,
             "today": (today or date.today()).isoformat(), "rows": rows, "port": port,
-            "note": "按店铺场次和活动日历推的排期：日常场、预热场、大促场目的不同。可以直接改，改完存本机。"}
+            "note": "按店铺场次和活动日历推的排期，可直接改，改完存本机。"}
 
 
 def save(source, rows):
