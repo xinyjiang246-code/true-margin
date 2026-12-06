@@ -92,6 +92,36 @@ class ActivityDeliveryFlow(unittest.TestCase):
         self.assertEqual(ledger["demand_minutes"], 315)
         self.assertEqual(ledger["gap_orders"], 43)
 
+    def test_alternatives_are_computed_not_hardcoded(self):
+        status, activity = self.post("/api/investigation/activity", {
+            "source": "sample", "question": "多播一小时，值不值？",
+            "minutes_after": 180, "discount_after": 0.18, "packers": 1})
+        self.assertEqual(status, 200)
+        rows = activity["alternatives"]
+        self.assertGreaterEqual(len(rows), 3)
+        first = rows[0]
+        self.assertEqual(first["title"], "加 1 个打包位")
+        self.assertEqual(first["params"]["packers"], 2)
+        self.assertEqual(first["capacity"], activity["capacity"] + 36)
+        self.assertEqual(first["gap_orders"], 0)
+        # 每套都能原样套回开关，不是只给一段建议文字。
+        self.assertEqual(set(first["params"]), {"minutes_after", "discount_after", "packers"})
+
+    def test_manual_capacity_and_backlog_are_real_controls(self):
+        status, activity = self.post("/api/investigation/activity", {
+            "source": "sample", "question": QUESTION, "answers": [ANSWER],
+            "minutes_after": 210, "discount_after": 0.16, "packers": 2,
+            "pack_capacity": 40, "backlog_orders": 0,
+            "manual": ["minutes_after", "discount_after", "packers",
+                       "pack_capacity", "backlog_orders"]})
+        self.assertEqual(status, 200)
+        # 店主自己填「取件前总共能打 40 单、积压已清零」时，不能被问句里的 20 单积压改回去。
+        self.assertEqual(activity["capacity"], 40)
+        self.assertEqual(activity["backlog_orders"], 0)
+        self.assertEqual(activity["params"]["pack_capacity"], 40)
+        self.assertEqual(activity["params"]["minutes_after"], 210)
+        self.assertEqual(activity["params"]["discount_after"], 0.16)
+
     def test_ambiguous_window_is_asked_then_recomputed(self):
         status, first = self.post("/api/investigation/activity", {
             "source": "sample", "question": QUESTION,

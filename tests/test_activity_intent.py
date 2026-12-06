@@ -184,3 +184,24 @@ class AnswerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadProvenanceTest(unittest.TestCase):
+    """读不懂要说读不懂，读到了要说清是谁读的。"""
+
+    def test_unrelated_question_is_marked_unread_not_silently_reused(self):
+        intent = parse("今天天气不错，随便看看", base(), STORE)
+        self.assertEqual(intent["applied"], {})
+        self.assertIsNotNone(intent["unread"])
+        self.assertIn("没有我能读成参数", intent["unread"]["why"])
+        self.assertEqual(len(intent["unread"]["offers"]), 3)
+
+    def test_known_question_is_not_marked_unread(self):
+        intent = parse("多播一小时，值不值？", base(), STORE)
+        self.assertIsNone(intent["unread"])
+        self.assertEqual(intent["applied"]["minutes_after"], 180)
+
+    def test_unsupported_is_not_unread(self):
+        intent = parse("这周要不要给老客发个券", base(), STORE)
+        self.assertIsNotNone(intent["unsupported"])
+        self.assertIsNone(intent.get("unread"))

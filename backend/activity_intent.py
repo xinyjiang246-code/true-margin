@@ -36,6 +36,11 @@ UNSUPPORTED = {
     "投广告": "投广告要看曝光、点击和归因，这些字段不在本品数据里",
     "投放": "投放要看曝光、点击和归因，这些字段不在本品数据里",
     "投流": "投流要看曝光、点击和归因，这些字段不在本品数据里",
+    "发券": "发券要看老客回购率和核销率，订单表里没有这两列",
+    "发个券": "发券要看老客回购率和核销率，订单表里没有这两列",
+    "优惠券": "优惠券要看老客回购率和核销率，订单表里没有这两列",
+    "满减": "满减要和平台活动价、竞品价一起看，这些不在本品数据里",
+    "促销": "促销要看核销与复购，订单表里没有这两列",
     "预算": "预算要看投放归因，这些字段不在本品数据里",
 }
 WINDOW_WORDS = ("空档", "时间窗", "取件", "半小时", "半个小时", "30 分钟", "三十分钟")
@@ -271,8 +276,17 @@ def parse(question, params, store):
         note = ("问句里没给具体数（“一会儿”“再大一点”），先按下面的时长和折扣算；"
                 "改开关或把数说清楚，结论会跟着变。")
 
+    # 一句都没读出来：不能装作读懂了。明确说没读懂，并给出能算的几类问法。
+    unread = None
+    if q and not applied and not touched and not signals and not ask and not unsupported:
+        unread = {"said": q[:80],
+                  "why": "这句里没有我能读成参数的词",
+                  "offers": [{"label": "多播一小时值不值", "text": "多播一小时，值不值？"},
+                             {"label": "折扣再让三个点", "text": "优惠再让三个点，还能赚吗？"},
+                             {"label": "主推哪一款", "text": "主推哪一款？"}]}
+
     return {"focus": focus, "applied": applied, "touched": touched, "mentioned": mentioned, "ask": None,
-            "unsupported": None, "note": note, "mode": "rule"}
+            "unsupported": None, "note": note, "mode": "rule", "unread": unread}
 
 
 def missing_inputs(store, sku_id):

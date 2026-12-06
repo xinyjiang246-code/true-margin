@@ -13,8 +13,10 @@ let feishuApps = [];
 
 // sku 留空＝交给后端从当前数据源的目录里取；问句里点名了商品再由解析覆盖。
 // 不写死任何编码：导入店没有 HM-02，换回演示店也没有导入店的 SKU。
-const ACTIVITY = { minutes_after: 180, discount_after: 0.18, packers: 1, sku: '' };
+const ACTIVITY = { minutes_after: 180, discount_after: 0.18, packers: 1, sku: '',
+                   pack_capacity: null, backlog_orders: 0 };
 let activityLoaded = false;
+let activityAlternatives = [];
 // 多轮补答：原话留在输入框里，补答只追加到解析文本，不覆盖店主最早问的那句。
 let askBase = '';
 let askAnswers = [];
@@ -27,6 +29,19 @@ function paintSeg() {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.value) === ACTIVITY[key]));
     }
   }
+  paintCustom();
+}
+
+function paintCustom() {
+  // 快捷档只负责「一眼可选」；真实经营里的小数时长、任意折扣、临时人数都从这里进。
+  const set = (id, value) => {
+    const box = byId(id);
+    if (box) box.value = value == null || value === '' ? '' : value;
+  };
+  set('custom-minutes', ACTIVITY.minutes_after ? Math.round(ACTIVITY.minutes_after / 6) / 10 : '');
+  set('custom-discount', ACTIVITY.discount_after == null ? '' : Math.round(ACTIVITY.discount_after * 1000) / 10);
+  set('custom-packers', ACTIVITY.packers);
+  set('custom-capacity', ACTIVITY.pack_capacity);
 }
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g,
@@ -71,81 +86,166 @@ async function loadActivity(question, manual, answers) {
 
 function clearActivityResult() {
   for (const id of ['activity-tri', 'activity-follow', 'activity-ranking', 'activity-notes',
-                    'activity-detail', 'activity-understood', 'activity-plan', 'activity-compare',
-                    'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing']) byId(id).innerHTML = '';
-  for (const id of ['activity-ranking', 'activity-notes', 'activity-understood', 'activity-plan',
-                    'activity-compare', 'activity-evidence', 'activity-diff', 'activity-blocker',
-                    'activity-next', 'activity-missing']) byId(id).hidden = true;
-  // 这一轮没算出来时，上一轮「我听懂了」的参数不能留在页面上，否则像仍然成立。
-  byId('activity-read').textContent = '';
-  byId('activity-read').hidden = true;
+                    'activity-detail', 'activity-plan', 'activity-diff', 'activity-blocker',
+                    'activity-next', 'activity-missing', 'activity-alternatives']) byId(id).innerHTML = '';
+  for (const id of ['activity-ranking', 'activity-notes', 'activity-plan', 'activity-evidence',
+                    'activity-diff', 'activity-blocker', 'activity-next', 'activity-missing',
+                    'activity-alts-head', 'activity-alts-wrap']) byId(id).hidden = true;
+  activityAlternatives = [];
   byId('activity-note').textContent = '';
-  byId('activity-process').innerHTML = '';
-  byId('activity-process').hidden = true;
   byId('activity-decision-bar').hidden = true;
   byId('activity-decision').hidden = true;
+  byId('activity-forecast').hidden = true;
+  byId('activity-timeline').hidden = true;
 }
 
-function renderUnderstood(d) {
-  const box = byId('activity-understood');
-  const items = Array.isArray(d.understood) ? d.understood : [];
-  if (!items.length) {
-    box.hidden = true;
-    box.innerHTML = '';
-    return;
+// ---- 直播排期：按店铺生成、可手改、按数据源各存一份 ----
+let scheduleRows = [];
+
+async function loadSchedule() {
+  const box = byId('sched-table');
+  if (!box) return;
+  try {
+    const response = await fetch(`/api/investigation/schedule?source=${encodeURIComponent(sourceId)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || '读不到排期');
+    scheduleRows = (data.rows || []).map(row => ({...row}));
+    byId('sched-note').textContent = data.note || '';
+    renderSchedulePort(data);
+    renderSchedule();
+  } catch (error) {
+    byId('sched-note').textContent = `排期没读出来：${error.message}`;
   }
-  box.hidden = false;
-  box.innerHTML = items.map(item =>
-    `<span data-from="${item.from ? 1 : 0}" title="${item.from ? '来自你的问句' : '沿用当前设置'}">` +
-    `${esc(item.key)} <b>${esc(item.value)}</b></span>`).join('');
 }
 
-function renderProcess(steps) {
-  // 把本轮真实走过的四步逐步浮现，让 Agent 的活看得见；每一步的数都来自后端计算。
-  const box = byId('activity-process');
-  if (!Array.isArray(steps) || !steps.length) { box.hidden = true; box.innerHTML = ''; return; }
-  box.hidden = false;
-  box.innerHTML = steps.map((step, index) =>
-    `<li style="animation-delay:${(index * 0.18).toFixed(2)}s"><span class="step-no">${index + 1}</span>` +
-    `<b>${esc(step.label)}</b><em>${esc(step.detail || '')}</em></li>`).join('');
+const SCHED_ORIGIN = {店铺场次: 'data', 生成: 'gen', 手动: ''};
+
+function renderSchedule() {
+  const table = byId('sched-table');
+  const head = '<thead><tr><th>日期</th><th>星期</th><th>这一场的目的</th><th>时长</th><th>折扣</th><th>状态</th><th>来源</th><th></th></tr></thead>';
+  const body = scheduleRows.map((row, index) => {
+    const originCls = SCHED_ORIGIN[row.origin] || '';
+    const tone = row.status === '今天' ? 'today' : (row.status === '已播' ? 'done' : '');
+    return `<tr data-i="${index}" class="${tone}">
+      <td><input type="date" data-k="date" value="${esc(row.date || '')}"></td>
+      <td class="sched-wd">${esc(row.weekday || '')}</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="${esc(row.purpose || '')}" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="${Number(row.minutes) || 120}"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="${Number(row.discount) || 0}"></td>
+      <td>${esc(row.status || '待播')}</td>
+      <td><span class="sched-badge ${originCls}">${esc(row.origin || '手动')}</span></td>
+      <td class="sched-ops"><button type="button" class="link" data-use="${index}">用这行算</button><button type="button" class="link" data-del="${index}">删</button></td>
+    </tr>`;
+  }).join('');
+  table.innerHTML = head + `<tbody>${body}</tbody>`;
 }
 
-
-const PARAM_KEYS = ['minutes_after', 'discount_after', 'packers', 'sku'];
-const PARAM_LABEL = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
-
-function paramValue(key, value) {
-  if (value == null) return '';
-  if (key === 'minutes_after') return `${Number(value) / 60} 小时`;
-  if (key === 'discount_after') return `${Math.round(Number(value) * 100)}%`;
-  if (key === 'packers') return `${value} 人`;
-  const option = [...(byId('sku').options || [])].find(row => row.value === value);
-  return option ? (option.textContent.split(' · ')[0] || value) : String(value);
+function renderSchedulePort(data) {
+  const box = byId('sched-port');
+  if (!box) return;
+  const port = data.port || {};
+  const contract = port.contract || {};
+  const external = port.mode === 'external';
+  box.innerHTML = external
+    ? `<span class="live">已接入</span> 排期来自 <b>${esc(port.provider || '外部')}</b>，`
+      + `${port.rows || 0} 场，${esc(port.updated_at || '')} 更新；平台那边改了要重新接一次。`
+    : `<span class="draft">本机生成</span> 平台排期接口还没接：现在按这家店的场次和活动日历推，`
+      + `接了真实店铺后同一张表会换成平台排期。`;
+  const body = byId('sched-contract-body');
+  if (!body) return;
+  const fields = (contract.fields || []).map(item =>
+    `<li><code>${esc(item.key)}</code> ${esc(item.type)}${item.required ? '（必填）' : '（可选）'} — ${esc(item.note)}</li>`).join('');
+  const aliases = Object.entries(contract.aliases || {})
+    .map(([from, to]) => `<code>${esc(from)}</code>→<code>${esc(to)}</code>`).join('、');
+  body.innerHTML = `<b>取数程序把场次推进来就能用，不用改页面。</b>`
+    + `<ul>${fields}</ul>`
+    + `<div>入口：<code>${esc(contract.endpoint || '')}</code></div>`
+    + (aliases ? `<div>认这些字段别名：${aliases}</div>` : '')
+    + `<div>${esc(contract.limits || '')}</div>`
+    + `<div style="margin-top:4px">${esc(contract.blocked || '')}</div>`;
 }
 
-function paramCount(applied) {
-  return PARAM_KEYS.filter(key => applied && applied[key] != null).length;
+function scheduleQuestion(row) {
+  // 只把「这场怎么播」翻成一句人话，商品沿用当前选中的那款，数字仍由后台算。
+  const hours = Math.round((Number(row.minutes) || 120) / 6) / 10;
+  const pct = Math.round((Number(row.discount) || 0) * 100);
+  return `这场播 ${hours} 小时，折扣 ${pct}%，能接多少单`;
 }
 
-function paramChips(applied) {
-  return PARAM_KEYS.filter(key => applied && applied[key] != null)
-    .map(key => `<span>${PARAM_LABEL[key]} ${esc(paramValue(key, applied[key]))}</span>`).join('');
+function useScheduleRow(index) {
+  const row = scheduleRows[index];
+  if (!row) return;
+  const question = scheduleQuestion(row);
+  const box = byId('activity-question');
+  box.value = question;
+  box.classList.remove('preset');
+  startActivity(question);
+  byId('sched-msg').textContent =
+    `${row.date} 这场（${row.purpose || '未写目的'}）已带进上面的问句：${question}。商品沿用当前选中的那款。`;
+  box.scrollIntoView({block: 'center', behavior: 'smooth'});
 }
 
-function renderCompare(compare) {
-  const box = byId('activity-compare');
-  if (!compare || !compare.rule || !compare.model
-      || paramCount(compare.model.applied) <= paramCount(compare.rule.applied)) {
-    box.hidden = true;
-    box.innerHTML = '';
-    return;
+function scheduleEdited(event) {
+  const tr = event.target.closest('tr[data-i]');
+  if (!tr) return;
+  const row = scheduleRows[Number(tr.dataset.i)];
+  if (!row) return;
+  const key = event.target.dataset.k;
+  row[key] = event.target.value;
+  row.origin = '手动';
+  if (key === 'date') {
+    const [, m, d] = String(row.date).slice(0, 10).split('-');
+    tr.querySelector('.sched-wd').textContent = row.date ? `周${'日一二三四五六'[new Date(row.date + 'T00:00:00').getDay()]}` : '';
+    if (!m || !d) return;
   }
+  const badge = tr.querySelector('.sched-badge');
+  if (badge) { badge.className = 'sched-badge'; badge.textContent = '手动'; }
+}
+
+async function postSchedule(payload) {
+  const response = await fetch('/api/investigation/schedule', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({source: sourceId, actor: actor(), ...payload}),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message || '没有保存');
+  scheduleRows = (data.rows || []).map(row => ({...row}));
+  byId('sched-note').textContent = data.note || '';
+  renderSchedule();
+  return data;
+}
+
+function renderTimeline(s) {
+  const box = byId('activity-timeline');
+  if (!s || !s.session_date) { box.hidden = true; box.innerHTML = ''; return; }
+  const md = iso => {
+    const [, m, d] = String(iso || '').slice(0, 10).split('-');
+    return m && d ? `${Number(m)} 月 ${Number(d)} 日` : '待确认';
+  };
+  const chip = (label, value, cls = '') =>
+    `<span class="tl ${cls}">${esc(label)}<b>${esc(value)}</b></span>`;
+  const parts = [];
+  parts.push(chip('今天', `${md(s.today)} ${s.weekday || ''}`.trim()));
+  const target = s.next_event && s.next_event.days_to >= 0 ? s.next_event.name : '这一场';
+  parts.push(chip(`距${target}`, `${s.phase}${s.session_time ? ` · ${s.session_time} 开播` : ''}`,
+    s.days_to_session >= 0 ? 'hot' : ''));
+  if (s.last_session && s.last_session.date) {
+    parts.push(chip('上一场',
+      `${md(s.last_session.date)}（${s.last_session.days_ago} 天前）· ${s.last_session.orders ?? '—'} 单`, 'done'));
+  }
+  parts.push(chip('本场定位', s.kind || '待确认', s.kind === '大促场' ? 'hot' : ''));
+  const events = (s.events || []).map(item =>
+    `${esc(item.name)} ${item.days_to >= 0 ? `还有 ${item.days_to} 天` : '已结束'}`).join(' · ');
+  parts.push(`<span class="tl-note">${events ? `活动日历：${events}。` : ''}` +
+    `本场${s.kind === '大促场' ? '踩在活动窗口里，看加时和折扣值不值' : '是日常场，先看这一天发不发得完'}；` +
+    `每天都有直播的话，日常场和大促场的目标不同，排期表还没导入，导入后才能按天列出每场的目的。</span>`);
+  box.innerHTML = parts.join('');
   box.hidden = false;
-  const side = (title, data, extra) => `<div class="${extra || ''}"><span class="who">${title}</span>`
-    + `<b>${esc(data.verdict || '')}</b><div class="chips">${paramChips(data.applied)
-      || '<span>没认出一个参数</span>'}</div></div>`;
-  box.innerHTML = side('只看关键词的规则', compare.rule)
-    + side(`真模型读到的（${paramCount(compare.model.applied)} 个参数）`, compare.model, 'model');
+}
+
+function showForecast(d) {
+  const shown = Boolean(d && d.answer && d.status !== 'incomplete' && !d.ask && !d.unsupported);
+  byId('activity-forecast').hidden = !shown;
 }
 
 function renderPlan(plan) {
@@ -227,6 +327,12 @@ function renderLedger(ledger) {
 
 function renderBlocker(d) {
   const box = byId('activity-blocker');
+  if (d && d.unread) {
+    // 没读懂这一句时，卡点属于上一组参数，不该摆成这句话的结论。
+    box.hidden = true; box.innerHTML = '';
+    byId('activity-next').hidden = true;
+    return;
+  }
   const blockers = Array.isArray(d.blockers) ? d.blockers.filter(Boolean) : [];
   if (!blockers.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
@@ -268,25 +374,53 @@ function renderPlanDiff(d) {
   byId('activity-diff').hidden = false;
 }
 
+function renderAlternatives(d) {
+  const table = byId('activity-alternatives');
+  const head = byId('activity-alts-head');
+  const wrap = byId('activity-alts-wrap');
+  const list = Array.isArray(d.alternatives) ? d.alternatives.filter(item => item && item.title) : [];
+  activityAlternatives = list;
+  if (!table || !list.length) {
+    if (table) table.innerHTML = '';
+    if (head) head.hidden = true;
+    if (wrap) wrap.hidden = true;
+    return;
+  }
+  const unit = d.currency === 'USD' ? '$' : '元';
+  const hours = value => `${Math.round(Number(value) / 6) / 10}`;
+  table.innerHTML = '<thead><tr><th>方案</th><th>时长</th><th>折扣</th><th>打包</th>'
+    + '<th>能接</th><th>缺口</th><th>每单净贡献</th><th>判断</th><th></th></tr></thead><tbody>'
+    + list.map((alt, index) => {
+      const gap = Number(alt.gap_orders || 0);
+      const bad = Array.isArray(alt.blockers) && alt.blockers.length;
+      return `<tr><td class="alt-name"><b>${esc(alt.title)}</b><small>${esc(alt.note || '')}</small></td>`
+        + `<td class="num">${hours(alt.minutes_after)} 小时</td>`
+        + `<td class="num">${Math.round(Number(alt.discount_after) * 100)}%</td>`
+        + `<td class="num">${esc(alt.packers)} 人</td>`
+        + `<td class="num">${esc(alt.capacity)} 单</td>`
+        + `<td class="num${gap ? ' chg' : ''}">${gap ? `还差 ${esc(gap)}` : '0'}</td>`
+        + `<td class="num">${unit}${Number(alt.unit_contribution).toFixed(2)}</td>`
+        + `<td class="${bad ? 'neg' : ''}">${esc(alt.verdict || '')}</td>`
+        + `<td><button type="button" data-alt="${index}">用这套</button></td></tr>`;
+    }).join('') + '</tbody>'
+    + '<tfoot><tr><td colspan="9">这几套只是把可调的旋钮多走几步；外部条件变了，数会跟着变，不能当成承诺。</td></tr></tfoot>';
+  head.hidden = false;
+  wrap.hidden = false;
+}
+
 function renderActivity(d) {
   const unit = d.currency === 'USD' ? '$' : '元';
   const verdict = byId('activity-verdict');
   const clarify = byId('activity-clarify');
   const p = d.params || {};
-  for (const key of ['minutes_after', 'discount_after', 'packers', 'sku']) {
+  for (const key of ['minutes_after', 'discount_after', 'packers', 'sku',
+                     'pack_capacity', 'backlog_orders']) {
     if (p[key] !== undefined) ACTIVITY[key] = p[key];
   }
   paintSeg();
   renderShop(d.shop, p);
-  renderProcess(d.process);
-
-  const manualNames = { minutes_after: '时长', discount_after: '折扣', packers: '人手', sku: '商品' };
-  byId('activity-read').textContent = (Array.isArray(d.manual) && d.manual.length)
-    ? `这一轮按你刚改的${d.manual.map(key => manualNames[key] || key).join('、')}算，问句只作背景。`
-    : d.source === 'model'
-      ? '这句问话由模型解析成参数；模型只提参数，钱和单量仍由计算器算。'
-      : '这句问话在本地解析成参数（不联网）；下面的开关和它是同一组数，改哪个都算同一笔账。';
-  byId('activity-read').hidden = false;
+  renderTimeline(d.schedule);
+  showForecast(d);
 
   // 缺经营字段：停在「待补资料」，不拿演示默认值出结论，也不让定稿。
   if (d.status === 'incomplete') {
@@ -317,8 +451,6 @@ function renderActivity(d) {
     verdict.textContent = '还差一个数';
     verdict.dataset.tone = 'muted';
     byId('activity-reason').textContent = d.ask.question;
-    byId('activity-read').hidden = true;
-    byId('activity-understood').hidden = true;
     clarify.hidden = false;
     clarify.innerHTML = options(d.ask.options);
     clearActivityResult();
@@ -330,21 +462,31 @@ function renderActivity(d) {
     verdict.dataset.tone = 'muted';
     byId('activity-reason').textContent =
       `${d.unsupported.reason}。我能算的是多播多久、折扣多深、几个人打包，还有主推哪一款。`;
-    byId('activity-read').hidden = true;
-    byId('activity-understood').hidden = true;
     clarify.hidden = false;
     clarify.innerHTML = options(d.unsupported.offers);
     clearActivityResult();
     renderAskDialogue(d.dialogue);
     return;
   }
-  clarify.hidden = true;
-  clarify.innerHTML = '';
-  renderUnderstood(d);
-
+  if (d.unread) {
+    // 没读懂就不装作读懂：明说这句没提取到参数，并给出能算的问法。
+    clarify.hidden = false;
+    clarify.innerHTML = '<p class="note">这句没提取到参数，上面的数不会变；换个问法，或点下面一个。</p>'
+      + options(d.unread.offers);
+  } else {
+    clarify.hidden = true;
+    clarify.innerHTML = '';
+  }
   verdict.textContent = d.answer.verdict || '';
   verdict.dataset.tone = d.answer.tone || 'muted';
   byId('activity-reason').textContent = d.answer.lead || '';
+  if (d.unread) {
+    // 没读懂就不摆出一个「判断」：下面是上一组参数的结果，不是这这句话的答案。
+    verdict.textContent = '这句没读懂';
+    verdict.dataset.tone = 'muted';
+    byId('activity-reason').textContent =
+      '下面的数是按你上一组参数算的，和改这句话之前一模一样；换成能算的问法再算一次。';
+  }
 
   const cards = d.answer.cards || [];
   // 三张卡各回答一个问题：保本下限 / 产能上限 / 参照场折算。卡点用红色，不做平均用力。
@@ -355,6 +497,7 @@ function renderActivity(d) {
   renderLedger(d.pack_ledger);
   renderBlocker(d);
   renderPlanDiff(d);
+  renderAlternatives(d);
   renderAskDialogue(d.dialogue);
   renderPlan(d.plan);
   if (d.plan && d.plan.headline) {
@@ -362,7 +505,6 @@ function renderActivity(d) {
     next.hidden = false;
     next.innerHTML = `下一步：<b>${esc(d.plan.headline)}</b>`;
   }
-  renderCompare(d.compare);
   byId('activity-evidence').hidden = !(cards.length || d.plan);
 
   const ranking = d.answer.ranking;
@@ -500,6 +642,7 @@ function updateView(moveFocus = false) {
     activityLoaded = true;
     if (first) paintSeg();
     loadActivity();
+    if (first) loadSchedule();
   }
 }
 
@@ -545,13 +688,18 @@ if (!location.hash || location.hash === '#investigate') {
 
 // 侧栏折叠：左上角小标，点击收起 / 展开整条侧栏。
 const appShell = document.querySelector('.app-shell');
-const navToggle = byId('nav-toggle');
-if (navToggle) navToggle.onclick = () => {
-  const collapsed = appShell.classList.toggle('nav-collapsed');
-  navToggle.setAttribute('aria-expanded', String(!collapsed));
-};
+// 侧栏里一个「收起」，收起后内容区左上角留一个「展开」，不然收起来就找不回来了。
+for (const button of document.querySelectorAll('[data-nav-toggle]')) {
+  button.onclick = () => {
+    const collapsed = appShell.classList.toggle('nav-collapsed');
+    for (const other of document.querySelectorAll('[data-nav-toggle]')) {
+      other.setAttribute('aria-expanded', String(!collapsed));
+    }
+  };
+}
 
 let modelReady = false;
+let visionReady = false;
 // 刚结案的那一单：结果页先摊开，撤销按钮就在眼前，不用先去翻列表。
 let justClosed = null;
 // 写操作留名：结案、补凭证、撤销、导入都用这个名字记进本机审计。
@@ -1735,13 +1883,6 @@ function render(data) {
   renderAnswer(data);
   renderDialogue(data);
   renderTrace(data);
-  const narration = data.narration || [];
-  byId('narration').hidden = !narration.length;
-  byId('narration-lines').replaceChildren(...narration.map(text => {
-    const li = document.createElement('li');
-    li.textContent = text;
-    return li;
-  }));
   renderDiagnosis(data);
   renderDiff(data);
   renderEvidence(data);
@@ -2011,7 +2152,7 @@ async function readVoucher(file) {
     buttons();
     const count = (data.events || []).length;
     hint.textContent = `读出 ${count} 条事件${detected ? `，订单已是 …${detected.slice(-4)}` : ''}。核一遍原文，再点「提取首扫」。`;
-    byId('tracking-status').textContent = '这是模型抄的原文，不是结论；对不上就直接改，或改用粘贴。';
+    byId('tracking-status').textContent = '这是从原文抄下来的，不是结论；对不上就直接改，或改用粘贴。';
   } catch (error) {
     hint.textContent = `没读出来：${String(error.message).replace(/。$/, '')}。可以直接粘贴原文，或换一张更清楚的图。`;
   } finally {
@@ -2022,7 +2163,7 @@ async function readVoucher(file) {
 }
 
 function visionBlocked() {
-  if (byId('vision-chip').classList.contains('on')) return false;
+  if (visionReady) return false;
   byId('track-upload-hint').textContent =
     '识图还没接入，点这也没用：要一个能看图的模型额度。演示这一步请用粘贴原文，接上后同一位置直接读图。';
   return true;
@@ -2109,7 +2250,11 @@ byId('tracking-extract').onclick = async () => {
     const result = await response.json();
     if (JSON.stringify(input) !== JSON.stringify(trackingInput())) return;
     if (!response.ok) throw new Error(result.error?.message || '无法提取轨迹。');
-    byId('tracking-status').textContent = (result.mode === 'demo' ? '本地脚本演示。' : '') + result.message;
+    // 谁读的要说清：模型只挑一行原文，是否算首扫、时间是否在窗口内仍由规则判。
+    const who = result.mode === 'demo'
+      ? '这一轮是本地替身读的（演示，不联网）。'
+      : '下面只摘出这一行原文；算不算首扫、时间在不在窗口内，仍按规则判。';
+    byId('tracking-status').textContent = who + result.message;
     if (result.status !== 'ready') return;
     trackingDraft = {input, quote: result.quote};
     const box = byId('tracking-quote');
@@ -2235,27 +2380,16 @@ fetch('/api/investigation').then(response => {
   feishuWired = Boolean(config.feishu_configured);
   feishuApps = Array.isArray(config.feishu_apps) ? config.feishu_apps : [];
   modelReady = config.model_ready;
+  visionReady = Boolean(config.vision_ready);
   modelMode = config.model_mode || (modelReady ? 'live' : 'none');
   byId('tracking-example').hidden = modelMode !== 'demo';
   byId('tracking-refuse').hidden = modelMode !== 'live';
   byId('tracking-consent-label').hidden = modelMode !== 'live';
-  byId('mode-label').textContent = {
-    demo: '演示模式 · 本地计算，不联网',
-    live: '真模型 · DeepSeek 已接通',
-    none: '模型未配置 · 仅本地规则',
-  }[modelMode] || '模型未配置 · 仅本地规则';
-  if (config.vision_ready) byId('mode-label').textContent += ' · 传凭证图会调视觉模型';
-  const chip = byId('vision-chip');
-  chip.hidden = false;
-  chip.className = `vision-chip ${config.vision_ready ? 'on' : 'off'}`;
-  chip.textContent = config.vision_ready ? '识图已接入' : '识图未接入 · 演示用粘贴';
   byId('track-pick').classList.toggle('not-ready', !config.vision_ready);
   byId('track-camera').classList.toggle('not-ready', !config.vision_ready);
   byId('track-upload-hint').textContent = config.vision_ready
     ? '截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。'
     : '识图这步还没接入（要一个视觉模型额度）。演示时用下面的粘贴原文，或点「填入演示轨迹」。';
-  byId('mode-label').title = modelMode === 'live'
-    ? '本页的澄清、工具调用与结论由已配置的大模型完成；金额与单量仍由本地引擎计算。首次使用请勾选同意框。' : '';
   const consent = byId('consent');
   consent.closest('label').hidden = modelMode === 'demo';
   consent.checked = modelMode === 'demo';
@@ -2349,6 +2483,7 @@ async function postImport(body, headers) {
   if (!response.ok) throw new Error(result.error?.message || '导入失败');
   importedMeta = result;
   sourceId = 'imported';
+  loadSchedule();
   // 结案与凭证跟着数据源走：服务端按源各记各的，本地缓存清掉上一份的，
   // 活动页商品也清空，让后端从新目录里取，不带着旧店的 SKU 去请求。
   closedOrders = [];
@@ -2361,7 +2496,7 @@ async function postImport(body, headers) {
   renderSheets();
   await run(false);
   loadTriage();
-  byId('status').textContent = `导入完成：${result.orders} 笔订单，${result.start} 至 ${result.end}。模型只看到这些字段。`;
+  byId('status').textContent = `导入完成：${result.orders} 笔订单，${result.start} 至 ${result.end}。这里只用到这些字段。`;
 }
 
 
@@ -2415,6 +2550,7 @@ function paintSettings(data) {
   }
   byId('profile-note').textContent =
     `当前：${profile.title || '—'} · 版本 ${profile.version || '—'}。${profile.note || ''}`;
+
 
   const oauth = data.oauth || {};
   const link = byId('oauth-link');
@@ -2708,6 +2844,7 @@ function renderMapping() {
 byId('use-sample').onclick = async () => {
   resetClarification();
   sourceId = 'sample';
+  loadSchedule();
   closedOrders = [];
   receipts = [];
   ACTIVITY.sku = '';
@@ -2731,9 +2868,64 @@ byId('activity-controls').addEventListener('click', event => {
   const button = event.target.closest('button[data-value]');
   if (!button) return;
   const key = button.closest('.seg').dataset.key;
-  ACTIVITY[key] = Number(button.dataset.value);
+  const next = Number(button.dataset.value);
+  // 店主已经口述过「总共能打 N 单」时，加减人按人头等比调整这个上限，别让加人看起来没用。
+  if (key === 'packers' && ACTIVITY.pack_capacity) {
+    ACTIVITY.pack_capacity = Math.round(ACTIVITY.pack_capacity / ACTIVITY.packers * next);
+  }
+  ACTIVITY[key] = next;
   paintSeg();
   loadActivity(undefined, [key]);
+});
+
+byId('activity-custom-apply').addEventListener('click', () => {
+  const manual = [];
+  const hours = Number(byId('custom-minutes').value);
+  const discount = Number(byId('custom-discount').value);
+  const packers = Number(byId('custom-packers').value);
+  const capacity = Number(byId('custom-capacity').value);
+  if (byId('custom-minutes').value.trim() && (!(hours >= 0.5 && hours <= 8))) {
+    byId('activity-reason').textContent = '时长填 0.5–8 小时之间；填不了就先点上面的快捷档。';
+    return;
+  }
+  if (byId('custom-discount').value.trim() && (!(discount >= 0 && discount <= 50))) {
+    byId('activity-reason').textContent = '折扣填 0–50% 之间；填不了就先点上面的快捷档。';
+    return;
+  }
+  if (byId('custom-packers').value.trim() && (!(packers >= 1 && packers <= 8))) {
+    byId('activity-reason').textContent = '打包人数填 1–8 人；填不了就先点上面的快捷档。';
+    return;
+  }
+  if (byId('custom-capacity').value.trim() && (!(capacity >= 0 && capacity <= 999))) {
+    byId('activity-reason').textContent = '取件前能打的单数填 0–999；留空就按人数 × 每小时 12 单算。';
+    return;
+  }
+  if (byId('custom-minutes').value.trim()) { ACTIVITY.minutes_after = Math.round(hours * 60); manual.push('minutes_after'); }
+  if (byId('custom-discount').value.trim()) { ACTIVITY.discount_after = Math.round(discount) / 100; manual.push('discount_after'); }
+  if (byId('custom-packers').value.trim()) { ACTIVITY.packers = Math.round(packers); manual.push('packers'); }
+  if (byId('custom-capacity').value.trim()) { ACTIVITY.pack_capacity = Math.round(capacity); manual.push('pack_capacity'); }
+  if (!manual.length) {
+    byId('activity-reason').textContent = '至少填一个数，或者直接点上面的快捷档。';
+    return;
+  }
+  paintSeg();
+  loadActivity(undefined, manual);
+});
+
+byId('activity-alternatives').addEventListener('click', event => {
+  const button = event.target.closest('button[data-alt]');
+  if (!button) return;
+  const alt = activityAlternatives[Number(button.dataset.alt)];
+  if (!alt || !alt.params) return;
+  const manual = [];
+  for (const key of ['minutes_after', 'discount_after', 'packers', 'pack_capacity']) {
+    if (alt.params[key] !== undefined) {
+      ACTIVITY[key] = alt.params[key];
+      manual.push(key);
+    }
+  }
+  paintSeg();
+  loadActivity(undefined, manual);
 });
 
 // 新问题＝重新开始；追问的回答＝追加到同一场，不覆盖店主最早那句。
@@ -2796,6 +2988,48 @@ for (const box of [byId('activity-question'), byId('question')]) {
     box.addEventListener(evt, () => box.classList.remove('preset'));
   }
 }
+byId('sched-table').addEventListener('input', scheduleEdited);
+byId('sched-table').addEventListener('click', event => {
+  const use = event.target.closest('[data-use]');
+  if (use) { useScheduleRow(Number(use.dataset.use)); return; }
+  const button = event.target.closest('[data-del]');
+  if (!button) return;
+  scheduleRows.splice(Number(button.dataset.del), 1);
+  renderSchedule();
+});
+byId('sched-add').onclick = () => {
+  const last = scheduleRows[scheduleRows.length - 1];
+  const base = last?.date || new Date().toISOString().slice(0, 10);
+  const next = new Date(base + 'T00:00:00');
+  next.setDate(next.getDate() + 1);
+  scheduleRows.push({date: next.toISOString().slice(0, 10),
+                     weekday: '周' + '日一二三四五六'[next.getDay()],
+                     purpose: '', minutes: 120, discount: 0.15, status: '待播', origin: '手动'});
+  renderSchedule();
+  byId('sched-msg').textContent = '新加的一场写在表尾，填好目的再保存。';
+};
+byId('sched-save').onclick = async () => {
+  const rows = scheduleRows.filter(row => String(row.purpose || '').trim());
+  if (rows.length !== scheduleRows.length) {
+    byId('sched-msg').textContent = '有场次没写目的，先补上再保存；空目的的场次不会被存。';
+    return;
+  }
+  try {
+    await postSchedule({rows});
+    byId('sched-msg').textContent = `已保存 ${rows.length} 场，只存在本机，不进提交包。`;
+  } catch (error) {
+    byId('sched-msg').textContent = `没有保存：${error.message}`;
+  }
+};
+byId('sched-reset').onclick = async () => {
+  try {
+    await postSchedule({action: 'reset'});
+    byId('sched-msg').textContent = '已按当前店铺重新生成排期。';
+  } catch (error) {
+    byId('sched-msg').textContent = `没有重置：${error.message}`;
+  }
+};
+
 byId('activity-ask').addEventListener('click', () => startActivity(byId('activity-question').value));
 // 改完问句不用非去点按钮：停手 700ms 就按新说法重算；停了检查时结果先标「待更新」。
 var askTimer = 0;

@@ -26,7 +26,11 @@ from . import feishu_settings
 from .tiktok_orders import sync, configured
 from . import oauth as store_oauth
 from . import vision_extract
+from . import schedule as store_schedule
+from . import live_port
+from . import live_schedule
 from .activity_threshold import evaluate as evaluate_activity, scenario
+from .activity_alternatives import build as build_activity_alternatives
 from .action_plan import build as build_action_plan
 from .shop_context import context as shop_context, planned_session_date
 from . import activity_decision
@@ -188,7 +192,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         if picked and picked not in names:
             raise InputError("所选商品不在当前数据里。")
         controls = {key: request.get(key) for key in
-                    ("minutes_after", "discount_after", "packers") if request.get(key) is not None}
+                    ("minutes_after", "discount_after", "packers", "pack_capacity", "backlog_orders")
+                    if request.get(key) is not None}
         profile = self._profile()
         # 口径包里的产能/费率直接进计算：换一份 profile，结论会真的变，不是只换个名字。
         base = scenario(store, dict(controls, sku=picked,
@@ -210,7 +215,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                     list(by_model.get("touched") or []) + list(rule_intent.get("touched") or [])))
                 intent = merged
         manual_focus = {"minutes_after": "duration", "discount_after": "discount",
-                        "packers": "capacity", "sku": "sku"}
+                        "packers": "capacity", "sku": "sku", "pack_capacity": "capacity",
+                        "backlog_orders": "capacity"}
         manual = [key for key in (request.get("manual") or []) if key in manual_focus]
         for key in manual:
             value = picked if key == "sku" else controls.get(key)
@@ -250,16 +256,24 @@ class DemoHandler(BaseHTTPRequestHandler):
                   "params": {key: params.get(key) for key in
                              ("sku", "name", "minutes_before", "minutes_after",
                               "discount_before", "discount_after", "packers", "units_per_order",
-                              "backlog_orders", "fulfil_minutes", "session_date", "data_until")},
+                              "backlog_orders", "fulfil_minutes", "pack_capacity",
+                              "session_date", "data_until")},
                   "understood": describe_intent(params, from_question, currency),
                   "focus": intent["focus"], "note": intent["note"],
+                  # 这一轮到底是谁读的：none = 一句都没读出来，不该假装是 AI 在回答。
+                  "read": {"by": ("none" if intent.get("unread") else
+                                  ("model" if intent["mode"] == "model" else "rule")),
+                           "said": said[:80],
+                           "applied": sorted((intent.get("applied") or {}).keys())},
+                  "unread": intent.get("unread"),
                   "model_mode": "demo" if self.server.demo_model else
                                 ("live" if planner else "none"),
                   "profile": {"id": profile["id"], "title": profile["title"],
                               "version": profile["version"]} if profile else None,
                   "orders_total": overview["orders"],
                   "late_total": overview["late"],
-                  "assumptions": missing_inputs(store, params["sku"])}
+                  "assumptions": missing_inputs(store, params["sku"]),
+                  "schedule": store_schedule.build(store)}
         if intent["ask"] or intent["unsupported"]:
             return dict(common, ask=intent["ask"], unsupported=intent["unsupported"])
         # 缺经营字段就停在「待补资料」，不拿演示默认值算出结论再让店主误读。
@@ -280,6 +294,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                                "unit_contribution_after", "threshold_per_hour")}
         ranking = sku_ranking(store, params) if intent["focus"] == "sku" else None
         result["answer"] = answer(result, params, intent, ranking, currency)
+        result["alternatives"] = build_activity_alternatives(params, result)
         if params.get("inventory") is not None and params["inventory"] <= 0:
             # 店主说这款没货了：再算折扣和加时都没意义，直接说清楚。
             result["answer"].update(verdict="没货可卖", tone="no", cards=[],
@@ -351,6 +366,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                        "file": str(feishu_settings.FILE),
                        "file_exists": feishu_settings.FILE.exists()},
             "model": model_settings.state(demo=self.server.demo_model),
+            # 接了口就要看得出有没有被调用：否则「接了模型」只是配置，不是行为。
+            "trace": {"calls": len(trace_log.all()),
+                      "model_calls": sum(1 for row in trace_log.all()
+                                         if str(row.get("caller")) == "model")},
             "vision": vision_extract.state(),
             "oauth": store_oauth.status(),
             "profile": {"id": profile["id"], "title": profile["title"],
@@ -420,7 +439,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.end_headers()
         elif self.server.investigation_only and route not in ("/investigation", "/investigation.js", "/api/investigation",
                                                               "/api/investigation/triage", "/api/investigation/template",
-                                                              "/api/trace", "/api/config", "/api/plugins", "/api/audit"):
+                                                              "/api/trace", "/api/config", "/api/plugins", "/api/audit",
+                                                              "/api/investigation/schedule"):
             self._error(404, "预提交运行包仅提供履约调查。")
         elif route in ("/", "/offline"):
             html = self.server.live_html if route == "/" else self.server.offline_html
@@ -457,6 +477,13 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         elif route in ("/api/config", "/api/plugins", "/api/audit"):
             self._json(200, self._settings(route))
+        elif route == "/api/investigation/schedule":
+            try:
+                _, store, _state = self._source(query=query)
+                self._json(200, live_schedule.build(store, query.get("source") or "sample"))
+            except InputError as error:
+                self._error(400, str(error))
+            return
         elif route == "/api/investigation/triage":
             try:
                 _, store, state = self._source(query=query)
@@ -501,7 +528,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json(200, {"saved": True, "mode": result["mode"], "status": store_oauth.status()})
             return
         investigation_paths = ("/api/investigation", "/api/investigation/import", "/api/investigation/extract-image",
-                        "/api/investigation/tracking",
+                        "/api/investigation/tracking", "/api/investigation/schedule",
                         "/api/investigation/clarify", "/api/investigation/feishu",
                         "/api/investigation/feishu-message", "/api/investigation/open-feishu",
                         "/api/investigation/feishu-config", "/api/investigation/feishu-test",
@@ -582,6 +609,25 @@ class DemoHandler(BaseHTTPRequestHandler):
                 store_audit.record("profile", request.get("actor"), picked["title"], {"id": wanted})
                 self._json(200, {"profile": {"id": picked["id"], "title": picked["title"],
                                              "version": picked["version"]}})
+                return
+            if self.path == "/api/investigation/schedule":
+                if not isinstance(request, dict):
+                    raise InputError("请求需要 JSON 对象。")
+                source = request.get("source") or "sample"
+                action = request.get("action") or "save"
+                if action == "reset":
+                    live_schedule.reset(source)
+                elif action == "attach":
+                    live_port.attach(source, request.get("rows"), request.get("provider"))
+                elif action == "detach":
+                    live_port.detach(source)
+                else:
+                    live_schedule.save(source, request.get("rows"))
+                _, store, _state = self._source(request)
+                store_audit.record("config", request.get("actor"), f"直播排期（{source}）",
+                                   {"rows": len(request.get("rows") or []), "action": action},
+                                   source=source)
+                self._json(200, live_schedule.build(store, source))
                 return
             if self.path == "/api/investigation/reopen":
                 if not isinstance(request, dict):

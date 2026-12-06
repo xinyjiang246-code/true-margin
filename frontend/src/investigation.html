@@ -13,14 +13,17 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 
 /* ---- sidebar ---- */
 .sidebar{align-self:start;position:sticky;top:0;padding:30px 16px 24px}
-.sidebar .brand{display:block;padding:0 12px;margin:0 0 22px}
-.brand{font-size:17px;letter-spacing:.14em;font-weight:700;color:var(--blue-deep)}
+.sidebar .side-head{padding:0 12px;margin:0 0 8px}
+.side-toggle{width:24px;height:24px;padding:0;font-size:12px;line-height:1}
+.nav-toggle-float{display:none}
+.app-shell.nav-collapsed .nav-toggle-float{display:inline-flex;align-items:center;justify-content:center}
+.brand{font-size:19px;letter-spacing:.02em;font-weight:800;white-space:nowrap;color:var(--blue-deep)}
 .side-nav{display:grid;gap:2px}
 .side-nav .nav-cap{font-size:10.5px;color:var(--faint);letter-spacing:.1em;padding:0 12px;margin:14px 0 4px}
 .side-nav .nav-cap:first-child{margin-top:0}
 .side-nav .nav-group{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 0;padding:8px 10px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:650;letter-spacing:.04em;text-align:left;cursor:pointer}
-.side-nav .nav-group[data-group="presale"]{font-size:15px;letter-spacing:.02em}
 .side-nav .nav-group:hover{background:#eef2f8}
+.side-nav .nav-group[aria-expanded="true"]{font-size:14px;font-weight:720;letter-spacing:.02em}
 .side-nav .nav-group i{width:6px;height:6px;margin-left:auto;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(45deg);transition:transform .16s ease}
 .side-nav .nav-group[aria-expanded="true"] i{transform:rotate(-135deg)}
 .side-nav .nav-group .nav-badge{margin-left:auto;margin-right:6px}
@@ -47,7 +50,6 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 [hidden]{display:none!important}
 .masthead{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .masthead strong{font-size:13px;font-weight:650;color:var(--sub);letter-spacing:.04em}
-#mode-label{font-size:11px;color:var(--sub);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px 12px;white-space:nowrap}
 .page-head{margin:24px 0 4px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
 .page-head h1{margin:0;font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:.005em;line-height:1.3}
 .page-head .period{font-size:12.5px;color:var(--faint);font-family:ui-monospace,"SF Mono",Menlo,monospace}
@@ -212,9 +214,6 @@ font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;color:
 .track-upload{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
 .track-upload-hint{font-size:12px;color:var(--sub);line-height:1.6}
 .track-upload button.busy{opacity:.6;pointer-events:none}
-.vision-chip{font-size:11.5px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);color:var(--sub);background:#fff}
-.vision-chip.off{border-color:#f3d19e;background:#fff7e6;color:#b45309}
-.vision-chip.on{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
 .track-upload button:disabled{opacity:.45;cursor:not-allowed}
 .track-upload button.not-ready{opacity:.5;border-style:dashed}
 .setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
@@ -413,8 +412,6 @@ form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inhe
 .tech summary::before{content:"＋ "}
 .tech[open] summary::before{content:"− "}
 .tech p{margin:4px 0 0;font-family:ui-monospace,"SF Mono",Menlo,monospace}
-#narration{margin-top:12px}
-#narration-lines{font-size:12.5px;color:var(--sub);padding-left:18px;margin:8px 0 0}
 
 /* ---- triage ---- */
 #triage-summary{margin-bottom:10px}
@@ -454,7 +451,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   .sidebar .brand{padding:0;margin:0 0 8px}
   .side-nav{display:grid;gap:1px}
   .side-nav .nav-group{margin:2px 0 0;padding:8px 4px;border:0;font-size:14px}
-  .side-nav .nav-group[data-group="presale"]{font-size:15px}
+  .side-nav .nav-group[aria-expanded="true"]{font-size:15px}
   .side-nav .nav-items{display:grid;gap:1px;margin:0}
   .side-nav .nav-items[hidden]{display:none}
   .side-nav .nav-items a{padding:7px 10px 7px 16px;font-size:13px}
@@ -488,13 +485,6 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .plan li em{font-style:normal;color:var(--sub)}
 .plan .deadline{margin:11px 0 0;padding-top:9px;border-top:1px dashed var(--rule);font-size:12px;color:var(--sub)}
 .plan .deadline b{color:var(--ink)}
-.compare{margin:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.compare>div{border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:12px;color:var(--sub)}
-.compare .who{display:block;font-size:10.5px;color:var(--faint);margin-bottom:4px}
-.compare b{display:block;font-size:14px;color:var(--ink);margin:0 0 5px}
-.compare .chips{display:flex;flex-wrap:wrap;gap:5px}
-.compare .chips span{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;background:var(--paper)}
-.compare .model{border-color:var(--blue);background:var(--wash)}
 .evidence{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;align-items:center}
 .evidence span{font-size:11px;color:var(--faint)}
 .evidence button{font-size:11.5px;padding:3px 10px;border-radius:999px;color:var(--sub)}
@@ -523,19 +513,26 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
 .seg-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .seg-row>label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.custom-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.custom-row .custom-cap{font-size:12px;color:var(--faint)}
+.custom-row label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--sub)}
+.custom-row input{width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font:12px/1.25 inherit}
+.custom-row input:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.custom-row button{padding:5px 10px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink);font:12px/1.25 inherit;cursor:pointer}
+.custom-row button:hover{border-color:var(--blue);color:var(--blue)}
+.alt-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:18px 0 8px}
+.alt-head h4{margin:0;font-size:13px}
+.alt-head p{margin:0;font-size:12px;color:var(--faint)}
+#activity-alternatives td.alt-name{min-width:190px}
+#activity-alternatives td.neg{color:#b4261b;font-weight:600}
+#activity-alternatives td.alt-name small{display:block;color:var(--faint);font-size:11px;margin-top:2px}
+#activity-alternatives tr.pick td{background:var(--wash)}
+#activity-alternatives button{padding:4px 8px;border:1px solid var(--control);border-radius:5px;background:var(--paper);font:12px/1.2 inherit;cursor:pointer;white-space:nowrap}
+#activity-alternatives button:hover{border-color:var(--blue);color:var(--blue)}
 .verdict{font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:2px 0 0}
 .verdict[data-tone="no"]{color:#b4261b}
 .verdict[data-tone="go"]{color:#1a7f45}
 .why{font-size:14.5px;line-height:1.65;color:var(--sub);margin:7px 0 0;max-width:38em}
-.ai-read{font-size:12px;line-height:1.6;color:var(--faint);margin:8px 0 0;padding-left:11px;border-left:2px solid var(--line)}
-.ai-read:empty{display:none}
-.ai-read .ask-chip{margin:2px 6px 2px 0;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}
-.ai-read .ask-chip:hover{border-color:var(--accent);color:var(--accent)}
-.understood{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
-.understood span{font-size:11.5px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:#fff;line-height:1.6}
-.understood span b{font-weight:600;color:var(--ink)}
-.understood span[data-from="1"]{border-color:#bedaff;background:var(--blue-soft)}
-.understood span[data-from="1"] b{color:var(--blue-deep)}
 .clarify{border:1px solid #ffe0b8;background:#fffbf5;border-radius:10px;padding:12px 14px;margin:12px 0 0}
 .clarify p{margin:0 0 9px;font-size:13px;line-height:1.65;color:#8a4b00}
 .clarify button{margin:0 6px 4px 0;padding:5px 11px;border:1px solid #ffd6a8;border-radius:999px;background:#fff;color:#8a4b00;font:inherit;font-size:12px;cursor:pointer}
@@ -557,6 +554,42 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .act-head h2{margin:0}
 .eyebrow{margin:0 0 2px;font-size:11.5px;letter-spacing:.14em;color:var(--faint)}
 .act-meta{margin:0;font-size:12.5px;color:var(--sub)}
+.sched-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.sched-table th{text-align:left;color:var(--sub);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sched-table td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.sched-table input,.sched-table select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff;color:var(--ink)}
+.sched-table input[type=date]{min-width:148px}
+.sched-table th:nth-child(3),.sched-table td:nth-child(3){width:38%}
+.sched-table input.num{width:74px;text-align:right}
+.sched-table .purpose{min-width:220px}
+.sched-table tr.today td{background:#fff7e6}
+.sched-table tr.done td{color:var(--sub)}
+.sched-badge{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.sched-badge.data{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
+.sched-badge.gen{border-color:#f3d19e;background:#fff7e6;color:#b45309}
+.sched-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.sched-actions .primary{background:var(--blue);color:#fff;border:1px solid var(--blue)}
+.sched-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+.sched-port{margin:2px 0 0;font-size:12px;color:var(--sub)}
+.sched-port b{color:var(--ink)}
+.sched-port .live{color:#1a7f45;border:1px solid #c3e2cd;background:#eaf5ee;border-radius:4px;padding:0 5px;font-size:11px}
+.sched-port .draft{color:#b45309;border:1px solid #f3d19e;background:#fff7e6;border-radius:4px;padding:0 5px;font-size:11px}
+.sched-contract{margin-top:8px;font-size:12px;color:var(--sub)}
+.sched-contract summary{cursor:pointer;color:var(--blue-deep)}
+.sched-contract .box{margin-top:6px;border:1px dashed var(--rule);border-radius:6px;padding:8px 10px;background:var(--wash)}
+.sched-contract code{font:12px/1.6 ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.sched-contract ul{margin:4px 0;padding-left:18px}
+.sched-ops{white-space:nowrap}
+.sched-ops .link+.link{margin-left:8px}
+.timeline{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;color:var(--sub)}
+.timeline .tl{display:inline-flex;align-items:baseline;gap:5px;padding:4px 9px;border:1px solid var(--line);
+border-radius:6px;background:#fff}
+.timeline .tl b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.timeline .tl.hot{border-color:#f3d19e;background:#fff7e6}
+.timeline .tl.hot b{color:#b45309}
+.timeline .tl.done{opacity:.62}
+.timeline .tl-note{flex-basis:100%;font-size:11.5px;color:var(--sub);line-height:1.65}
+.forecast{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
 .act-blocker{margin:12px 0 0;padding:9px 12px;border-left:3px solid #d4380d;background:#fff5f0;font-size:13.5px;line-height:1.6}
 .act-blocker b{color:#b4261b}
 .ledger{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fafbfc}
@@ -604,11 +637,6 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .answer .act-go{grid-column:2;grid-row:2;text-align:right}
 }
 /* 活动页：分步过程动效 */
-.process{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px}
-.process li{display:flex;align-items:baseline;gap:10px;font-size:12.5px;opacity:0;transform:translateY(4px);animation:step-in .4s ease-out forwards}
-.process .step-no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--blue-soft);color:var(--blue-deep);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;align-self:center}
-.process li b{font-weight:600;color:var(--ink)}
-.process li em{font-style:normal;color:var(--sub)}
 @keyframes step-in{to{opacity:1;transform:none}}
 /* 活动页：定稿与执行单闭环 */
 .decision-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule)}
@@ -652,6 +680,9 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 <body>
 <div class="app-shell">
 <aside class="sidebar">
+  <div class="side-head">
+    <button class="nav-toggle side-toggle" type="button" data-nav-toggle aria-label="收起侧栏" title="收起 / 展开侧栏">◧</button>
+  </div>
   <span class="brand">TRUE MARGIN</span>
   <nav class="side-nav" aria-label="核查工作区">
     <button class="nav-group" type="button" data-group="presale" aria-expanded="true" aria-controls="group-presale">
@@ -682,9 +713,8 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 </aside>
 <main class="sheet">
   <header class="masthead">
-    <button id="nav-toggle" class="nav-toggle" type="button" aria-label="收起或展开侧栏" aria-expanded="true" title="收起 / 展开侧栏">◧</button>
+    <button id="nav-toggle" class="nav-toggle nav-toggle-float" type="button" data-nav-toggle aria-label="展开侧栏" title="展开侧栏">◧</button>
     <strong>经营核查</strong>
-    <small id="mode-label" class="sub"></small>
   </header>
 
   <div class="page-head">
@@ -757,6 +787,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <div><p class="eyebrow">这场怎么定</p><h2 id="activity-title">正在读这家店</h2></div>
         <p class="act-meta" id="activity-meta"></p>
       </div>
+      <div class="timeline" id="activity-timeline" hidden></div>
       <div class="ask-row">
         <textarea id="activity-question" class="preset" rows="2" maxlength="300"
                   aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
@@ -769,8 +800,11 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <button type="button" data-q="主推哪一款？">主推哪一款</button>
         <button type="button" data-q="多播一会儿值不值？">多播一会儿（会反问）</button>
       </div>
-      <label class="consent" id="activity-consent-label" hidden><input type="checkbox" id="activity-consent"> 允许把这句话发送给已配置模型解析成参数</label>
+      <label class="consent" id="activity-consent-label" hidden><input type="checkbox" id="activity-consent"> 允许本次使用已配置模型</label>
       <p class="verdict" id="activity-verdict" data-tone="muted" aria-live="polite">正在算</p>
+      <p class="forecast" id="activity-forecast" hidden>
+        这一场还没播。下面是拿历史参照场、库存和打包产能外推的估计，不是已经发生的事实；播完用实际数回填，才知道准不准。
+      </p>
       <p class="why" id="activity-reason"></p>
       <div class="act-blocker" id="activity-blocker" hidden></div>
       <div class="tri" id="activity-tri"></div>
@@ -786,9 +820,27 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <div class="dialogue-log" id="activity-dialogue" hidden aria-live="polite"></div>
       <div class="rank" id="activity-ranking" hidden></div>
     </div>
+    <div class="card" id="activity-schedule">
+      <div class="sched-head">
+        <h3>直播排期</h3>
+        <p class="step-hint" id="sched-note">正在读排期…</p>
+        <p class="sched-port" id="sched-port"></p>
+      </div>
+      <div class="scroll"><table class="sched-table" id="sched-table"></table></div>
+      <div class="sched-actions">
+        <button id="sched-add" type="button">加一场</button>
+        <button id="sched-save" type="button" class="primary">保存排期</button>
+        <button id="sched-reset" type="button" class="ghost">按店铺重新生成</button>
+        <span class="setting-msg" id="sched-msg" role="status"></span>
+      </div>
+      <details class="sched-contract" id="sched-contract">
+        <summary>真实店铺排期接口（已预留，当前未接入）</summary>
+        <div class="box" id="sched-contract-body"></div>
+      </details>
+    </div>
     <div class="card" id="activity-adjust">
       <h3>调整方案</h3>
-      <p class="step-hint">时长、折扣、人手；下面同时给出原方案和这一版，哪几个数因此变了。</p>
+      <p class="step-hint">快捷档只是起步，不是全部。下面能自己填时长、折扣、人手，系统也会再多算几套；每套都列清产能、缺口和每单赚多少。</p>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -812,15 +864,24 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           </span>
         </label>
       </div>
+      <div class="custom-row" id="activity-custom">
+        <span class="custom-cap">不在快捷档里，自己填：</span>
+        <label>时长 <input id="custom-minutes" type="number" min="0.5" max="8" step="0.5" inputmode="decimal" placeholder="3.5"> 小时</label>
+        <label>折扣 <input id="custom-discount" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="18"> %</label>
+        <label>打包 <input id="custom-packers" type="number" min="1" max="8" step="1" inputmode="numeric" placeholder="2"> 人</label>
+        <label>取件前能打 <input id="custom-capacity" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="留空按费率"> 单</label>
+        <button id="activity-custom-apply" type="button">按这组算</button>
+      </div>
       <div class="scroll act-diff"><table id="activity-diff"></table></div>
+      <div class="alt-head" id="activity-alts-head" hidden>
+        <h4>系统多算的几套</h4>
+        <p>都按同一份数据重算；点「用这套」直接套到上面的开关。</p>
+      </div>
+      <div class="scroll" id="activity-alts-wrap" hidden><table id="activity-alternatives"></table></div>
     </div>
     <div class="card">
       <details class="why-box" id="activity-why">
-        <summary>为什么这么判断 · 参照场、计算明细、模型读到的参数</summary>
-        <div class="understood" id="activity-understood" hidden aria-label="这次实际用的参数"></div>
-        <p class="ai-read" id="activity-read"></p>
-        <div class="compare" id="activity-compare" hidden></div>
-        <ol class="process" id="activity-process" hidden aria-label="盯单这一轮走过的步骤"></ol>
+        <summary>为什么这么判断 · 参照场与计算明细</summary>
         <ul class="notes" id="activity-notes" hidden></ul>
         <details class="quiet" id="activity-calc">
           <summary>计算明细与口径</summary>
@@ -867,7 +928,6 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h2>运行记录</h2>
       <div class="scroll"><table id="trace"></table></div>
       <p class="sub" id="trace-empty" hidden>还没有调用记录。先在「这场做不做」或「查单笔」里跑一次，这里会逐步列出调了什么工具、传了什么参数、拿回什么。</p>
-      <details class="quiet" id="narration" hidden><summary>查看模型说明</summary><ul id="narration-lines"></ul></details>
       <details class="tech"><summary>口径与快照</summary><p id="stamp"></p><p id="tech"></p></details>
     </div>
   </section>
@@ -955,7 +1015,6 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <div class="track">
         <p class="track-lead">粘贴带完整订单号和首扫时间的原文；接入视觉模型后也能直接传图片 / PDF。请去掉姓名、电话和地址。</p>
         <div class="track-upload">
-          <span class="vision-chip" id="vision-chip" hidden></span>
           <button id="track-pick" class="pick" type="button">传图片 / PDF</button>
           <button id="track-camera" class="pick" type="button">拍照</button>
           <input id="track-file" type="file" accept="image/png,image/jpeg,image/webp,.pdf,application/pdf" hidden>
@@ -963,7 +1022,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           <span class="track-upload-hint" id="track-upload-hint">截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。</span>
         </div>
         <label>物流轨迹原文<textarea id="tracking-text" rows="4" maxlength="2400" placeholder="订单号：…&#10;日期 时间 快件已揽收 转运中心"></textarea></label>
-        <label id="tracking-consent-label" class="consent" hidden><input id="tracking-consent" type="checkbox"> 允许将粘贴的事件原文发送给已配置模型</label>
+        <label id="tracking-consent-label" class="consent" hidden><input id="tracking-consent" type="checkbox"> 允许本次使用已配置模型读这段原文</label>
         <div class="track-actions">
           <button id="tracking-extract" type="button">提取首扫</button>
           <button id="tracking-refuse" type="button" hidden>试一条不合格的</button>

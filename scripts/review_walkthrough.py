@@ -295,6 +295,8 @@ def main(url):
         page.wait_for_timeout(600)
         page.unroute("**/api/investigation/activity")
         del errors[expected:]  # 这一段 500 是故意注入的，不算页面自身报错
+        # 用一句确定的、能读成参数的话收尾；别指望输入框里还停着上一轮的补答。
+        page.fill("#activity-question", "多播一小时，值不值？")
         page.click("#activity-ask")
         wait_text(page, "#activity-verdict", "先别做")
         context.close()

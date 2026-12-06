@@ -12,14 +12,17 @@ body{margin:0;background:var(--fill);color:var(--ink);font:13.5px/1.75 -apple-sy
 
 /* ---- sidebar ---- */
 .sidebar{align-self:start;position:sticky;top:0;padding:30px 16px 24px}
-.sidebar .brand{display:block;padding:0 12px;margin:0 0 22px}
-.brand{font-size:17px;letter-spacing:.14em;font-weight:700;color:var(--blue-deep)}
+.sidebar .side-head{padding:0 12px;margin:0 0 8px}
+.side-toggle{width:24px;height:24px;padding:0;font-size:12px;line-height:1}
+.nav-toggle-float{display:none}
+.app-shell.nav-collapsed .nav-toggle-float{display:inline-flex;align-items:center;justify-content:center}
+.brand{font-size:19px;letter-spacing:.02em;font-weight:800;white-space:nowrap;color:var(--blue-deep)}
 .side-nav{display:grid;gap:2px}
 .side-nav .nav-cap{font-size:10.5px;color:var(--faint);letter-spacing:.1em;padding:0 12px;margin:14px 0 4px}
 .side-nav .nav-cap:first-child{margin-top:0}
 .side-nav .nav-group{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 0;padding:8px 10px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:650;letter-spacing:.04em;text-align:left;cursor:pointer}
-.side-nav .nav-group[data-group="presale"]{font-size:15px;letter-spacing:.02em}
 .side-nav .nav-group:hover{background:#eef2f8}
+.side-nav .nav-group[aria-expanded="true"]{font-size:14px;font-weight:720;letter-spacing:.02em}
 .side-nav .nav-group i{width:6px;height:6px;margin-left:auto;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:rotate(45deg);transition:transform .16s ease}
 .side-nav .nav-group[aria-expanded="true"] i{transform:rotate(-135deg)}
 .side-nav .nav-group .nav-badge{margin-left:auto;margin-right:6px}
@@ -201,6 +204,21 @@ td.params{white-space:nowrap;text-align:left;padding-right:24px}
 .setting-cell{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 14px;align-items:center;font-size:12.5px}
 .setting-cell label{color:var(--sub)}
 .setting-cell input,.setting-cell select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;background:#fff;color:var(--ink)}
+.setting-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:4px 0 2px}
+.setting-grid .setting-cell{grid-template-columns:1fr;align-items:stretch;gap:5px}
+.setting-grid .setting-cell.wide{grid-column:1/-1}
+.setting-cell textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;
+font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;color:var(--ink);resize:vertical}
+.setting-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.setting-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+.track-upload{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
+.track-upload-hint{font-size:12px;color:var(--sub);line-height:1.6}
+.track-upload button.busy{opacity:.6;pointer-events:none}
+.vision-chip{font-size:11.5px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);color:var(--sub);background:#fff}
+.vision-chip.off{border-color:#f3d19e;background:#fff7e6;color:#b45309}
+.vision-chip.on{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
+.track-upload button:disabled{opacity:.45;cursor:not-allowed}
+.track-upload button.not-ready{opacity:.5;border-style:dashed}
 .setting-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .setting-actions button{padding:7px 14px;font-size:12.5px}
 .setting-msg{margin:8px 0 0;font-size:11.5px;color:var(--sub)}
@@ -416,7 +434,7 @@ form.supplement input,form.supplement select{width:100%;margin-top:4px;font:inhe
 #triage th:first-child{background:#f7f8fa}
 #triage td{padding:14px 12px}
 #triage td.col-action{min-width:170px}
-#triage .draft-btn{margin-top:7px;font-size:11.5px;padding:3px 9px;border-radius:999px;border-color:var(--blue);color:var(--blue-deep);background:var(--wash);display:block}
+.openers{display:inline-flex;gap:6px;flex-wrap:wrap}
 .draft{width:min(520px,calc(100% - 32px));padding:22px;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--paper);box-shadow:0 14px 44px #16233a24}
 .draft h2{font-size:16px;margin:0 0 6px}
 .draft .hint{font-size:12px;color:var(--sub);margin:0 0 12px;line-height:1.65}
@@ -438,7 +456,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
   .sidebar .brand{padding:0;margin:0 0 8px}
   .side-nav{display:grid;gap:1px}
   .side-nav .nav-group{margin:2px 0 0;padding:8px 4px;border:0;font-size:14px}
-  .side-nav .nav-group[data-group="presale"]{font-size:15px}
+  .side-nav .nav-group[aria-expanded="true"]{font-size:15px}
   .side-nav .nav-items{display:grid;gap:1px;margin:0}
   .side-nav .nav-items[hidden]{display:none}
   .side-nav .nav-items a{padding:7px 10px 7px 16px;font-size:13px}
@@ -507,6 +525,22 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
 .seg-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .seg-row>label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.custom-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.custom-row .custom-cap{font-size:12px;color:var(--faint)}
+.custom-row label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--sub)}
+.custom-row input{width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font:12px/1.25 inherit}
+.custom-row input:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.custom-row button{padding:5px 10px;border:1px solid var(--control);border-radius:6px;background:var(--paper);color:var(--ink);font:12px/1.25 inherit;cursor:pointer}
+.custom-row button:hover{border-color:var(--blue);color:var(--blue)}
+.alt-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:18px 0 8px}
+.alt-head h4{margin:0;font-size:13px}
+.alt-head p{margin:0;font-size:12px;color:var(--faint)}
+#activity-alternatives td.alt-name{min-width:190px}
+#activity-alternatives td.neg{color:#b4261b;font-weight:600}
+#activity-alternatives td.alt-name small{display:block;color:var(--faint);font-size:11px;margin-top:2px}
+#activity-alternatives tr.pick td{background:var(--wash)}
+#activity-alternatives button{padding:4px 8px;border:1px solid var(--control);border-radius:5px;background:var(--paper);font:12px/1.2 inherit;cursor:pointer;white-space:nowrap}
+#activity-alternatives button:hover{border-color:var(--blue);color:var(--blue)}
 .verdict{font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:2px 0 0}
 .verdict[data-tone="no"]{color:#b4261b}
 .verdict[data-tone="go"]{color:#1a7f45}
@@ -533,6 +567,68 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 .notes li{font-size:12px;line-height:1.65;color:var(--faint)}
 .notes li.warn{color:#8a4b00}
 .tri>div.lead{background:#f6faff}
+.shopbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;
+  padding:10px 14px;margin:0 0 12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--sub)}
+.shopbar b{color:var(--ink);font-weight:600}
+.shopbar .dot{color:var(--line)}
+.act-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.act-head h2{margin:0}
+.eyebrow{margin:0 0 2px;font-size:11.5px;letter-spacing:.14em;color:var(--faint)}
+.act-meta{margin:0;font-size:12.5px;color:var(--sub)}
+.sched-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.sched-table th{text-align:left;color:var(--sub);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.sched-table td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.sched-table input,.sched-table select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff;color:var(--ink)}
+.sched-table input[type=date]{min-width:132px}
+.sched-table input.num{width:74px;text-align:right}
+.sched-table .purpose{min-width:220px}
+.sched-table tr.today td{background:#fff7e6}
+.sched-table tr.done td{color:var(--sub)}
+.sched-badge{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.sched-badge.data{border-color:#c3e2cd;background:#eaf5ee;color:#1a7f45}
+.sched-badge.gen{border-color:#f3d19e;background:#fff7e6;color:#b45309}
+.sched-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.sched-actions .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sched-actions button.ghost{background:#fff;color:var(--sub);border:1px solid var(--line)}
+.timeline{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;color:var(--sub)}
+.timeline .tl{display:inline-flex;align-items:baseline;gap:5px;padding:4px 9px;border:1px solid var(--line);
+border-radius:6px;background:#fff}
+.timeline .tl b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.timeline .tl.hot{border-color:#f3d19e;background:#fff7e6}
+.timeline .tl.hot b{color:#b45309}
+.timeline .tl.done{opacity:.62}
+.timeline .tl-note{flex-basis:100%;font-size:11.5px;color:var(--sub);line-height:1.65}
+.forecast{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
+.tag-forecast{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:4px;font-size:11px;
+border:1px solid #f3d19e;background:#fff7e6;color:#b45309;vertical-align:1px}
+.act-blocker{margin:12px 0 0;padding:9px 12px;border-left:3px solid #d4380d;background:#fff5f0;font-size:13.5px;line-height:1.6}
+.act-blocker b{color:#b4261b}
+.ledger{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fafbfc}
+.ledger-title{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.ledger-title span{margin-left:8px;font-weight:400;color:var(--faint)}
+.ledger-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ledger-grid small{display:block;color:var(--sub);font-size:11.5px}
+.ledger-grid b{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+.ledger-grid em{display:block;font-style:normal;color:var(--faint);font-size:11.5px}
+.ledger-grid .neg b{color:#b4261b}
+.ledger-note{margin:9px 0 0;font-size:12px;color:var(--sub);line-height:1.6}
+@media(max-width:620px){.ledger-grid{grid-template-columns:repeat(2,1fr)}}
+.act-next{margin:14px 0 0;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#f7faf7;font-size:14px;line-height:1.6}
+.act-next b{font-weight:600}
+.missing{margin:14px 0 0;padding:12px 14px;border:1px dashed #d4a017;background:#fffbe8;font-size:13.5px;line-height:1.7}
+.missing b{color:#8a6100}
+.reply-row{display:flex;gap:8px;align-items:center;margin:12px 0 0}
+.reply-row label{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.reply-row input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px}
+.dialogue-log{margin:12px 0 0;font-size:12.5px;line-height:1.7;color:var(--sub)}
+.dialogue-log p{margin:2px 0}
+.dialogue-log .who{color:var(--faint);margin-right:6px}
+.act-diff{margin-top:14px}
+.act-diff td.chg{color:#b4261b;font-weight:600}
+.why-box>summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--sub)}
+.why-box[open]>summary{margin-bottom:12px}
+.act-links{margin:16px 0 0;font-size:12.5px;color:var(--sub)}
+
 #activity-calc{margin-top:18px}
 #activity-calc summary{cursor:pointer}
 #activity-detail{display:grid;grid-template-columns:88px minmax(0,1fr);gap:7px 16px;margin:16px 0 0;font-size:12.5px}
@@ -624,7 +720,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     </button>
     <div class="nav-items" id="group-setup">
       <a href="#data" data-panel="data">数据源</a>
-      <a href="#trace" data-panel="trace">运行记录<span class="nav-mark trace-mark" id="mark-trace" title="运行记录已记 13 步，点开逐步复核">13</span></a>
+      <a href="#trace" data-panel="trace">运行记录<span class="nav-mark trace-mark" id="mark-trace" title="运行记录已记 16 步，点开逐步复核">16</span></a>
       <a href="#settings" data-panel="settings">设置与授权</a>
       <a href="#guide" data-panel="guide" aria-current="page">使用指引</a>
     </div>
@@ -700,9 +796,13 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
     <div class="view-actions"><a href="#results">查看结果与证据 →</a></div>
   </section>
 <section data-panel-slot="activity" hidden class="view" data-view="activity">
-    <div class="card">
-      <h2 tabindex="-1">活动决策</h2>
-      <p class="step-hint">说一句打算，盯单算门槛，再看产能接不接得住。</p>
+    <div class="shopbar" id="activity-shop" aria-live="polite"><span><b>一隅收纳 · 模拟店</b></span><span class="dot">/</span><span>TikTok Shop 美区</span><span class="dot">/</span><span><b>12 月 12 日年末自播</b></span><span class="dot">/</span><span>数据截至 2026-12-05</span></div>
+    <div class="card act-first">
+      <div class="act-head">
+        <div><p class="eyebrow">这场怎么定</p><h2 id="activity-title" tabindex="-1">12 月 12 日年末自播</h2></div>
+        <p class="act-meta" id="activity-meta">一隅收纳 · 模拟店 · TikTok Shop 美区 · 原定 3 小时 · 主推 折叠收纳盒·大号</p>
+      </div>
+      <div class="timeline" id="activity-timeline"><span class="tl ">今天<b>12 月 6 日 周日</b></span><span class="tl hot">距年末自播<b>还有 6 天 · 20:00 开播</b></span><span class="tl done">上一场<b>11 月 22 日（14 天前）· 63 单</b></span><span class="tl hot">本场定位<b>大促场</b></span><span class="tl-note">活动日历：夏季整理周 已结束 · 平台黑五网一 已结束 · 年末自播 还有 6 天。本场踩在活动窗口里，看加时和折扣值不值；每天都有直播的话，日常场和大促场的目标不同，排期表还没导入，导入后才能按天列出每场的目的。</span></div>
       <div class="ask-row">
         <textarea id="activity-question" class="preset" rows="2" maxlength="300" aria-label="你的活动问题">大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</textarea>
         <button id="activity-ask" type="button">算一下</button>
@@ -715,32 +815,124 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <button type="button" data-q="多播一会儿值不值？">多播一会儿（会反问）</button>
       </div>
       <label class="consent" id="activity-consent-label" hidden=""><input type="checkbox" id="activity-consent"> 允许把这句话发送给已配置模型解析成参数</label>
-    </div>
-    <div class="card">
       <p class="verdict" id="activity-verdict" data-tone="no" aria-live="polite">先别做</p>
-      <p class="why" id="activity-reason">每小时卖到 30 单回本，参照场 32 单；但 93 单当晚只能打 36 单。</p>
-      <div class="understood" id="activity-understood" aria-label="这次实际用的参数"><span data-from="1" title="来自你的问句">商品 <b>折叠收纳盒·大号</b></span><span data-from="1" title="来自你的问句">时长 <b>3 小时</b></span><span data-from="1" title="来自你的问句">折扣 <b>18%</b></span><span data-from="0" title="沿用当前设置">人手 <b>就我俩</b></span></div>
-      <p class="ai-read" id="activity-read">这句问话在本地解析成参数（不联网）；下面的开关和它是同一组数，改哪个都算同一笔账。</p>
+      <p class="forecast" id="activity-forecast">
+        <span class="tag-forecast">预测</span>
+        这一场还没播。下面是拿历史参照场、库存和打包产能外推的估计，不是已经发生的事实；播完用实际数回填，才知道准不准。
+      </p>
+      <p class="why" id="activity-reason">整场保本下限 94 单，参照场 63 单，这个窗口能接 36 单。</p>
+      <p class="ai-read" id="activity-read" data-by="rule">这句由本地规则读成参数（折扣、inventory、时长），模型这一轮没参与；开关和它是同一组数，改哪个都算同一笔账。</p>
+      <div class="act-blocker" id="activity-blocker"><b>卡在 打包能力</b>：这一版就算播了也接不住或回不了本，先解决它再谈加时。</div>
+      <div class="tri" id="activity-tri"><div><small>至少要卖</small><b>94 单</b><em>整场保本，比参照场多 31 单</em></div><div class="hot"><small>最多能接</small><b>36 单</b><em>180 分钟打包窗口</em></div><div><small>预计能卖</small><b>63 单</b><em>按参照场折算，需求未验证</em></div></div>
+      <div class="ledger" id="activity-ledger"><p class="ledger-title">打包分钟账本<span>售前、售后共用同一本</span></p><div class="ledger-grid"><div><small>取件前可打包</small><b>180 分钟</b><em>1 人 × 180 分钟</em></div><div class=""><em><small>开播前积压</small><b>0 分钟</b><em>0 单 × 5 分钟</em></em></div><div><em><small>这一场还能打</small><b>180 分钟</b><em>36 单</em></em></div><div class="neg"><em><small>参照场要发</small><b>315 分钟</b><em>63 单</em></em></div></div><p class="ledger-note"><em>缺口 135 分钟 ≈ 27 单；先补打包位，或把积压清掉再谈加时。</em></p></div>
+      <p class="act-next" id="activity-next">下一步：<b>今晚 3 小时 接不住 63 单；先补 3 个打包位</b></p>
+      <div class="missing" id="activity-missing" hidden=""></div>
       <div class="clarify" id="activity-clarify" hidden=""></div>
-      <div class="tri" id="activity-tri"><div class="lead"><small>每小时要卖到</small><b>30 单</b><em>回本线，比参照场低 2 单</em></div><div><small>参照场每小时</small><b>32 单</b><em>上一场 11-22</em></div><div class="hot"><small>这 3 小时能打</small><b>36 单</b><em>要卖 93 单，差 57 单</em></div></div>
-      <div class="plan" id="activity-plan"><h3>今晚怎么做</h3><p class="head">今晚 2 小时；先补 5 个打包位再谈加时</p><ul><li><small>场次</small><b>按 2 小时播</b><em>加时要 93 单，今晚只接得住 36 单；先补 5 个位</em></li><li><small>折扣</small><b>保持 18%</b><em>折后每单赚 4.85</em></li><li><small>打包</small><b>1 个人够</b><em>今晚预计 22 单，1 个人能打 24 单；加到 3 小时要 93 单，还差 5 个位</em></li><li><small>售后</small><b>约 1 单要跟</b><em>晚到率 3.9%，多花 10 分钟跟单</em></li></ul><p class="deadline">最晚发货 <b>2026-12-11</b> · 本店承诺 9 天送达、路上走 3 天；按数据截止日起算，最晚这天交承运商</p></div>
-      <div class="compare" id="activity-compare" hidden=""></div>
+      <form class="reply-row" id="activity-answers" hidden="">
+        <label for="activity-reply">补一句</label>
+        <input id="activity-reply" maxlength="120" autocomplete="off" placeholder="比如：能多播半小时；取件前还能打 40 单，已有 20 单待发">
+        <button id="activity-reply-send" type="submit">补上</button>
+      </form>
+      <div class="dialogue-log" id="activity-dialogue" hidden="" aria-live="polite"><p><span class="who">你</span>大号收纳盒压了 420 件，下周直播多播一小时、折扣再让三个点，值不值？</p></div>
       <div class="rank" id="activity-ranking" hidden=""></div>
-      <ul class="notes" id="activity-notes" hidden=""></ul>
-      <div class="follow" id="activity-follow">
-      <a href="#triage"><small>这场之后要跟的单</small>
-        <b>约 4 单会晚到</b>
-        <em>你得多花 43 分钟跟单；全店 1185 笔里已有 46 笔要跟 →</em></a>
-      <div><small>库存还压着</small>
-        <b>这场清 51 件，剩 369 件</b>
-        <em>只清 12%，光靠直播还要 9 场</em></div></div>
-      <ol class="process" id="activity-process" aria-label="盯单这一轮走过的步骤"><li style="animation-delay:0.00s"><span class="step-no">1</span><b>听懂问句</b><em>折叠收纳盒·大号 · 播 3 小时 · 折扣 18%</em></li><li style="animation-delay:0.18s"><span class="step-no">2</span><b>算门槛</b><em>每小时做到 30.4 单才回本</em></li><li style="animation-delay:0.36s"><span class="step-no">3</span><b>验产能</b><em>1 人打包，接得住 36 单</em></li><li style="animation-delay:0.54s"><span class="step-no">4</span><b>出计划</b><em>今晚 2 小时；先补 5 个打包位再谈加时</em></li></ol>
-      <div class="evidence" id="activity-evidence">
-        <span>这些数从哪来：</span>
-        <button type="button" data-jump="#trace">门槛与产能</button>
-        <button type="button" data-jump="#triage">晚到与待办</button>
-        <button type="button" data-jump="#results">逐单证据</button>
+    </div>
+    <div class="card" id="activity-schedule">
+      <div class="sched-head">
+        <h3>直播排期</h3>
+        <p class="step-hint" id="sched-note">这份是你改过的排期，存在本机；点「按店铺重新生成」会覆盖回按数据推的那版。</p>
       </div>
+      <div class="scroll"><table class="sched-table" id="sched-table"><thead><tr><th>日期</th><th>星期</th><th>这一场的目的</th><th>时长</th><th>折扣</th><th>状态</th><th>来源</th><th></th></tr></thead><tbody><tr data-i="0" class="done">
+      <td><input type="date" data-k="date" value="2026-11-22"></td>
+      <td class="sched-wd">周日</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="常规场（已播，本场参照）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>已播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="0">删</button></td>
+    </tr><tr data-i="1" class="today">
+      <td><input type="date" data-k="date" value="2026-12-06"></td>
+      <td class="sched-wd">周日</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="周末场（流量高，主推款）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>今天</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="1">删</button></td>
+    </tr><tr data-i="2" class="">
+      <td><input type="date" data-k="date" value="2026-12-07"></td>
+      <td class="sched-wd">周一</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="周一清大号（压 420 件）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="2">删</button></td>
+    </tr><tr data-i="3" class="">
+      <td><input type="date" data-k="date" value="2026-12-08"></td>
+      <td class="sched-wd">周二</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="日常维持（保住评分和权重）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="3">删</button></td>
+    </tr><tr data-i="4" class="">
+      <td><input type="date" data-k="date" value="2026-12-09"></td>
+      <td class="sched-wd">周三</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="折扣测试（小步试价）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="4">删</button></td>
+    </tr><tr data-i="5" class="">
+      <td><input type="date" data-k="date" value="2026-12-10"></td>
+      <td class="sched-wd">周四</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="年末自播前 2 天：预热（攒观看，不硬冲）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="5">删</button></td>
+    </tr><tr data-i="6" class="">
+      <td><input type="date" data-k="date" value="2026-12-11"></td>
+      <td class="sched-wd">周五</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="年末自播前 1 天：预热（攒观看，不硬冲）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="6">删</button></td>
+    </tr><tr data-i="7" class="">
+      <td><input type="date" data-k="date" value="2026-12-12"></td>
+      <td class="sched-wd">周六</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="年末自播开播（主推 + 清货）" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="180"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.18"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="7">删</button></td>
+    </tr><tr data-i="8" class="">
+      <td><input type="date" data-k="date" value="2026-12-12"></td>
+      <td class="sched-wd">周六</td>
+      <td><input class="purpose" data-k="purpose" maxlength="40" value="加场：清小号尾货" placeholder="这一场要干什么"></td>
+      <td><input class="num" type="number" data-k="minutes" min="30" max="600" step="15" value="120"></td>
+      <td><input class="num" type="number" data-k="discount" min="0" max="0.95" step="0.01" value="0.15"></td>
+      <td>待播</td>
+      <td><span class="sched-badge ">手动</span></td>
+      <td><button type="button" class="link" data-del="8">删</button></td>
+    </tr></tbody></table></div>
+      <div class="sched-actions">
+        <button id="sched-add" type="button">加一场</button>
+        <button id="sched-save" type="button" class="primary">保存排期</button>
+        <button id="sched-reset" type="button" class="ghost">按店铺重新生成</button>
+        <span class="setting-msg" id="sched-msg" role="status"></span>
+      </div>
+    </div>
+    <div class="card" id="activity-adjust">
+      <h3>调整方案</h3>
+      <p class="step-hint">快捷档只是起步，不是全部。下面能自己填时长、折扣、人手，系统也会再多算几套；每套都列清产能、缺口和每单赚多少。</p>
       <div class="seg-row" id="activity-controls">
         <label>直播时长
           <span class="seg" data-key="minutes_after">
@@ -764,20 +956,60 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           </span>
         </label>
       </div>
-      <details class="quiet" id="activity-calc">
-        <summary>怎么算出来的</summary>
-        <dl class="kv" id="activity-detail"><dt>商品</dt><dd>折叠收纳盒·大号，15% 折后 $32.30</dd><dt>场次</dt><dd>2 小时 → 3 小时</dd><dt>折扣</dt><dd>15% → 18%</dd><dt>每单净贡献</dt><dd>$4.85（原来 $5.76）</dd><dt>追加固定成本</dt><dd>$90</dd><dt>原有订单少赚</dt><dd>$20</dd><dt>晚到推算</dt><dd>样本期晚到率 3.9%，每单按 12 分钟算，合计 43 分钟；这是你的时间，不占打包位</dd><dt>这场预计件数</dt><dd>148 件，其中这款 51 件</dd><dt>库存推算</dt><dd>按近 8 周周销算，清完要 12.3 周</dd><dt>打包口径</dt><dd>只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算</dd><dt>没算进去</dt><dd>少一个出镜主播对成交的影响、临时工上手慢，都偏乐观</dd><dt>卡在哪</dt><dd>打包能力</dd></dl>
-        <p class="footnote" id="activity-note">费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。</p>
+      <div class="custom-row" id="activity-custom">
+        <span class="custom-cap">不在快捷档里，自己填：</span>
+        <label>时长 <input id="custom-minutes" type="number" min="0.5" max="8" step="0.5" inputmode="decimal" placeholder="3.5"> 小时</label>
+        <label>折扣 <input id="custom-discount" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="18"> %</label>
+        <label>打包 <input id="custom-packers" type="number" min="1" max="8" step="1" inputmode="numeric" placeholder="2"> 人</label>
+        <label>取件前能打 <input id="custom-capacity" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="留空按费率"> 单</label>
+        <button id="activity-custom-apply" type="button">按这组算</button>
+      </div>
+      <div class="scroll act-diff"><table id="activity-diff"><thead><tr><th>项目</th><th>原方案</th><th>这一版</th><th>变化</th></tr></thead><tbody><tr><td>时长</td><td class="num">2 小时</td><td class="num chg">3 小时</td><td>改了</td></tr><tr><td>折扣</td><td class="num">15%</td><td class="num chg">18%</td><td>改了</td></tr><tr><td>至少要卖</td><td class="num">63 单</td><td class="num chg">94 单</td><td>变多</td></tr><tr><td>最多能接</td><td class="num">24 单</td><td class="num chg">36 单</td><td>变多</td></tr><tr><td>预计能卖</td><td class="num">63 单</td><td class="num">63 单</td><td>不变</td></tr><tr><td>每单净贡献</td><td class="num">$5.76</td><td class="num chg">$4.85</td><td>改了</td></tr></tbody><tfoot><tr><td colspan="4">共 5 项变化；原方案按这场原定时长与折扣重算，不是上一轮页面的缓存。</td></tr></tfoot></table></div>
+      <div class="alt-head" id="activity-alts-head">
+        <h4>系统多算的几套</h4>
+        <p>都按同一份数据重算；点「用这套」直接套到上面的开关。</p>
+      </div>
+      <div class="scroll" id="activity-alts-wrap"><table id="activity-alternatives"><thead><tr><th>方案</th><th>时长</th><th>折扣</th><th>打包</th><th>能接</th><th>缺口</th><th>每单净贡献</th><th>判断</th><th></th></tr></thead><tbody><tr><td class="alt-name"><b>加 1 个打包位</b><small>人手 +1，时长和折扣都不动</small></td><td class="num">3 小时</td><td class="num">18%</td><td class="num">2 人</td><td class="num">72 单</td><td class="num">0</td><td class="num">$4.85</td><td class="">接得住</td><td><button type="button" data-alt="0">用这套</button></td></tr><tr><td class="alt-name"><b>多播半小时 + 加 1 人</b><small>用时段换产能，门槛会跟着抬</small></td><td class="num">3.5 小时</td><td class="num">18%</td><td class="num">2 人</td><td class="num">84 单</td><td class="num">0</td><td class="num">$4.85</td><td class="">接得住</td><td><button type="button" data-alt="1">用这套</button></td></tr><tr><td class="alt-name"><b>多播 1 小时，人手不动</b><small>只加时，不加人</small></td><td class="num">4 小时</td><td class="num">18%</td><td class="num">1 人</td><td class="num">48 单</td><td class="num chg">还差 15</td><td class="num">$4.85</td><td class="neg">还差 15 单</td><td><button type="button" data-alt="2">用这套</button></td></tr><tr><td class="alt-name"><b>折扣收回 3 个点</b><small>少让一点，保住每单贡献</small></td><td class="num">3 小时</td><td class="num">15%</td><td class="num">1 人</td><td class="num">36 单</td><td class="num chg">还差 27</td><td class="num">$5.76</td><td class="neg">还差 27 单</td><td><button type="button" data-alt="3">用这套</button></td></tr></tbody><tfoot><tr><td colspan="9">这几套只是把可调的旋钮多走几步；外部条件变了，数会跟着变，不能当成承诺。</td></tr></tfoot></table></div>
+    </div>
+    <div class="card">
+      <details class="why-box" id="activity-why">
+        <summary>为什么这么判断 · 参照场、计算明细、模型读到的参数</summary>
+        <div class="understood" id="activity-understood" aria-label="这次实际用的参数"><span data-from="1" title="来自你的问句">商品 <b>折叠收纳盒·大号</b></span><span data-from="1" title="来自你的问句">时长 <b>3 小时</b></span><span data-from="1" title="来自你的问句">折扣 <b>18%</b></span><span data-from="0" title="沿用当前设置">人手 <b>就我俩</b></span><span data-from="1" title="来自你的问句">库存 <b>420 件（你说的）</b></span></div>
+        <div class="compare" id="activity-compare" hidden=""></div>
+        <ol class="process" id="activity-process" aria-label="盯单这一轮走过的步骤"><li style="animation-delay:0.00s"><span class="step-no">1</span><b>听懂问句</b><em>折叠收纳盒·大号 · 播 3 小时 · 折扣 18%</em></li><li style="animation-delay:0.18s"><span class="step-no">2</span><b>算门槛</b><em>每小时做到 30.4 单才回本</em></li><li style="animation-delay:0.36s"><span class="step-no">3</span><b>验产能</b><em>1 人打包，接得住 36 单</em></li><li style="animation-delay:0.54s"><span class="step-no">4</span><b>出计划</b><em>今晚 3 小时 接不住 63 单；先补 3 个打包位</em></li></ol>
+        <ul class="notes" id="activity-notes" hidden=""></ul>
+        <details class="quiet" id="activity-calc">
+          <summary>计算明细与口径</summary>
+          <dl class="kv" id="activity-detail"><dt>商品</dt><dd>折叠收纳盒·大号，15% 折后 $32.30</dd><dt>场次</dt><dd>2 小时 → 3 小时</dd><dt>折扣</dt><dd>15% → 18%</dd><dt>每单净贡献</dt><dd>$4.85（原来 $5.76）</dd><dt>追加固定成本</dt><dd>$90</dd><dt>原有订单少赚</dt><dd>$20</dd><dt>晚到推算</dt><dd>样本期晚到率 3.9%，每单按 12 分钟算，合计 29 分钟；这是你的时间，不占打包位</dd><dt>这场预计件数</dt><dd>100 件，其中这款 34 件</dd><dt>库存推算</dt><dd>按近 8 周周销算，清完要 12.3 周</dd><dt>打包口径</dt><dd>只算直播这几小时里的人手，不含次日处理；按每小时 12 单折算</dd><dt>没算进去</dt><dd>少一个出镜主播对成交的影响、临时工上手慢，都偏乐观</dd><dt>卡在哪</dt><dd>打包能力</dd></dl>
+          <p class="footnote" id="activity-note">费率、成本、残值都是合成参数；门槛只说明卖到多少才不亏，不保证一定能卖到。</p>
+        </details>
+        <div class="evidence" id="activity-evidence">
+          <span>这些数从哪来：</span>
+          <button type="button" data-jump="#trace">门槛与产能</button>
+          <button type="button" data-jump="#triage">晚到与待办</button>
+          <button type="button" data-jump="#results">逐单证据</button>
+        </div>
       </details>
+    </div>
+    <div class="card act-exec">
+      <h3>确认执行</h3>
+      <div class="plan" id="activity-plan"><h3>今晚怎么做</h3><p class="head">今晚 3 小时 接不住 63 单；先补 3 个打包位</p><ul><li><small>场次</small><b>按 3 小时播</b><em>按参照场约 63 单，这个打包窗口只接得住 36 单；要先补 3 个位</em></li><li><small>折扣</small><b>保持 18%</b><em>折后每单赚 4.85</em></li><li><small>打包</small><b>再加 3 个打包位</b><em>180 分钟窗口，1 人只接得住 36 单，按参照场差 27 单</em></li><li><small>售后</small><b>约 2 单要跟</b><em>晚到率 3.9%，多花 29 分钟跟单</em></li></ul><p class="deadline">最晚发货 <b>2026-12-18</b> · 从这一场（2026-12-12）起算：承诺 9 天送达、路上 3 天</p></div>
+      <div class="follow" id="activity-follow">
+      <a href="#triage"><small>这场之后要跟的单</small>
+        <b>约 2 单会晚到</b>
+        <em>你得多花 29 分钟跟单；全店 1185 笔里已有 46 笔要跟 →</em></a>
+      <div><small>库存还压着</small>
+        <b>这场清 34 件，剩 386 件</b>
+        <em>只清 8%，光靠直播还要 13 场</em></div></div>
       <div class="decision-bar" id="activity-decision-bar">
         <button id="activity-finalize" type="button" class="primary">确认这一版，生成执行单</button>
-        <span class="sub">改完时长 / 折扣 / 人手后，点这里定稿，再推飞书或导出。</span>
+        <span class="sub">定稿后这版数字就锁住；改时长、折扣或人手要重新确认。</span>
       </div>
       <div class="decision" id="activity-decision" hidden="">
         <div class="decision-head" id="activity-decision-head"></div>
         <div class="scroll"><table id="activity-sheet"></table></div>
         <details class="quiet write-preview" id="activity-write-wrap">
-          <summary>模拟写预览 · 若接了真店会改哪几项</summary>
+          <summary>若接了真店，这几项会写回</summary>
           <p class="scope-note" id="activity-write-disclaimer"></p>
           <div class="scroll"><table id="activity-write"></table></div>
         </details>
@@ -787,6 +1019,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           <p class="feishu-note" id="activity-decision-status" role="status"></p>
         </div>
       </div>
+      <p class="act-links"><a href="#triage">发货与售后待办</a> · <a href="#investigate">逐单查证</a></p>
     </div>
     <div class="view-actions"><a href="#triage">看全店待办 →</a></div>
   </section>
@@ -800,11 +1033,12 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
           <input type="date" id="triage-end" aria-label="结束日期">
           <button id="triage-apply" type="button">看这段</button>
           <button id="triage-reset" type="button" class="ghost">全样本</button>
+          <button id="triage-draft" type="button">发到飞书</button>
         </div>
       </div>
       <p class="note" id="triage-summary">这段里 1185 笔订单：1172 笔可比较、<b class="hot">46</b> 笔晚到、<mark>13</mark> 笔缺送达日期。有晚到的商品 4 款，样本都够 5 笔；今天要处理 4 款。</p>
       <p id="triage-hint" hidden=""></p>
-      <div class="scroll"><table id="triage"><tr><th>商品</th><th>样本</th><th>可比较</th><th>晚到</th><th>涉及金额</th><th>缺送达</th><th>为什么要处理</th><th>下一步</th></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·小号</button><span class="row-state warn">26 单待补凭证</span></td><td class="num">486 笔</td><td class="num">483</td><td class="num hl">26</td><td class="num amount-cell strong">$1349</td><td class="num hl">3</td><td class="col-why">26 笔晚到没登记凭证（承运商首扫 26、完整运输轨迹 20）；3 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 26 份、完整运输轨迹 20 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·大号</button><span class="row-state warn">20 单待补凭证</span></td><td class="num">569 笔</td><td class="num">561</td><td class="num hl">20</td><td class="num amount-cell strong">$1086</td><td class="num hl">8</td><td class="col-why">20 笔晚到没登记凭证（承运商首扫 20、完整运输轨迹 13）；8 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 20 份、完整运输轨迹 13 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">抽屉分隔板</button><span class="row-state warn">12 单待补凭证</span></td><td class="num">419 笔</td><td class="num">415</td><td class="num hl">12</td><td class="num amount-cell strong">$486</td><td class="num hl">4</td><td class="col-why">12 笔晚到没登记凭证（承运商首扫 12、完整运输轨迹 10）；4 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 12 份、完整运输轨迹 10 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr><tr class="pri-1"><td><button type="button" class="linklike">理线夹</button><span class="row-state warn">4 单待补凭证</span></td><td class="num">201 笔</td><td class="num">199</td><td class="num hl">4</td><td class="num amount-cell strong">$125</td><td class="num hl">2</td><td class="col-why">4 笔晚到没登记凭证（承运商首扫 4、完整运输轨迹 3）；2 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 4 份、完整运输轨迹 3 份<button type="button" class="draft-btn">起草飞书消息</button></td></tr></table></div>
+      <div class="scroll"><table id="triage"><tr><th>商品</th><th>样本</th><th>可比较</th><th>晚到</th><th>涉及金额</th><th>缺送达</th><th>为什么要处理</th><th>下一步</th></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·小号</button><span class="row-state warn">26 单待补凭证</span></td><td class="num">486 笔</td><td class="num">483</td><td class="num hl">26</td><td class="num amount-cell strong">$1349</td><td class="num hl">3</td><td class="col-why">26 笔晚到没登记凭证（承运商首扫 26、完整运输轨迹 20）；3 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 26 份、完整运输轨迹 20 份</td></tr><tr class="pri-1"><td><button type="button" class="linklike">折叠收纳盒·大号</button><span class="row-state warn">20 单待补凭证</span></td><td class="num">569 笔</td><td class="num">561</td><td class="num hl">20</td><td class="num amount-cell strong">$1086</td><td class="num hl">8</td><td class="col-why">20 笔晚到没登记凭证（承运商首扫 20、完整运输轨迹 13）；8 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 20 份、完整运输轨迹 13 份</td></tr><tr class="pri-1"><td><button type="button" class="linklike">抽屉分隔板</button><span class="row-state warn">12 单待补凭证</span></td><td class="num">419 笔</td><td class="num">415</td><td class="num hl">12</td><td class="num amount-cell strong">$486</td><td class="num hl">4</td><td class="col-why">12 笔晚到没登记凭证（承运商首扫 12、完整运输轨迹 10）；4 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 12 份、完整运输轨迹 10 份</td></tr><tr class="pri-1"><td><button type="button" class="linklike">理线夹</button><span class="row-state warn">4 单待补凭证</span></td><td class="num">201 笔</td><td class="num">199</td><td class="num hl">4</td><td class="num amount-cell strong">$125</td><td class="num hl">2</td><td class="col-why">4 笔晚到没登记凭证（承运商首扫 4、完整运输轨迹 3）；2 笔缺送达日期</td><td class="col-action">向承运商要：承运商首扫 4 份、完整运输轨迹 3 份</td></tr></table></div>
       <p id="triage-empty" hidden="">这段日期里没有订单。</p>
     </div>
   </section>
@@ -928,7 +1162,15 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <h2 tabindex="-1">补充凭证</h2>
       <label class="order-picker">晚到订单 <select id="order"><option value="SIM000078">6 月 30 日下单 · 晚 9 天（单号尾号 0078）</option><option value="SIM000089">7 月 2 日下单 · 晚 19 天（单号尾号 0089）</option><option value="SIM000113">7 月 5 日下单 · 晚 4 天（单号尾号 0113）</option><option value="SIM000125">7 月 8 日下单 · 晚 23 天（单号尾号 0125）</option><option value="SIM000194">7 月 21 日下单 · 晚 2 天（单号尾号 0194）</option><option value="SIM000217">7 月 25 日下单 · 晚 23 天（单号尾号 0217）</option><option value="SIM000272">8 月 5 日下单 · 晚 4 天（单号尾号 0272）</option><option value="SIM000511">9 月 16 日下单 · 晚 6 天（单号尾号 0511）</option><option value="SIM000521">9 月 17 日下单 · 晚 14 天（单号尾号 0521）</option><option value="SIM000579">9 月 30 日下单 · 晚 23 天（单号尾号 0579）</option><option value="SIM000601">10 月 2 日下单 · 晚 17 天（单号尾号 0601）</option><option value="SIM000613">10 月 3 日下单 · 晚 7 天（单号尾号 0613）</option><option value="SIM000632">10 月 5 日下单 · 晚 23 天（单号尾号 0632）</option><option value="SIM000681">10 月 13 日下单 · 晚 3 天（单号尾号 0681）</option><option value="SIM000726">10 月 19 日下单 · 晚 12 天（单号尾号 0726）</option><option value="SIM000881">11 月 9 日下单 · 晚 12 天（单号尾号 0881）</option><option value="SIM000913">11 月 13 日下单 · 晚 12 天（单号尾号 0913）</option><option value="SIM000956">11 月 16 日下单 · 晚 18 天（单号尾号 0956）</option><option value="SIM001073">11 月 24 日下单 · 晚 9 天（单号尾号 1073）</option><option value="SIM001113">11 月 27 日下单 · 晚 10 天（单号尾号 1113）</option><option value="SIM001125">11 月 28 日下单 · 晚 11 天（单号尾号 1125）</option><option value="SIM001132">11 月 29 日下单 · 晚 26 天（单号尾号 1132）</option><option value="SIM001158">12 月 2 日下单 · 晚 10 天（单号尾号 1158）</option><option value="SIM001165">12 月 2 日下单 · 晚 17 天（单号尾号 1165）</option></select></label>
       <div class="track">
-        <p class="track-lead">粘贴带完整订单号和首扫时间的原文。请去掉姓名、电话和地址。</p>
+        <p class="track-lead">粘贴带完整订单号和首扫时间的原文；接入视觉模型后也能直接传图片 / PDF。请去掉姓名、电话和地址。</p>
+        <div class="track-upload">
+          <span class="vision-chip off" id="vision-chip">识图未接入 · 演示用粘贴</span>
+          <button id="track-pick" class="pick not-ready" type="button">传图片 / PDF</button>
+          <button id="track-camera" class="pick not-ready" type="button">拍照</button>
+          <input id="track-file" type="file" accept="image/png,image/jpeg,image/webp,.pdf,application/pdf" hidden="">
+          <input id="track-photo" type="file" accept="image/*" capture="environment" hidden="">
+          <span class="track-upload-hint" id="track-upload-hint">识图这步还没接入（要一个视觉模型额度）。演示时用下面的粘贴原文，或点「填入演示轨迹」。</span>
+        </div>
         <label>物流轨迹原文<textarea id="tracking-text" rows="4" maxlength="2400" placeholder="订单号：…
 日期 时间 快件已揽收 转运中心"></textarea></label>
         <label id="tracking-consent-label" class="consent" hidden=""><input id="tracking-consent" type="checkbox"> 允许将粘贴的事件原文发送给已配置模型</label>
@@ -967,10 +1209,10 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
       <input id="file" type="file" aria-label="上传订单表" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden="">
       <a class="pick" href="/api/investigation/template" download="订单模板.csv">下载模板</a>
       <button id="use-sample" type="button" hidden="">换回演示样本</button>
-      <a class="pick" id="connect-store" href="/connect" target="_blank" rel="noopener">模拟授权接入店铺</a>
+      <a class="pick" id="connect-store" href="#settings">接入店铺（粘贴授权码）</a>
     </div>
     <p class="source-note" id="source-note">支持 CSV、Excel、TSV 和 JSON。结案记录保存在本机，刷新不丢；切换数据源后，活动页、待办与推送一起换。</p>
-    <p class="source-note">「模拟授权接入」走一遍店铺授权流程演示，不拉真实订单；正式接入需要平台应用资质与备案回调域名，详见连接页说明。</p>
+    <p class="source-note">接入店铺：到「资料与设置 · 店铺授权」把授权码 / access_token 粘进去就能接上，接上后直接拉订单，不用导表。</p>
     <p class="footnote" id="legend">合成数据，仅用于演示，不代表任何真实店铺</p>
     <p class="source-note" id="mapping" hidden=""></p>
   </div>
@@ -978,7 +1220,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
 <section data-panel-slot="trace" hidden class="view" data-view="trace">
     <div class="card">
       <h2 tabindex="-1">运行记录</h2>
-      <div class="scroll"><table id="trace"><tr><th>#</th><th>谁来取</th><th>做了什么</th><th>取的什么</th><th>看到了什么</th></tr><tr><td class="num">1</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr><tr><td class="num">2</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">3</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">4</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr><tr><td class="num">5</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">6</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">7</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">8</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">9</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">10</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">11</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">12</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">13</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 93</td></tr></table></div>
+      <div class="scroll"><table id="trace"><tr><th>#</th><th>谁来取</th><th>做了什么</th><th>取的什么</th><th>看到了什么</th></tr><tr><td class="num">1</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">2</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">3</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 63</td></tr><tr><td class="num">4</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">5</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">6</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 63</td></tr><tr><td class="num">7</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 63</td></tr><tr><td class="num">8</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">9</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">10</td><td>本地</td><td class="num" title="scan_orders">筛订单</td><td class="num sub params">商品 HM-01 · 下单起 06-18 · 下单止 12-05</td><td>435 笔 · 可比较 432 · 晚到 24 · 缺 3</td></tr><tr><td class="num">11</td><td>本地</td><td class="num" title="sku_overview">商品汇总</td><td class="num sub params">商品 HM-01</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">12</td><td>模型</td><td class="num" title="sku_stats">商品统计</td><td class="num sub params">全店</td><td>月单量 27→56→73→64→68→136→11 · 晚到率 5.6% · 评价 3.95（268）</td></tr><tr><td class="num">13</td><td>模型</td><td class="num" title="store_baseline">全店基线</td><td class="num sub params">全店</td><td>全店晚到率 3.9% · 评价 4.07（720）</td></tr><tr><td class="num">14</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E1</td><td>…0078 · 2026-06-30 · 晚 9 天</td></tr><tr><td class="num">15</td><td>模型</td><td class="num" title="read_order_timeline">读订单时间线</td><td class="num sub params">订单 E2</td><td>…0089 · 2026-07-02 · 晚 19 天</td></tr><tr><td class="num">16</td><td>本地</td><td class="num" title="activity_threshold">算活动门槛</td><td class="num sub params">商品 折叠收纳盒·大号 · 时长 3 小时 · 折扣 18% · 打包 1 人</td><td>先别做 · 门槛 30 单/小时 · 能打 36、要卖 63</td></tr></table></div>
       <p class="sub" id="trace-empty" hidden="">还没有调用记录。先在「这场做不做」或「查单笔」里跑一次，这里会逐步列出调了什么工具、传了什么参数、拿回什么。</p>
       <details class="quiet" id="narration"><summary>查看模型说明</summary><ul id="narration-lines"><li>先看这款商品和全店在同一窗口内的数字。</li></ul></details>
       <details class="tech"><summary>口径与快照</summary><p id="stamp">晚到按自然日算；这款和全店用同一段时间比，才公平。</p><p id="tech">口径版本 olist-delivery-calendar-preview-v1 · 数据指纹 4fc563f8（同一份输入永远算出同一结果，方便复核）</p></details>
@@ -992,7 +1234,7 @@ footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--line);font-si
         <li><a href="#activity">这场做不做</a>：说一句打算，看门槛、产能，以及这场之后要跟几单、库存还剩多少。</li>
         <li><a href="#triage">发货与售后</a>：全店哪些商品有晚到、哪些缺送达日期，按涉及金额排序，点商品名进那款核查。</li>
         <li><a href="#investigate">查单笔</a>：选订单看时间线，判断卡在哪一段。</li>
-        <li><a href="#evidence-entry">补充凭证</a>：选订单，粘贴轨迹，确认提取的原文，再回结果看待办变化。</li>
+        <li><a href="#evidence-entry">补充凭证</a>：选订单，粘贴轨迹（接入视觉模型后可传图），确认提取的原文，再回结果看待办变化。</li>
         <li><a href="#trace">运行记录</a>：每一步调了什么工具、传了什么参数、拿回什么结果，都记在这里，可以逐步复核。</li>
       </ol>
       <p class="sub">可用示例订单练习，或从<a href="#data">数据源</a>导入自己店的订单表。首次扫描只能补一个时间点，原件仍待核验。</p>

@@ -1,14 +1,14 @@
 {
-  "activity_default": "先别做 / 每小时卖到 30 单回本，参照场 32 单；但 93 单当晚只能打 36 单。",
-  "activity_default_understood": "商品 折叠收纳盒·大号 时长 3 小时 折扣 18% 人手 就我俩",
+  "activity_default": "先别做 / 整场保本下限 94 单，参照场 63 单，这个窗口能接 36 单。",
+  "activity_default_understood": "",
   "activity_sku": "主推折叠收纳盒·大号 / 四款里先推折叠收纳盒·大号：每单净贡献 $4.85、近 8 周周销 34 件，一周约 $166。抽屉分隔板每单是负的（-$0.51），推它只会放大亏损。",
   "activity_sku_board": "款\t每单净贡献\t近 8 周周销\t每周贡献 / 折叠收纳盒·大号\t$4.85\t34.2 件\t$166 / 折叠收纳盒·小号\t$0.90\t30 件\t$27 / 抽屉分隔板\t-$0.51\t28.5 件\t-$15 / 理线夹\t-$1.92\t13.2 件\t-$25",
   "activity_ask": "还差一个数 / 你想多播多久？这个数会直接改变门槛。",
   "activity_ask_options": "再多播 1 小时再多播 2 小时",
-  "activity_after_answer": "先别做 / 多播这 1 小时，每小时卖到 30 单才回本，参照场 32 单够得着；但 93 单当晚只能打 36 单。",
-  "activity_after_answer_question": "多播一小时，值不值？",
-  "activity_temp_worker": "先别做 / 这 3 小时能打 108 单，要卖 105 单，打包够用；但每小时要卖 42 单才回本，参照场只有 32 单。",
-  "activity_manual_note": "这一轮按你刚改的人手算，问句只作背景。",
+  "activity_after_answer": "先别做 / 多播这 1 小时，整场至少要卖 94 单（比参照场 63 单多 31 单）才回本，每小时 30 单，参照场 32 单，有空间。而且这个打包窗口最多接 36 单，按参照场 63 单发不完。",
+  "activity_after_answer_question": "多播一会儿值不值？",
+  "activity_temp_worker": "还差一个数 / 你想多播多久？这个数会直接改变门槛。",
+  "activity_manual_note": "",
   "nav_trace_click_lands_on": "运行记录 · 每次调用与结果",
   "nav_trace_view_hidden": false,
   "tracking_example_button_says": "已按这一单（SIM000078）填入示例轨迹。点「从原文提取」看摘录，原件仍要你自己核。",
@@ -20,7 +20,7 @@
   "undo_visible": true,
   "badge_after_undo": "46",
   "badge_after_reclose": "45",
-  "activity_follow_after_close": "这场之后要跟的单\n约 4 单会晚到\n你得多花 49 分钟跟单；全店 1185 笔里已有 45 笔要跟 →\n库存还压着\n这场清 57 件，剩 363 件\n只清 14%，光靠直播还要 8 场",
+  "activity_follow_after_close": "",
   "late_total_activity_vs_triage": [
     45,
     45
@@ -42,6 +42,6 @@
   "settings_plugin_count": 5,
   "settings_audit_count": 5,
   "settings_profile_after_switch": "strict",
-  "settings_capacity_after_switch": "{'id': 'strict', 'title': '保守口径 · 新人打包 + 高证据门槛', 'version': '2026-12-06'} 口径产能 27 单",
+  "settings_capacity_after_switch": "strict 口径产能 27 单",
   "mobile_horizontal_overflow": false
 }
