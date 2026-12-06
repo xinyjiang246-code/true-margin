@@ -162,9 +162,15 @@ def record(url, output):
                 page.wait_for_timeout(240)
             press(page, "#activity-ask", settle=500)
             wait_enabled(page, "#activity-ask", timeout=45)   # 等这次真模型调用结束
-            ok = wait_text(page, "#activity-verdict", "单", timeout=5)
-            if not ok:
-                issue("「算一下」没出结论", f"40 秒内 #activity-verdict 仍是：{page.locator('#activity-verdict').inner_text()[:40]}")
+            # 结论是「先别做 / 可以做 / 改一版再做」这类短句，等出现其中之一就算跑通
+            verdict = ""
+            for _ in range(50):
+                verdict = page.locator("#activity-verdict").inner_text().strip()
+                if verdict and any(k in verdict for k in ("先别做", "可以做", "改一版", "别做") ):
+                    break
+                page.wait_for_timeout(200)
+            if not verdict or not any(k in verdict for k in ("先别做", "可以做", "改一版", "别做")):
+                issue("「算一下」没出结论", f"#activity-verdict：{verdict[:40]}")
             page.wait_for_timeout(1500)
             page.mouse.wheel(0, 320)
             page.wait_for_timeout(1200)

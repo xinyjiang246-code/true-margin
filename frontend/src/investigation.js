@@ -918,6 +918,7 @@ const consentGiven = () => modelMode === 'demo' || byId('consent').checked;
 let report = null;
 let previous = null;
 let busy = false;
+let clarifying = false;
 let queuedRun = null;
 let extracting = false;
 let trackingDraft = null;
@@ -2056,6 +2057,9 @@ function render(data) {
 }
 
 function askBlockedReason() {
+  // 澄清卡还在等确认时 busy 仍然是 true，所以这一条要排在“上一轮还在跑”前面说
+  const card = byId('clarify');
+  if (card && !card.hidden && !confirmedQuestion && !clarifying) return '先确认上面那张卡，或点「开始新问题」';
   if (busy) return '上一轮还在跑，跑完就能发';
   if (!modelReady) return '这台机器没配模型，先用「重新筛查」走本地规则';
   if (!consentGiven()) return '先勾选「允许把问题…发送给已配置模型」';
@@ -2110,6 +2114,7 @@ async function clarifyQuestion(replay = null) {
   note.hidden = false;
   note.textContent = '正在理解问题和范围…';
   busy = true;
+  clarifying = true;
   confirmedQuestion = null;
   buttons();
   try {
@@ -2204,6 +2209,7 @@ async function clarifyQuestion(replay = null) {
     note.textContent = `${error.message}。本次未执行调查，可重试或使用「重新筛查」。`;
   } finally {
     busy = false;
+    clarifying = false;
     buttons();
   }
 }
@@ -2577,7 +2583,8 @@ fetch('/api/investigation').then(response => {
   byId('track-camera').classList.toggle('not-ready', !config.vision_ready);
   byId('track-upload-hint').textContent = config.vision_ready
     ? '截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。'
-    : '识图这步还没接入（要一个视觉模型额度）。演示时用下面的粘贴原文，或点「填入演示轨迹」。';
+    : `识图这步还没接入（要一个视觉模型额度）。${modelMode === 'demo'
+      ? '演示时用下面的粘贴原文，或点「填入演示轨迹」。' : '演示时把原文粘进下面这栏。'}`;
   const consent = byId('consent');
   consent.closest('label').hidden = modelMode === 'demo';
   consent.checked = modelMode === 'demo';

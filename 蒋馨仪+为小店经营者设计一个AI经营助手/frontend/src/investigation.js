@@ -798,6 +798,10 @@ function paintWelcome() {
   welcomeDots.forEach((dot, index) => dot.classList.toggle('on', index === welcomeStep));
   const next = byId('welcome-next');
   if (next) next.textContent = welcomeStep === welcomeSteps.length - 1 ? '看这一场' : '下一步';
+  const prev = byId('welcome-prev');
+  if (prev) prev.hidden = welcomeStep === 0;
+  const num = byId('welcome-step-num');
+  if (num) num.textContent = `${welcomeStep + 1} / ${welcomeSteps.length}`;
 }
 
 function showWelcome() {
@@ -808,6 +812,10 @@ function showWelcome() {
 
 byId('show-welcome').onclick = showWelcome;
 byId('welcome-skip').onclick = () => welcome.close();
+const welcomePrev = byId('welcome-prev');
+if (welcomePrev) welcomePrev.onclick = () => {
+  if (welcomeStep > 0) { welcomeStep -= 1; paintWelcome(); }
+};
 const welcomeNext = byId('welcome-next');
 if (welcomeNext) welcomeNext.onclick = () => {
   if (welcomeStep < welcomeSteps.length - 1) { welcomeStep += 1; paintWelcome(); return; }
@@ -910,6 +918,7 @@ const consentGiven = () => modelMode === 'demo' || byId('consent').checked;
 let report = null;
 let previous = null;
 let busy = false;
+let clarifying = false;
 let queuedRun = null;
 let extracting = false;
 let trackingDraft = null;
@@ -1888,8 +1897,11 @@ function renderDiff(data) {
           changed: prior !== item.status});
       }
     } else {
+      // 没变化也要说实话：本轮之前可能已经是「已收到，原件待核」，别再写死成「均待补」。
+      const seen = new Set(entry.items.map(item => item.status));
       diffRows.push({ref: entry.ref, label: `${entry.items.length} 项凭证`,
-        before: '均待补', after: '无变化', changed: false});
+        before: seen.size === 1 ? evidenceStatus([...seen][0]) : '状态不一',
+        after: '无变化', changed: false});
     }
   }
   rows(table, diffRows, (tr, row) => {
@@ -2044,10 +2056,27 @@ function render(data) {
   if ([...select.options].some(option => option.value === keep)) select.value = keep;
 }
 
+function askBlockedReason() {
+  // 澄清卡还在等确认时 busy 仍然是 true，所以这一条要排在“上一轮还在跑”前面说
+  const card = byId('clarify');
+  if (card && !card.hidden && !confirmedQuestion && !clarifying) return '先确认上面那张卡，或点「开始新问题」';
+  if (busy) return '上一轮还在跑，跑完就能发';
+  if (!modelReady) return '这台机器没配模型，先用「重新筛查」走本地规则';
+  if (!consentGiven()) return '先勾选「允许把问题…发送给已配置模型」';
+  if (!report) return '还在读样本，稍等一下';
+  return '';
+}
+
 function buttons() {
   byId('rescan').disabled = busy;
   byId('new-question').disabled = busy;
-  byId('ask').disabled = busy || !modelReady || !consentGiven() || !report;
+  const askBlocked = askBlockedReason();
+  byId('ask').disabled = Boolean(askBlocked);
+  const hint = byId('ask-hint');
+  if (hint) {
+    hint.textContent = askBlocked ? `发送问题还需要：${askBlocked}` : '';
+    hint.hidden = !askBlocked;
+  }
   byId('supplement').querySelector('button').disabled = busy || !report?.late_orders?.length;
   byId('tracking-extract').disabled = busy || extracting || !modelReady || !byId('order').value
     || (modelMode === 'live' && !byId('tracking-consent').checked);
@@ -2085,6 +2114,7 @@ async function clarifyQuestion(replay = null) {
   note.hidden = false;
   note.textContent = '正在理解问题和范围…';
   busy = true;
+  clarifying = true;
   confirmedQuestion = null;
   buttons();
   try {
@@ -2179,6 +2209,7 @@ async function clarifyQuestion(replay = null) {
     note.textContent = `${error.message}。本次未执行调查，可重试或使用「重新筛查」。`;
   } finally {
     busy = false;
+    clarifying = false;
     buttons();
   }
 }
@@ -2552,7 +2583,8 @@ fetch('/api/investigation').then(response => {
   byId('track-camera').classList.toggle('not-ready', !config.vision_ready);
   byId('track-upload-hint').textContent = config.vision_ready
     ? '截图、PDF 面单、手机拍的签收单都能读，读出来先自己核一遍再提取。'
-    : '识图这步还没接入（要一个视觉模型额度）。演示时用下面的粘贴原文，或点「填入演示轨迹」。';
+    : `识图这步还没接入（要一个视觉模型额度）。${modelMode === 'demo'
+      ? '演示时用下面的粘贴原文，或点「填入演示轨迹」。' : '演示时把原文粘进下面这栏。'}`;
   const consent = byId('consent');
   consent.closest('label').hidden = modelMode === 'demo';
   consent.checked = modelMode === 'demo';

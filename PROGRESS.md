@@ -799,3 +799,12 @@
 - 产能问法补一个缺口：「按历史折算要发 94 单，差 34 单。就算窗口接满 60 单，离保本 106 单还差 46 单。」手不够与卖不够分开说。
 - 截图 `output/live/56-next-action.png`、`57-next-recheck.png` 按 106 口径重拍，不再是 138 的旧画面。
 - 回归：345 项单测通过；`preflight` 0 阻断、1 个体积提醒。
+
+## 走查修复与真联网复录（2026-12-06 21:10）
+
+- 修四处：`#ask` 置灰给原因（`askBlockedReason()` + `#ask-hint`）；两处同意框加「共用同一份授权」的 `title`；新手指引进度「1 / 3」加「上一步」；补充凭证页说明按 live / 替身两套说法。
+- 撤回一条误判：上一版走查记的「算一下没跑完就切页会把同意框锁死、`#ask` 永久灰」经复查不成立——`#activity-consent` 与 `#consent` 是同一份授权的镜像，自动化脚本多点了一次 label 把勾点掉了。`docs/walkthrough-issues.md` 已按事实重写。
+- 复录：`docs/walkthrough-real.webm` / `.mp4`（1 分 41 秒，8784 真联网 `deepseek-chat`，设置页自述「本轮调用 60 次，其中模型 6 次」）；录制前清空 `case-state.json` 的 receipts / closed，待办从 46 起、补完一份到 45。
+- 录制脚本同步：同意框「已勾就跳过」、新手指引加「上一步」往返、「算一下」改按结论词判定。
+- 提交包 `蒋馨仪+为小店经营者设计一个AI经营助手.zip` 只替换 4 个文件（investigation.js / investigation.html / docs/walkthrough-issues.md / scripts/record_walkthrough.py），其余 227 条目原样保留。
+- 回归：349 项单测通过、6/6 验收通过、`node --check` 通过。
